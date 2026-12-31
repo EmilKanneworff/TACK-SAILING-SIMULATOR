@@ -97,6 +97,22 @@ test('a gentle landing on the water: soft, and she comes to rest', () => {
   assert.ok(h.speed < 4, `slowed to ${h.speed.toFixed(1)} m/s`);
 });
 
+// A touchdown is judged against the water she meets, not the level sea: a
+// surface rising at her makes a gentle descent hard, one falling away from her
+// softens a steep one.
+test('in waves the touchdown is judged against the moving surface', () => {
+  const land = (rise, fall) => {
+    const w = calm({ water: (x, y, t) => rise * t }), s = flying(w, 1.6, 25);
+    s.z = -P.CARD.floats.keel + .12; s.vz = -fall; s.notch = 1; s.flaps = .5;
+    let first = null;
+    run(s, w, 1.5, (h, st) => { if (st.touch && !first) first = { ...st.touch }; return { throttle: 0 }; }, { waveHeight: 0 });
+    return first;
+  };
+  const up = land(2.6, .4), away = land(-2.4, 2.9);
+  assert.ok(up && up.sink > 2.4, `water rising at her: sink ${up?.sink.toFixed(2)} m/s (she fell ${up?.fall.toFixed(2)})`);
+  assert.ok(away && away.sink < 1.6 && away.fall > 2.4, `water falling away: sink ${away?.sink.toFixed(2)} m/s (she fell ${away?.fall.toFixed(2)})`);
+});
+
 test('flown into the water hard she is wrecked', () => {
   const w = calm(), s = flying(w, 12, 35);
   run(s, w, 20, { throttle: 0, pitch: .6 }, { difficulty: 'hard' });

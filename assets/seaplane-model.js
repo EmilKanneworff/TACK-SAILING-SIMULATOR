@@ -305,6 +305,8 @@ function readings(h){
  return [['Lufthast.',Math.round(h.airspeed*KNOT)+' kn',h.stall?'bad':''],['Omdr.',Math.round(h.rpm/10)*10+' o/min',''],
   ['Gas',Math.round(h.throttle*100)+' %',''],['Flaps',h.flaps,''],['På vandet',h.phase,h.porpoise>.2?'warn':''],
   ...(h.glassy&&h.height<60?[['Vandet','blankt: svært at se højden','warn']]:[]),
+  // Light floatplanes keep out of waves much over half a metre: the floats slam.
+  ...(h.rough>.5&&h.height<150?[['Bølger',String(h.rough.toFixed(1)).replace('.',',')+' m: for høje til at lande',h.rough>.9?'bad':'warn']]:[]),
   ...(h.stall?[['STALL','sænk næsen','bad']]:[]),...(h.porpoise>.2?[['Marsvin','ret næsen','warn']]:[]),
   ...(h.landing?[['Landing',h.landing,h.landing==='hård'?'warn':h.landing==='havari'?'bad':'']]:[])];
 }

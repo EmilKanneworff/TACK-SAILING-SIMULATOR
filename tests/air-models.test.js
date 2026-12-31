@@ -65,3 +65,12 @@ test('every aircraft leaves the scene as it found it', () => {
     }
   }
 });
+
+// Low over waves too high for her floats the seaplane says so, as she does over glassy water.
+test('the seaplane warns of waves too high to land in', () => {
+  const craft = ctx.TackAirCraft.terne, world = A.world({ water: () => 0 });
+  const s = craft.physics.create(world, { x: 0, y: 0, flying: true, speed: 30, z: 40 });
+  const says = rough => { s.rough = rough; return craft.readings(craft.physics.hud(s, world)).some(r => r[0] === 'Bølger'); };
+  assert.ok(!says(.2), 'no warning in a light chop');
+  assert.ok(says(1.2), 'a warning in 1.2 m waves');
+});

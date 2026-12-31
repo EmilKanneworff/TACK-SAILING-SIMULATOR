@@ -289,9 +289,13 @@ function water(s,acc,world,dt,t,input,env){
  s.propSpray=touching&&!ground?smooth(1100,2500,s.rpm)*(1-smooth(5,15,vf)):0;
  // A touchdown: remember how she met the water.
  if(touching&&!s.touch&&s.flown){
-  const sink=-s.vz;s.touch={sink,speed:vf,pitch:s.trim,time:t};
-  const k=1-.3*smooth(0,.6,rough),lim=c.limits;
-  s.landing=sink>lim.crash*k?'havari':sink>lim.hard*k?'hård':sink>lim.soft?'fast':'blød';
+  // She meets the water, not the level sea: in waves the surface under her
+  // rises and falls, and running into a wave's face it comes up at her.
+  const h=.05,here=ground?0:(world.water(s.x+s.vx*h,s.y+s.vy*h,t+h)-world.water(s.x,s.y,t))/h;
+  const sink=-(s.vz-here);s.touch={sink,fall:-s.vz,speed:vf,pitch:s.trim,time:t};
+  // The waves are in the sink itself now, so the limits are the same in any sea.
+  const lim=c.limits;
+  s.landing=sink>lim.crash?'havari':sink>lim.hard?'hård':sink>lim.soft?'fast':'blød';
   s.events.push('landing:'+s.landing);
   if(s.landing==='havari')crash(s,ground?'for hårdt ned på land':'for hårdt ned på vandet');
   else if(!ground&&vf>15&&s.trim<lim.noseDown)crash(s,'næsen gravede i vandet');
