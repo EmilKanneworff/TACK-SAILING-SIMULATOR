@@ -35,7 +35,7 @@ test('what collides is what is drawn, without walls that cannot be seen', () => 
 });
 
 test('there is room under a jetty and between its piles, as one sees it', () => {
-  const pier = W.solids.filter(q => q.what === 'pier' && q.reach > 6), open = [];
+  const pier = W.solids.filter(q => q.what === 'pier' && q.reach > 6 && q.high > .9), open = [];
   for (const q of pier) {
     const c = Math.cos(q.angle), s = Math.sin(q.angle);
     for (let u = -q.reach + 1; u < q.reach - 1; u += .5) {

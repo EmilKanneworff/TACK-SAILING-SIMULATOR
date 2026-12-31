@@ -13,7 +13,7 @@
   // Metres a second on foot: about 5 km/h walking and 18 km/h running. Backing is slower.
   const WALK={on:1.4,back:1.0,side:1.4},RUN={on:5,back:2.5,side:4.2};
   // Heights of what is built out over the water, as harbour-model.js draws it.
-  const PLANKS=1.04,PLATFORM=1.05,MOLE=1.35;
+  const PLANKS=1.04,FLOATING=.55,PLATFORM=1.05,MOLE=1.35;
   function near(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=clamp(((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-ax-t*dx,py-ay-t*dy);}
   function within(points,x,y){let is=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const [a,b]=points[i],[c,d]=points[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)is=!is;}return is;}
 
@@ -32,10 +32,10 @@
         if(u>0&&u<=j.to&&Math.abs(v-j.at)<=j.half-.05)return u>.62?j.deck:slip.top-(slip.top-j.deck)/3*(1+Math.floor(u/.62*2));
       }
       if(town.shore(x,y)<-.15)return landing?.height(x,y)??town.height(x,y);
-      for(const [,stone,path,width=stone?1.45:.85,closed] of port.docks){
+      for(const [,stone,path,width=stone?1.45:.85,closed,floating] of port.docks){
         if(closed){if(within(path,x,y))return PLATFORM;}
         const half=stone?.65:width/2;
-        for(let i=1;i<path.length;i++)if(near(x,y,...path[i-1],...path[i])<=half)return stone?MOLE:PLANKS;
+        for(let i=1;i<path.length;i++)if(near(x,y,...path[i-1],...path[i])<=half)return stone?MOLE:floating?FLOATING:PLANKS;
       }
       return null;
     }

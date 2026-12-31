@@ -101,6 +101,18 @@ er skrevet til Øresund alene. Gør den til et felt i kortets data, før kort nu
 
 Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-land-cover.cjs`; havne: `scripts/extract-harbours.cjs`.
 
+## Sådan får en havn bådebroer
+
+Træbroer og flydebroer er data: en række `[id, 0, punkter, bredde, lukket, flyder, fra kortet]` i havnens `docks`
+i `assets/sea-chart.js`. Tegning, kontakt, fortøjning, gå i land og kystdele læser samme række.
+
+- Hent `man_made=pier` for hele kortet fra Overpass (`out body geom`) og kør
+  `node scripts/extract-jetties.cjs broer.json`. Den tilføjer de broer, havneudtrækkene ikke nåede, markerer dem med
+  `floating=yes` som flydebroer, og skriver hvad den udelod og hvorfor (båd, hus, mole, færgevej, land).
+- Kør den efter de andre udtræk. To kørsler giver samme fil.
+- Kig på dem oven på et lodfoto, før de beholdes. Fotos kommer aldrig i repoet.
+- Test: `tests/jetties.test.js`.
+
 ## Sådan får en havn kystdele
 
 En havn i fuld størrelse (`scale` 1) får dem selv ud fra sine data, på alle grafikniveauer undtagen Lav:
