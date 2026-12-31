@@ -101,6 +101,16 @@ er skrevet til Øresund alene. Gør den til et felt i kortets data, før kort nu
 
 Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-land-cover.cjs`; havne: `scripts/extract-harbours.cjs`.
 
+## Landingspladser til helikopter (`helipads.js`)
+
+En ny ø får selv en plads, når den ikke er fastland og har en landsby inden for sit omrids
+(`IslandTowns` eller et `town`-mærke i `LANDMARKS`). Ligger to landsbyer mere end 700 m fra hinanden, får den to.
+Ingen koordinater skrives ind: den nærmeste flade mark uden huse, træer, hegn, veje og vand findes
+(15 m fri, hældning under 4°; et lille, bakket ø må bruge 5°, og kan marken ikke findes flad for fysikken, gælder det tegnede land).
+`TackHelipads.list()` giver `{id, island, x, y, z, ground, radius, heading}`; `z` er det tegnede land, `ground` er `heightAt`.
+Nye slags ting på land, man kan ramme, skal meldes i `obstacles()`, ellers kan pladsen havne oven i dem.
+`tests/helipads.test.js` har listen over øer: tilføj den nye dér. Kun det sydfynske kort har pladser.
+
 ## Sådan tilføjer du huse (husfabrikken)
 
 `node scripts/husfabrik.cjs <område|e0,n0,e1,n1> [flere] [--liste] [--spil]`

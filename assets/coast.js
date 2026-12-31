@@ -193,7 +193,7 @@ function grown(x,y,h){
   return kind==='grass'||kind==='reed'?.85:kind==='cliff'&&h<.2?.3:kind==='sand'&&h<1.4?0:undefined;
 }
 // The height of the drawn land, triangle by triangle, at the places asked for.
-function drawn(meshes,wanted){
+function drawn(meshes,wanted,highest=12){
   const C=8,buckets=new Map();
   const spot=(x,y)=>Math.floor(x/C)*65536+Math.floor(y/C);
   for(const [x,y] of wanted)buckets.set(spot(x,y),[]);
@@ -201,8 +201,8 @@ function drawn(meshes,wanted){
     const at=mesh.geometry.attributes.position.array,index=mesh.geometry.index.array;
     for(let n=0;n<index.length;n+=3){
       const a=index[n]*3,b=index[n+1]*3,c=index[n+2]*3;
-      // Only ground near the water is ever asked for.
-      if(Math.min(at[a+1],at[b+1],at[c+1])>12)continue;
+      // The shore only asks for ground near the water.
+      if(Math.min(at[a+1],at[b+1],at[c+1])>highest)continue;
       const x0=Math.floor(Math.min(at[a],at[b],at[c])/C),x1=Math.floor(Math.max(at[a],at[b],at[c])/C);
       const y0=Math.floor(-Math.max(at[a+2],at[b+2],at[c+2])/C),y1=Math.floor(-Math.min(at[a+2],at[b+2],at[c+2])/C);
       for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++)buckets.get(i*65536+j)?.push(at,a,b,c);
@@ -400,6 +400,7 @@ function build(scene){
 }
 // Follows the graphics level: the whole shore, or only the plain moles.
 function level(scene){
+  g.TackHelipads?.level(scene);
   const shore=scene.coastShore;if(!shore)return;
   shore.simple.visible=scene.quality==='low';shore.full.visible=!shore.simple.visible;
 }
@@ -503,5 +504,10 @@ function houses(data,surface,sector,vertex){
     quad([[E,O,drop],[-E,O,drop],[-E,0,ridge+.08],[E,0,ridge+.08]],roof,.95);
   }
 }
-g.SailingCoast={plan,typeAt,grown,moles,level,foam,build};
+// The single trees and the houses by the water, for those who must keep clear.
+function objects(){
+  const data=source();
+  return {trees:data?.trees?unpack(data.trees):[],houses:(data?.houses||[]).map(([east,north,length,width])=>({...place(east,north),r:Math.hypot(length,width)/2}))};
+}
+g.SailingCoast={plan,typeAt,grown,moles,level,foam,build,objects,drawn};
 });
