@@ -255,14 +255,17 @@
                   texture2D(foamPattern,vec2(at.x*length*1.4-flow*6.3,at.y*9.)+fine.rg*.15).g*.45;
                 // A thin mist holds it together; the white is in the lumps.
                 float cut=.39+.13*at.x+.14*top*top,water=smoothstep(cut-.08,cut+.2,lumps*.7+speck*.3);
-                alpha=(water*.8+.2*(1.-top*top)*(1.-at.x))*(.25+.75*soft)*smoothstep(0.,.05,at.x)*(1.-smoothstep(.55,1.,at.x))*amount*smoothstep(2.,8.,sqrt(dot(away,away)));
+                alpha=(water*.8+.2*(1.-top*top)*(1.-at.x))*(.25+.75*soft)*smoothstep(0.,.05,at.x)*(1.-smoothstep(.55,1.,at.x))*amount*smoothstep(3.,12.,sqrt(dot(away,away)));
                 // Looked at along its length, as from a boat that follows, there is
                 // far more water on the way of the eye than across it.
                 // The pattern is averaged away when seen so slantwise: the column
                 // keeps its own white then, in clots.
-                float across=1.-smoothstep(.12,.6,abs(dot(normalize(facing),normalize(away))));
+                // That is for one well behind it. Close beside it the eye looks
+                // along a short slant of it only, so it stays torn water: the
+                // one in front of the eye was a white wall on that side alone.
+                float across=(1.-smoothstep(.12,.6,abs(dot(normalize(facing),normalize(away)))))*smoothstep(5.,15.,sqrt(dot(away,away)));
                 alpha=min(.93,max(alpha*(1.+.9*across*(1.-smoothstep(.3,.75,at.x))),across*(1.-.75*top*top*top)*(.25+.5*smoothstep(.3,.65,puffs.r*.6+broad.g*.4))*
-                  smoothstep(0.,.05,at.x)*(1.-smoothstep(.3,.75,at.x))*amount*smoothstep(2.,8.,sqrt(dot(away,away)))));
+                  smoothstep(0.,.05,at.x)*(1.-smoothstep(.3,.75,at.x))*amount));
 
               }
               if(alpha<.015)discard;
