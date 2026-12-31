@@ -135,7 +135,8 @@ function substep(s,input,world,dt,env){
  // The wing is rigged so that she flies wings level hands off at cruise, against
  // that torque; and the high wing's dihedral effect (Cl-beta) rolls her away from
  // a slip, so a bank let go comes back slowly, as in the real aeroplane.
- const qa=.5*RHO_AIR*s.airspeed*s.airspeed,beta=Math.atan2(vAir[1],Math.max(5,Math.abs(vAir[0])));
+ // Both are linear only in a small slip: on the water she can slide much further sideways.
+ const qa=.5*RHO_AIR*s.airspeed*s.airspeed,beta=clamp(Math.atan2(vAir[1],Math.max(5,Math.abs(vAir[0]))),-12*D,12*D);
  // The fuselage and floats ahead of the centre of gravity turn her away from the
  // relative wind (Munk), so the fin's weathercock is about a Cessna's in all.
  acc.moment([qa*(c.wing.rig+c.wing.area*c.span*c.wing.dihedral*beta),0,-qa*c.wing.area*c.span*c.drag.munk*beta]);
