@@ -318,22 +318,20 @@ function raise(scene,sectors){
     // Thin things are lit from the sky on both sides.
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;');
   };
-  for(const {part,at,tint,index,blades,flat} of sectors.values()){
-    if(!(flat?at.length:index.length))continue;
+  for(const {part,at,tint,index,blades,face} of sectors.values()){
+    if(!index.length)continue;
     const geometry=new T.BufferGeometry();
     geometry.setAttribute('position',new T.Float32BufferAttribute(at,3));
     geometry.setAttribute('color',new T.Float32BufferAttribute(tint,3));
-    // Faces of their own corners stay flat, so a broken face keeps its edges.
-    if(!flat)geometry.setIndex(index);
-    geometry.computeVertexNormals();
-    // A broken face turned from the sun would read blue from the sky: tip it up.
-    if(flat){const n=geometry.attributes.normal,v=new T.Vector3();for(let i=0;i<n.count;i++){v.fromBufferAttribute(n,i);v.y=Math.abs(v.y)+.7;v.normalize();n.setXYZ(i,v.x,v.y,v.z);}}
+    geometry.setIndex(index);geometry.computeVertexNormals();
+    // A clay face turned from the sun would read blue from the sky: tip it up.
+    if(face){const n=geometry.attributes.normal,v=new T.Vector3();for(let i=0;i<n.count;i++){v.fromBufferAttribute(n,i);v.y=Math.abs(v.y)+.7;v.normalize();n.setXYZ(i,v.x,v.y,v.z);}}
     // Blades are lit from the sky.
     for(const v of blades)geometry.attributes.normal.setXYZ(v,0,1,0);
     const mesh=new T.Mesh(geometry,material);
-    mesh.name=part==='near'?'Kystens småsten':'Kystbælte';mesh.receiveShadow=!flat;
-    // A broken face that threw into the still shadow map would stripe itself.
-    mesh.userData.noShade=!!flat;
+    mesh.name=part==='near'?'Kystens småsten':'Kystbælte';mesh.receiveShadow=!face;
+    // A clay face that threw into the still shadow map would stripe itself.
+    mesh.userData.noShade=!!face;
     full.add(mesh);scene.coastDetail(mesh,part==='near'?0:2);
   }
 }
@@ -503,48 +501,85 @@ function fine(scene){
         tuft(sector(x,y,'near'),k,px,py,foot,foot+1+1.1*hash(px,py,6),.2+.18*hash(px,py,7),'#6a5a35',['#bfa878','#a38d5e','#8d8450','#b59a68','#707a38']);
       }
     }
-    clayFace(run,surface,sector,vertex,rock);
+    clayFace(scene,run,surface,sector,vertex,rock,tuft);
   }
   raise(scene,sectors);
   scene.coastShore.fine=true;
 }
-// The steep shore itself: a pale face of clay with a torn top edge, buttresses
-// and gullies, its grass above, and what has come down lying at the foot.
-function clayFace(run,surface,sector,vertex,rock){
-  const PIECES=4;
+// The steep shore itself: pale clay as high as the hill behind it, cut by
+// gullies and rills, grass and bushes on top and hanging over, and what has
+// slid down spread out among the stones. One smooth skin, so no plate shows:
+// the colours come from noise at each corner, not from the face it belongs to.
+const ramp=(v,a,b)=>clamp((v-a)/(b-a),0,1);
+const DOWN=[.06,.18,.34,.52,.72,.88,1];
+function clayFace(scene,run,surface,sector,vertex,rock,tuft){
+  const PIECES=8,T=scene.T,tone=new T.Color(),other=new T.Color();
+  const mix=(from,to,share)=>tone.set(from).lerp(other.set(to),share);
+  let before=null;
   for(let i=1;i<run.length;i++){
     const a=run[i-1],b=run[i];
-    if(!a.steep||!b.steep||Math.hypot(b.x-a.x,b.y-a.y)>STEP*2)continue;
+    if(!a.steep||!b.steep||Math.hypot(b.x-a.x,b.y-a.y)>STEP*2){before=null;continue;}
     // The face fades out into the shore where the steep stretch ends.
-    const from=run[i-2]?.steep?1:.25,to=run[i+1]?.steep?1:.25;
+    const from=run[i-2]?.steep?1:.2,to=run[i+1]?.steep?1:.2;
     const column=u=>{
-      const mix=k=>a[k]+(b[k]-a[k])*u,x=mix('x'),y=mix('y'),nx=mix('nx'),ny=mix('ny');
-      const land=d=>surface(x+nx*d,y+ny*d);
-      const notch=noise(x*.3+31,y*.3)>.68?.82:1;
-      const high=clamp(land(8+BEACH)+.4,2.4,6.5)*(.8+.4*noise(x*.07+3,y*.07))*(.94+.12*hash(x,y,51))*notch*(from+(to-from)*u);
-      const out=1.5*noise(x*.23,y*.23+7)+.5*hash(x,y,52);
-      const foot=BEACH-.5+out*.7,middle=foot+.35+.5*hash(x,y,53),crest=middle+.3+.7*hash(x,y,54)+(notch<1?1.2:0);
-      const back=crest+3.5;
-      const at=(d,h)=>[x+nx*d,y+ny*d,h];
-      return [at(foot-.7,Math.max(0,land(foot-.7))+.1),at(foot,high*.14+.25),at(middle,high*(.45+.2*hash(x,y,55))),at(crest,high),
-        at(crest+.5,high+.08),at(back,Math.max(land(back)+.15,high*.55))];
+      const at=k=>a[k]+(b[k]-a[k])*u,x=at('x'),y=at('y'),nx=at('nx'),ny=at('ny');
+      const land=d=>surface(x+nx*d,y+ny*d),put=(d,h)=>[x+nx*d,y+ny*d,h];
+      const gully=ramp(noise(x*.17+40,y*.17),.56,.8),rill=ramp(noise(x*.8+9,y*.8),.55,.85),slide=ramp(noise(x*.12+70,y*.12),.42,.72);
+      // As high as the hill just behind, which is what one sees from the water.
+      const hill=clamp(.45*land(BEACH+6)+.65*land(BEACH+12),1.4,8.5);
+      const high=Math.max(.5,hill*(.62+.5*noise(x*.05+3,y*.05)+.28*noise(x*.16,y*.16+5))*(1-.4*gully)*(from+(to-from)*u));
+      const crest=BEACH+1+1.6*noise(x*.11,y*.11+7)+.5*noise(x*.45,y*.45);
+      const low=Math.max(0,land(BEACH-.6))+.08,out=BEACH-.5-2.4*slide;
+      const hang=.1+2.4*ramp(noise(x*.42+8,y*.42),.42,.8)+1.6*gully;
+      const colour=(h,t)=>{
+        const patch=noise(x*.13+h*.22+5,y*.13-h*.17),streak=noise(x*.75+h*.06,y*.75),layer=noise(x*.04,h*1.15+y*.02);
+        mix('#e4c98f','#f3e2b4',ramp(patch,.35,.75));
+        tone.lerp(other.set('#b98f58'),ramp(layer,.5,.85)*.75);
+        tone.lerp(other.set('#8a6c46'),Math.min(.85,ramp(streak,.5,.8)*.6+.55*gully+.45*rill));
+        // Wet and grey at the bottom, and where clay has slid it lies darker.
+        tone.lerp(other.set('#8c8064'),Math.max(0,1-t/.2)*.55);
+        tone.lerp(other.set(noise(x*.6,y*.6+h)>.5?'#6c7533':'#55652c'),ramp(h,high-hang-.35,high-hang+.35));
+        return tone.clone();
+      };
+      const corners=[[...put(out-.8,low),colour(low,0)]];
+      for(const t of DOWN){
+        const h=low+(high-low)*t,apron=2.4*slide*Math.max(0,1-t/.45)**1.3;
+        const d=BEACH+.1+(crest-BEACH-.1)*t-apron+(2.2*gully+.8*rill)*Math.sqrt(t)+.7*(noise(x*.7+h*.8,y*.7-h*.6)-.5);
+        corners.push([...put(d,Math.max(land(d)+.3,h+.3*(noise(x*.9,y*.9+h)-.5)*(t<1))),colour(h,t)]);
+      }
+      const lip=crest+2.2*gully+.8*rill,green=(k,shade)=>mix('#66722f','#8a8a45',ramp(noise(x*.2+k,y*.2),.3,.8)).multiplyScalar(shade).clone();
+      corners.push([...put(lip-.15,high+.16),green(1,.92)],[...put(lip+1.1,high+.26),green(2,1)],
+        [...put(lip+4.2,Math.max(land(lip+4.2)+.15,high*.6)),green(3,1.05)]);
+      return {corners,high,lip,x,y,nx,ny,gully,slide};
     };
-    const s=sector(a.x,a.y,'face');s.flat=true;
-    let left=column(0);
+    const s=sector(a.x,a.y,'face');s.face=true;
+    const lay=c=>c.corners.map(([px,py,h,hex])=>vertex(s,px,py,h,hex));
+    let left=before?.s===s?before.made:lay(column(0));
     for(let k=1;k<=PIECES;k++){
-      const right=column(k/PIECES),[x,y]=left[0],pick=hash(x,y,56);
-      const clay=noise(x*.12+5,y*.12)>.66?['#b08c58','#c09c66']:['#e6c88c','#f0d8a2'];
-      const tones=['#9a8260',pick>.8?'#bc9e6c':clay[0],pick<.25?'#f6e3b4':clay[pick>.6?1:0],'#77753c','#76743e'];
-      for(let r=0;r<5;r++){
-        const shade=.88+.2*hash(x,y,57+r);
-        for(const [px,py,h] of [left[r],right[r],left[r+1],right[r],right[r+1],left[r+1]])vertex(s,px,py,h,tones[r],shade);
+      const c=column(k/PIECES),right=lay(c);
+      for(let r=0;r<right.length-1;r++){
+        const q=left[r],v=right[r],w=left[r+1],z=right[r+1];
+        // Facing the water, whichever way the coast runs.
+        const ex=s.at[v*3]-s.at[q*3],ez=s.at[v*3+2]-s.at[q*3+2];
+        if(ex*-c.ny+ez*-c.nx>0)s.index.push(q,v,w,v,z,w);else s.index.push(q,w,v,v,w,z);
       }
       left=right;
+      const {x,y,nx,ny,high,lip}=c,near=sector(x,y,'near');
+      // Grass stands on the edge and hangs over it.
+      const at=(d,sway)=>[x+nx*d-ny*sway,y+ny*d+nx*sway];
+      if(hash(x,y,70)<.7){const [px,py]=at(lip-.45,hash(x,y,71)-.5);tuft(near,k,px,py,high+.16,high-.25-.6*hash(x,y,72),.35+.2*hash(x,y,73),'#66722f',['#5f7030','#78803a','#8d8a45']);}
+      if(hash(x,y,74)<.6){const [px,py]=at(lip+.2+hash(x,y,75),hash(y,x,75)-.5);tuft(near,k,px,py,high+.2,high+.6+.6*hash(x,y,76),.25,'#66722f',['#a89c55','#7d8a3e','#94934a']);}
+      // Bushes in clumps along the top, and some that have come down a gully.
+      const thick=noise(x*.1+90,y*.1);
+      if(thick>.55&&hash(x,y,77)<.6){const [px,py]=at(lip+.3+1.6*hash(x,y,78),0);rock(s,px,py,high+.3,.45+.85*hash(x,y,79)*ramp(thick,.55,.8),hash(x,y,80)>.5?'#47602a':'#5b7033');}
+      else if(c.gully>.5&&hash(x,y,81)<.3){const [px,py]=at(BEACH+.6+1.4*hash(x,y,82),0);rock(s,px,py,high*(.2+.4*hash(x,y,83)),.35+.45*hash(x,y,84),'#56682f');}
     }
-    // Fallen clay and stones at the foot.
-    for(let k=0;k<6;k++){
-      const u=hash(a.x,a.y,60+k),x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u,d=BEACH-1.6+2*hash(a.y,a.x,66+k),px=x+a.nx*d,py=y+a.ny*d,clay=k<4;
-      rock(sector(a.x,a.y,'near'),px,py,Math.max(0,surface(px,py))+.15,(clay?.22:.18)+(clay?.55:.3)*hash(px,py,5)**2,clay?['#d9c79a','#c2ab7c','#e6d8b4','#a9915f'][k]:['#8d897d','#b0aa9d'][k-4]);
+    before={s,made:left};
+    // Fallen clay and stones at the foot, more of them where it has slid.
+    const slid=noise(a.x*.12+70,a.y*.12);
+    for(let k=0;k<(slid>.55?12:5);k++){
+      const u=hash(a.x,a.y,60+k),x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u,d=BEACH-.1-(slid>.55?3:2)*hash(a.y,a.x,66+k),px=x+a.nx*d,py=y+a.ny*d,clay=k%3<2;
+      rock(sector(a.x,a.y,'near'),px,py,Math.max(0,surface(px,py))+.36,.2+(clay?.65:.4)*hash(px,py,5)**2,clay?['#d3bd8a','#b69c6c','#e2d0a4','#9d855a'][k%4]:['#8d897d','#b0aa9d'][k%2]);
     }
   }
 }
