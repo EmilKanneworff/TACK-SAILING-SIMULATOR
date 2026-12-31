@@ -51,6 +51,13 @@
    }
    for(const [,stone,pts,width] of port.docks)chart._line(pts.map(screen),lineStyle[stone],Math.max(1,scale*(width||(stone?1.45:.85))));
   }
+  // The landing places for helicopters.
+  if(scale>.12)for(const pad of g.TackHelipads?.list()||[]){
+   const p=chart.worldToScreen(pad);
+   if(p.x<rect.left-6||p.x>rect.right+6||p.y<rect.top-6||p.y>rect.bottom+6)continue;
+   c.save();c.beginPath();c.arc(p.x,p.y,6,0,7);c.fillStyle='rgba(9,36,50,.8)';c.fill();c.lineWidth=1;c.strokeStyle='#eceade';c.stroke();
+   c.fillStyle='#eceade';c.font='bold 9px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('H',p.x,p.y+.5);c.restore();
+  }
   for(const [,x,y,type] of marks){
    const p=chart.worldToScreen({x,y});
    if(p.x<rect.left-6||p.x>rect.right+6||p.y<rect.top-6||p.y>rect.bottom+6)continue;

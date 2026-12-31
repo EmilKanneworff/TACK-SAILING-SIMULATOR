@@ -1727,6 +1727,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/house-details.js"></script>
 <script src="assets/house-parts.js"></script>
 <script src="assets/landscape.js"></script>
+<script src="assets/helipad-data.js"></script>
+<script src="assets/helipads.js"></script>
 <script src="assets/ultra.js"></script>
 <script src="assets/boat-finish.js"></script>
 <script src="assets/boat-close.js"></script>
@@ -3134,6 +3136,7 @@ class SailingScene {
     }
     this.planCoastTrees(landscape.trees().concat(global.TackOuterView?.trees()??[],global.SailingCoast?.build(this)??[]));
     global.TackOuterView?.build(this);
+    global.TackHelipads?.build(this);
     // Thin broken foam at actual world-space shore contours gives a clear
     // land/water boundary. Its height reads the same surface as the hulls.
     this.shoreFoamTiles=[];
