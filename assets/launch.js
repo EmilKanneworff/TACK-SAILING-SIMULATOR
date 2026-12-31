@@ -46,7 +46,7 @@
   <div class="launch-dash" aria-label="Bilens instrumenter">
     <div class="speed"><small>Fart</small><span><output>0</output><i>km/t</i></span></div>
     <div class="gear"><small>Gear</small><b>P</b></div>
-    <div class="lamps"><span class="park" role="img" aria-label="Håndbremse"><svg viewBox="0 0 32 24"><circle cx="16" cy="12" r="7.6"/><path d="M6.2 3.6a12.4 12.4 0 0 0 0 16.8M25.8 3.6a12.4 12.4 0 0 1 0 16.8"/><path d="M14 16V8h2.7a2.4 2.4 0 0 1 0 4.8H14"/></svg></span><span class="four" title="Firehjulstræk">4×4</span><span class="bend" title="Vinkel mellem bil og trailer">0°</span></div>
+    <div class="lamps"><span class="park" role="img" aria-label="Håndbremse"><svg viewBox="0 0 32 24"><circle cx="16" cy="12" r="7.6"/><path d="M6.2 3.6a12.4 12.4 0 0 0 0 16.8M25.8 3.6a12.4 12.4 0 0 1 0 16.8"/><path d="M14 16V8h2.7a2.4 2.4 0 0 1 0 4.8H14"/></svg></span><span class="four" title="Firehjulstræk">4×4</span><span class="bend" title="Vinkel mellem bil og trailer">0°</span><span class="motor" role="img">Motor <i class="engine-light"></i></span></div>
   </div>
   <div class="launch-depth" role="meter" aria-label="Hvor meget båden flyder" aria-valuemin="0" aria-valuemax="100"><div><i></i></div><span></span></div>
   </div>
@@ -81,7 +81,7 @@
       const box=this.box=document.createElement('section');box.id='launchPanel';box.className='glass';box.hidden=true;box.setAttribute('aria-label','Bil og trailer');box.innerHTML=PANEL;document.getElementById('hud').append(box);
       const q=s=>box.querySelector(s);this.el={act:q('.launch-act'),actText:q('.launch-act .dial-name'),ring:q('.launch-act .dial-ring'),swap:q('.launch-swap'),swapText:q('.launch-swap .dial-name'),swapWhy:q('.launch-swap em'),tip:q('.launch-tip'),
         car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),town:q('.town'),way:q('.launch-way'),turn:q('.launch-plan .turn'),plan:q('.launch-plan'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),view:q('[data-do=view] span'),lines:q('[data-do=lines]'),tips:q('[data-do=tips]'),park:q('[data-do=park]'),stop:q('[data-do=brake]'),
-        gear:q('.gear b'),speed:q('.launch-dash output'),lamp:q('.lamps .park'),four:q('.lamps .four'),bend:q('.lamps .bend')};
+        gear:q('.gear b'),speed:q('.launch-dash output'),lamp:q('.lamps .park'),four:q('.lamps .four'),bend:q('.lamps .bend'),motor:q('.lamps .engine-light')};
       this.gear=[...box.querySelectorAll('[data-gear]')].map(b=>{const [id,,on,off]=gearOf(b.dataset.gear);return {id,on,off,button:b,word:b.querySelector('em')};});
       const guide=this.guides=document.createElement('div');guide.id='launchGuide';guide.hidden=true;guide.innerHTML=GUIDE;document.getElementById('hud').prepend(guide);
       this.lines={svg:guide.querySelector('svg'),far:guide.querySelector('.far'),mid:guide.querySelector('.mid'),close:guide.querySelector('.close'),marks:guide.querySelector('.marks'),bend:guide.querySelector('.bend'),depth:guide.querySelector('.depth')};
@@ -251,6 +251,7 @@
       if(e.way.hidden===street)e.way.hidden=!street;
       if(!on)return;
       const car=t.car,bend=Math.round(Math.abs(angle(t))/DEG),S=global.SailingSlipway;
+      global.TackEngineLamp?.paint(e.motor,global.TackEngineLamp.ofCar(car));
       set(e.gear,car.park?'P':car.gear<0?'R':car.gear>0?'D':'N');set(e.speed,String(Math.round(Math.abs(car.speed)*3.6)));
       flag(e.lamp,'on',car.park);flag(e.lamp,'held',car.held);flag(e.four,'on',car.four);flag(e.bend,'on',t.sharp);set(e.bend,t.hitched?bend+'°':'–');
       const share=t.depth>0?clamp(t.share,0,1):1;e.level.style.height=100*(1-share)+'%';flag(e.depth,'deep',t.deep&&t.depth>0);e.depth.setAttribute('aria-valuenow',String(Math.round(100-share*100)));

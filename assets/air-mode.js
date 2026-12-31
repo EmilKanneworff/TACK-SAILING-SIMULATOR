@@ -290,7 +290,7 @@ function gauges(dt){
 }
 function hud(show){
  let el=document.getElementById('airHud');
- if(!show){if(el)el.hidden=true;mode.panel=null;mode.panelFor=null;return;}
+ if(!show){global.TackAirDock?.hide();if(el)el.hidden=true;mode.panel=null;mode.panelFor=null;return;}
  if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
   const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:10px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;max-width:min(600px,calc(100vw - 16px));pointer-events:none}
 .air-hud .line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:rgba(10,14,16,.78);border-radius:0 0 14px 14px;padding:6px 12px 8px}
@@ -321,6 +321,7 @@ body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-o
   +`<span class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · H hjælp · P panel · B bådvalg</span>`
   +`<button class="hide" type="button">${mode.panelHidden?'Vis panel':'Skjul panel'}</button>`;
  el.querySelector('.line .hide').onclick=()=>hidePanel(!mode.panelHidden);
+ global.TackAirDock?.update(mode,CRAFT[mode.id],h);
 }
 
 function message(text){const t=document.getElementById('toast');if(t){t.textContent=text;t.hidden=false;clearTimeout(mode.toast);mode.toast=setTimeout(()=>t.hidden=true,Math.max(3500,text.length*55));}}

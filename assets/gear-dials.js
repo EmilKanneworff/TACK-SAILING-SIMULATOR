@@ -101,7 +101,9 @@
     order(name,label,key,read,more){return {id:name,name:label,key,press:()=>this.helm.toggle(name),read,...more};}
     lamp(name,label,key){return this.order(name,label,key,()=>{const on=!!this.helm.order[name];return {on,value:+on,text:on?'Tændt':'Slukket'};},{spare:true});}
     // The key in the lock, I.
-    engineKey(){return this.order('off','Nøglen','I',c=>{const off=!!this.helm.order.off,turning=!!c.s.motor?.key&&!off;return {on:!off,busy:turning,value:+!off,text:off?'Motoren er slukket':turning?'Motoren starter':'Motoren går'};},{icon:'ignition',about:'Tænd og sluk motoren'});}
+    // Off, starting or running is engine-lamp.js's to say, the same everywhere.
+    lamped(item){const L=global.TackEngineLamp;return L?L.dress(item,c=>L.ofBoat(c,this.helm.active||this.helm.craft?this.helm:null)):item;}
+    engineKey(){return this.lamped(this.order('off','Nøglen','I',c=>{const off=!!this.helm.order.off,turning=!!c.s.motor?.key&&!off;return {on:!off,busy:turning,value:+!off,text:off?'Motoren er slukket':turning?'Motoren starter':'Motoren går'};},{icon:'ignition',about:'Tænd og sluk motoren'}));}
     stand(helm,name='Brems'){return {id:'stand',name,key:'X',press:()=>helm().stand(),read:()=>({on:helm().standing,value:+helm().standing})};}
 
     ferry(){
@@ -156,7 +158,7 @@
       if(c?.model.oars)return [{id:'sails',name:'Sæt sejl',key:'M 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Tag årerne ind, og sæt sejlet igen'})},this.stand(()=>this.engine),
         this.held('bowPort','Drej','Q','KeyQ','spinStarboard',{by,about:'Bagbords årer ror, og styrbords bakker. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Drej','E','KeyE','spinPort',{by,about:'Styrbords årer ror, og bagbords bakker. Stævnen drejer mod bagbord. Hold nede'}),
         ...this.atHand(),this.details()];
-      return [{id:'sails',name:'Sæt sejl',key:'M 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),
+      return [this.lamped({id:'sails',name:'Sæt sejl',key:'M 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})}),this.stand(()=>this.engine),
         this.held('bowPort','Bov','Q','KeyQ','thrustPort',{by,about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{by,about:'Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede'}),
         ...this.atHand(),this.details()];
     }
@@ -175,7 +177,7 @@
           return {on:used.length>0,value:vang?c.g.vang:0,figure:vang?percent(c.g.vang):'',text:used.map(([t,v])=>t.name+' '+v.state.toLowerCase()).join(' · ')||(vang?'Kicker '+percent(c.g.vang):'')};}}:null,
         has('foils')?{id:'foils',name:'Sværd',key:'J',group:'foils',read:c=>{
           const {board}=c.g,up=c.g.rudderDown<.97;return {on:board<.97||up,busy:Math.abs(board-(c.command.board??1))>.02,value:board,figure:percent(board),text:percent(board)+' nede'+(up?' · roret er oppe':'')};}}:null,
-        has('engine')?{id:'engine',name:c.model.oars?'Årer':'Motor',...c.model.oars?{icon:'oars'}:null,key:'M',press:()=>panel.toggleEngine(),read:c=>({off:c.reason('engine')||'',text:'Slukket'})}:null,
+        has('engine')?this.lamped({id:'engine',name:c.model.oars?'Årer':'Motor',...c.model.oars?{icon:'oars'}:null,key:'M',press:()=>panel.toggleEngine(),read:c=>({off:c.reason('engine')||'',text:'Slukket'})}):null,
         this.anchor(),this.harbour(),this.details()];
     }
     // Which of the four she shows now. The windsurfer changes picture with her fin.
@@ -247,6 +249,7 @@
       if(view.about!==about+key){view.about=about+key;root.setAttribute('aria-label',about);const kbd=root.querySelector('kbd');if(kbd)kbd.textContent=key;// Fra land has its own card, and the browser's tooltip would lie over it.
         root.title=item.id==='land'&&!now.off?'':about+(key?' ('+key+')':'');
         set(root,'aria-keyshortcuts',key?.length===1?key:null);}
+      set(root,'data-engine',now.engine||null);
       if(item.press)set(root,'aria-pressed',String(!!now.on));
       root.classList.toggle('input-active',!!(item.hold||item.wire)&&!!now.on);
     }
