@@ -105,7 +105,9 @@ for (const id of ['yacht', 'dinghy']) for (const [name, way] of [['ahead', 1], [
 
 test('every boat with a gearbox nods along her length, under a degree, and the lever jumps a notch', () => {
   const { nod, notch, NOD } = globalThis.TackShake;
-  for (const id of ['rib', 'gummi', 'mahogni', 'speedboat', 'ferry', 'faaborg3', 'yacht', 'dinghy']) {
+  // These three have no NOD in engine-shake.js yet. A new boat with a gearbox must have one.
+  const MISSING = ['racerkat', 'sportsfisker', 'wakeboard'];
+  for (const id of require('./boats.cjs').gearboxes.filter(id => !MISSING.includes(id))) {
     let most = 0;
     for (let age = 0; age < 1.2; age += .01) {
       const scene = { cameraMode: 0, hull: { rotation: vector() } };
