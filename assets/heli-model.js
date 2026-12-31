@@ -107,9 +107,10 @@ function update(m,s,dt,mode){
 }
 
 // Instruments beyond speed, height and climb.
-function readings(h){
+// On Hard the lever stays where it is put, so its place is shown.
+function readings(h,how){
  const pct=v=>Math.round(v*100)+' %';
- return [['Rotor',pct(h.rotor),h.rotor<.9||h.rotor>1.08?'warn':''],['Last',pct(h.load),h.load>1?'bad':h.load>.9?'warn':''],['Motor',h.engine?'kører':'stop',h.engine?'':'warn'],
+ return [...(how?.hard?[['Kollektiv',pct(h.collective),'']]:[]),['Rotor',pct(h.rotor),h.rotor<.9||h.rotor>1.08?'warn':''],['Last',pct(h.load),h.load>1?'bad':h.load>.9?'warn':''],['Motor',h.engine?'kører':'stop',h.engine?'':'warn'],
   ...(h.vrs>.15?[['Vortex ring','pas på','bad']]:h.overWater&&h.height<8&&!h.crashed?[['Under dig','vand','warn']]:h.groundEffect>1.03?[['Jordeffekt','ja','']]:[])];
 }
 

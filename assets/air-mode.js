@@ -167,7 +167,7 @@ function wheelInput(input,s,dt,hard){
 // One fixed step of the physics. The boat's state carries where the craft is,
 // so that the sea, the sky and the shadows are drawn around her.
 function fixed(state,env,dt,game){
- mode.game=game;
+ mode.game=game;mode.hard=env.difficulty==='hard';
  // Multiplayer has no craft that fly yet: joining a game ends the flight.
  if(global.FriVindLobby?.fleet?.inWorld){exit();message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return;}
  const craft=CRAFT[mode.id],s=mode.s,world=mode.world;world.now.env=env;world.now.boat=state;
@@ -231,7 +231,7 @@ body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-o
  el.hidden=false;const craft=CRAFT[mode.id],h=craft.physics.hud(mode.s,mode.world);
  const n=(v,d=0)=>(Math.round(v*10**d)/10**d).toLocaleString('da-DK',{minimumFractionDigits:d,maximumFractionDigits:d});
  el.innerHTML=`<div class="row"><div><small>Fart</small><br><b>${n(h.speed*KNOT)}</b> kn</div><div><small>Højde</small><br><b>${n(Math.max(0,h.height))}</b> m</div><div><small>Stig</small><br><b>${n(h.climb,1)}</b> m/s</div></div>`
-  +`<div class="row" style="margin-top:6px">${(craft.readings?.(h)||[]).map(([k,v,cls])=>`<div class="${cls||''}"><small>${k}</small><br>${v}</div>`).join('')}</div>`
+  +`<div class="row" style="margin-top:6px">${(craft.readings?.(h,{hard:mode.hard})||[]).map(([k,v,cls])=>`<div class="${cls||''}"><small>${k}</small><br>${v}</div>`).join('')}</div>`
   +(h.crashed?`<div class="bad" style="margin-top:6px">Havari: ${h.crashed}. R starter igen.</div>`:'')
   +`<div class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · H hjælp · B bådvalg</div>`;
 }
