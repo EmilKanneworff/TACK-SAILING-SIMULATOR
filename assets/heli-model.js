@@ -101,7 +101,8 @@ function build(scene){
  const ghost=new T.MeshBasicMaterial({color:BLADE,transparent:true,opacity:0,depthWrite:false});
  const ghosts=[];for(let k=1;k<=4;k++){const gg=new T.Group();for(const side of [1,-1]){const b=new T.Mesh(new T.BoxGeometry(r.radius-.15,.02,r.chord),ghost);b.position.set(side*(r.radius/2+.07),0,0);gg.add(b);}tilt.add(gg);ghosts.push(gg);}
  for(const b of blades)b.children[0].material=blade.clone(),b.children[0].material.transparent=true;
- return {group:root,body,head,rings,bands:[band,band2],tilt,spin,blades,ghosts,ghost,disc,tailSpin,tailDisc,beacon,cyclic,collective,arms,shoulders,T,shake:0};
+ const pit=global.TackHeliCockpit?.build(T,body,{dark},{rings,cyclic,collective});
+ return {pit,group:root,body,head,rings,bands:[band,band2],tilt,spin,blades,ghosts,ghost,disc,tailSpin,tailDisc,beacon,cyclic,collective,arms,shoulders,T,shake:0};
 }
 
 function update(m,s,dt,mode){
@@ -129,6 +130,7 @@ function update(m,s,dt,mode){
  const f2=run*omega0/Math.PI,ph=t*f2*2*Math.PI;
  m.body.position.set(Math.sin(ph)*.004*shake,Math.sin(ph*1.03+1)*.006*shake,Math.sin(t*37)*.002*buzz);
  m.body.rotation.set(Math.sin(ph+.5)*.004*shake+Math.sin(t*3.1)*.01*vrs,0,Math.sin(ph*.97)*.003*shake);
+ if(m.pit)global.TackHeliCockpit.update(m.pit,s,mode?.world&&(()=>H.hud(s,mode.world)),dt,mode);
  // Stick and lever where the pilot holds them, and the hands on them.
  m.cyclic.rotation.set((s.cyclic?.[1]||0)*.16,0,-(s.cyclic?.[0]||0)*.2,'XZY');
  m.collective.rotation.z=(s.collective||0)*.32;
