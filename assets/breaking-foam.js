@@ -79,6 +79,26 @@
             angle:Math.atan2(wave.dx,wave.dy)+(random-.5)*.22,noise:random*81,strength,vx:.29*wave.waterVx+.010*wind.vx,vy:.29*wave.waterVy+.010*wind.vy});
         }
       }
+      // The hulls' waves where they break on a shore or dash on a quay
+      // (boat-water.js breakers()): the same for every boat's wake.
+      const water=root.SailingWater?.current;
+      if(water?.breakers&&scene.graphicsProfile.ambientFoam&&time-(this.lastBreak??-1)>.12){
+        this.lastBreak=time;
+        if(this.recent.size>300)for(const [key,t] of this.recent)if(time-t>5)this.recent.delete(key);
+        for(const b of water.breakers(scene.graphicsProfile.id==='balanced'?12:18)){
+          const key='b'+Math.round(b.x/1.5)+','+Math.round(b.y/1.5);
+          if(time-(this.recent.get(key)??-100)<.9)continue;
+          this.recent.set(key,time);
+          // A line of white along the shore, across the way the water runs,
+          // as a wake comes in on stones: two or three patches to a crest.
+          for(let n=0;n<2+(b.strength>.5);n++){
+            if(this.patches.length>=LIMIT)break;
+            const random=hash(b.x+n*7.1,b.y),along=(n-.5-.5*(b.strength>.5))*1.6;
+            this.patches.push({x:b.x+b.dirY*along,y:b.y-b.dirX*along,time:time+n*.07,life:1.8+b.strength*2,length:1.1+b.strength*1.6+random*.5,width:.4+b.strength*.55,
+              angle:Math.atan2(b.dirX,b.dirY)+(random-.5)*.3,noise:random*81,strength:.42+.4*b.strength,vx:.3*b.dirX,vy:.3*b.dirY});
+          }
+        }
+      }
       const g=this.mesh.geometry,pos=g.attributes.position.array,shape=g.attributes.shape.array;
       let vertex=0;
       for(const p of this.patches){

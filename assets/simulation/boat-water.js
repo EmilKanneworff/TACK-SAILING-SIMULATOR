@@ -940,6 +940,44 @@ class BoatWater{
   const p=u-i,q=v-j,k=j*n+i;
   return (a[k]*(1-p)+a[k+1]*p)*(1-q)+(a[k+n]*(1-p)+a[k+n+1]*p)*q;
  }
+ /* Where the hulls' waves break now, for the drawing of white water; the
+  * physics never reads it. On a shelving shore the field spends a wave as it
+  * runs in (loss, see look()), which stands for its breaking: it shows white
+  * where a crest of some centimetres is being spent fast, in about the last
+  * metre of depth (a wave breaks at some .8 of the depth, McCowan). Against a
+  * quay or the land the crest thrown back stands on the one coming in, and
+  * dashes white once it is a few centimetres high. Every boat's waves are
+  * asked alike. At most `most` places, strongest first:
+  * {x, y, strength 0-1, dirX, dirY}, the direction the water runs in. */
+ breakers(most=24){
+  const out=[];
+  if(this.i0===null)return out;
+  const n=this.size,bin=this.bin,cell=this.cell,fields=[this.own,this.others,this.past].filter(f=>f.live);
+  if(!fields.length)return out;
+  let x0=n,y0=n,x1=-1,y1=-1;
+  for(const {live} of fields){x0=Math.min(x0,live[0]);y0=Math.min(y0,live[1]);x1=Math.max(x1,live[2]);y1=Math.max(y1,live[3]);}
+  const eta=k=>{let h=0;for(const f of fields)h+=f.eta[k];return h;};
+  for(let j=Math.max(1,y0);j<=Math.min(n-2,y1);j++)for(let i=Math.max(1,x0),k=j*n+i;i<=Math.min(n-2,x1);i++,k++){
+   const b=bin[k];
+   if(b>=254)continue;
+   const wall=bin[k+1]===255||bin[k-1]===255||bin[k+n]===255||bin[k-n]===255;
+   if(b>1&&!wall)continue;
+   const a=eta(k);
+   if(a<.03)continue;
+   // Only the top of a crest, so that one crest gives one place.
+   const e=bin[k+1]===255?a:eta(k+1),w=bin[k-1]===255?a:eta(k-1),s=bin[k+n]===255?a:eta(k+n),q=bin[k-n]===255?a:eta(k-n);
+   if(a<e||a<w||a<s||a<q)continue;
+   const x=(this.i0+i)*cell+this.lag.x,y=(this.j0+j)*cell+this.lag.y;
+   const shoal=a*this.loss[k]/.035,dash=wall?a/.06:0,over=Math.max(shoal,dash);
+   if(over<1)continue;
+   // Toward the land: where the cells round her are shallower.
+   let dirX=(bin[k+1]===255?1:0)-(bin[k-1]===255?1:0),dirY=(bin[k+n]===255?1:0)-(bin[k-n]===255?1:0);
+   if(!dirX&&!dirY&&this.depthAt){dirX=this.depthAt(x-cell,y)-this.depthAt(x+cell,y);dirY=this.depthAt(x,y-cell)-this.depthAt(x,y+cell);}
+   const r=Math.hypot(dirX,dirY)||1;
+   out.push({x,y,strength:clamp((over-1)*.8+.25,0,1)*clamp(a/.12,.3,1),dirX:dirX/r,dirY:dirY/r});
+  }
+  return out.sort((p,q)=>q.strength-p.strength).slice(0,most);
+ }
  // The surface as it is drawn: every wave and hollow.
  heightAt(x,y,drawnOnly){
   if(this.i0===null)return 0;
