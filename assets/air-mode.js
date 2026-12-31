@@ -393,13 +393,50 @@ function blow(key,c,s,speed){
  const hub=A.pointWorld(s,c.rotor.hub),g=global.SailingWorld?.heightAt?.(hub[0],hub[1]),water=g==null||g<0;
  R.set(key,{x:hub[0],y:hub[1],agl:hub[2]-(water?0:g),thrust:s.thrust,collective:.5,mass:c.mass,speed,heading:A.angles(s.q).theta,radius:c.rotor.radius,time,water});
 }
-function forget(f){f.model.group.removeFromParent();if(f.plate){f.plate.removeFromParent();f.plate.material.map?.dispose();f.plate.material.dispose();}}
+function forget(f){quiet(f);f.model.group.removeFromParent();if(f.plate){f.plate.removeFromParent();f.plate.material.map?.dispose();f.plate.material.dispose();}}
 // A craft seen from outside, from no more than its place and its engine: the
 // surfaces stand still and the blades turn at the speed told.
 function seen(at){
  const s={x:at[0],y:at[1],z:at[2],q:at.slice(3,7),vx:0,vy:0,time:0,surfaces:{aileron:0,elevator:0,rudder:0},flaps:0,waterRudder:false,throttle:.6,
   rpm:0,propAngle:0,rotorSpeed:0,rotorAngle:0,tailAngle:0,tilt:[0,0],thrust:0,engineOn:false,broken:false,etl:0,vrs:0};
  return s;
+}
+// Another's craft is heard where it is, as another's boat is (others-audio.js):
+// the craft's own voice from its own card, through a way of its own that is
+// fainter and duller with the distance to the camera and turned to the side it
+// lies on, a little higher coming and lower going. Only the nearest two. An
+// engine and blades in the air are much louder than a boat's outboard (some 90
+// against 75 dB close by), so they are heard in full within 50 m, not 14, and
+// still from 600 m.
+const HEARD=2,REACH=600,CLOSE=50;
+const clamp01=x=>Math.max(0,Math.min(1,x)),ease=(a,b,x)=>{x=clamp01((x-a)/(b-a));return x*x*(3-2*x);};
+function ear(c){
+ const audio=global.SAILING_GAME?.audio,ctx=audio?.ctx,to=audio?.group?.motor||audio?.master;if(!ctx||!to)return null;
+ const gain=ctx.createGain(),tone=ctx.createBiquadFilter(),pan=ctx.createStereoPanner?.();gain.gain.value=0;tone.type='lowpass';tone.frequency.value=8000;
+ gain.connect(tone);if(pan){tone.connect(pan);pan.connect(to);}else tone.connect(to);
+ const e=c.engine||{},voice=c.rotor?global.TackRotorVoice?.create({ctx,group:{motor:gain}},{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail?.rpm||c.rotor.rpm*6,engineRpm:e.rpm||2652,cylinders:e.cylinders||4})
+  :global.TackPropVoice?.create(ctx,gain,{cylinders:e.cylinders||4,blades:e.prop?.blades||2,level:.9});
+ if(!voice){gain.disconnect();return null;}
+ return {ctx,gain,tone,pan,voice,level:0,side:0,closing:0};
+}
+function quiet(f){
+ const e=f.ear;if(!e)return;f.ear=null;e.voice.stop?.();e.gain.gain.setTargetAtTime(0,e.ctx.currentTime,.05);
+ setTimeout(()=>{try{e.gain.disconnect();e.tone.disconnect();e.pan?.disconnect();}catch{}},500);
+}
+function hear(scene,dt){
+ const cam=scene?.camera,m=cam?.matrixWorld?.elements,eye=cam?.position;if(!m||!eye)return;
+ const by=[...flown.values()].map(f=>({f,far:Math.max(1,Math.hypot(f.s.x-eye.x,f.s.z-eye.y,-f.s.y-eye.z))})).sort((a,b)=>a.far-b.far);
+ by.forEach(({f,far},i)=>{
+  if(i>=HEARD||far>REACH){quiet(f);return;}
+  const c=CRAFT[f.craft]?.physics?.CARD||{};f.ear??=ear(c);const e=f.ear;if(!e)return;
+  const t=e.ctx.currentTime,x=f.s.x-eye.x,z=-f.s.y-eye.z;
+  e.level=clamp01((CLOSE/far)**.9)*ease(REACH,REACH*.7,far);e.side=.7*Math.max(-1,Math.min(1,(m[0]*x+m[2]*z)/far))*ease(2,10,far);
+  e.gain.gain.setTargetAtTime(e.level,t,.12);e.tone.frequency.setTargetAtTime(Math.max(500,Math.min(e.ctx.sampleRate/2,20000*(24/far)**1.35)),t,.15);e.pan?.pan.setTargetAtTime(e.side,t,.12);
+  const run=e.far!=null&&dt>0?(far-e.far)/dt:0;e.far=far;e.closing+=(Math.max(-60,Math.min(60,run))-e.closing)*.15;const shift=343/(343+e.closing);
+  const s=f.s,on=!!s.engineOn,load=on?.6:0;
+  if(c.rotor)e.voice.update({...s,rotorSpeed:s.rotorSpeed*shift,load,engineStart:on?1:0,collective:0,vz:0,vrs:0},1);
+  else e.voice.set({rpm:s.rpm*shift,load,airspeed:f.speed||0,near:1,inside:false});
+ });
 }
 function others(scene,fleet,dt){
  const near=new Set();
@@ -429,6 +466,9 @@ function others(scene,fleet,dt){
   near.add(id);
  }
  for(const [id,f] of flown)if(!near.has(id)){forget(f);global.TackRotorWash?.clear('mp:'+id);flown.delete(id);}
+ hear(scene,dt);
 }
-global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,fixed,draw,picker,worldFor,padNear,inputFrom,mode,pose,readable,others};
+global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,fixed,draw,picker,worldFor,padNear,inputFrom,mode,pose,readable,others,
+ // Who of the others is heard now, for tests and for looking into.
+ get heard(){return [...flown].filter(([,f])=>f.ear).map(([id,f])=>({id,craft:f.craft,level:f.ear.level,side:f.ear.side,distance:f.ear.far}));}};
 })(globalThis);
