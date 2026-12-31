@@ -1185,7 +1185,7 @@ function jibReport(s,c,t,air,frame,moving){
  const total=pull?.total||{f:0,r:0,up:0},area=c.jibArea*small*wide,mid=up?rowShape(t,4):null,[lower,middle]=m?.sections||[],flow=middle||{airForward:-1,airRight:0,localAirSpeed:0};
  const sail={area,pressurePa:m?-m.push/m.area:0,luffScale:small,chordScale:wide,nominalArea:c.jibArea,trim:s.cruiserRig?.jibSheet??s.sheet,angle:up?rowShape(t,1).angle:0,alpha:m?.alpha??0,cl:m?.cl??0,cd:m?.cd??0,lift:m?.lift??0,drag:m?.drag??0,
   drive:total.f,sideForce:total.r,vertical:total.up,rollMoment:pull?.rollMoment??0,localAirSpeed:flow.localAirSpeed,localAwa:Math.atan2(-flow.airRight,-flow.airForward),luff:m?.luff??1,stall:m?.stall??0,
-  load:clamp(Math.hypot(total.f,total.r)/(190*c.jibArea/7.06),0,1),point:m?.centre||{x:c.jibCPX,y:c.jibCPHeight,z:0},camber:mid?Math.abs(mid.depth):0,fill:area>0?s.rig?.jibFill??0:0,side:Math.sign(t.boom)||1};
+  load:clamp(Math.hypot(total.f,total.r)/(190*c.jibArea/7.06),0,1),point:m?.centre||{x:c.jibCPX,y:c.jibCPHeight,z:0},camber:mid?Math.abs(mid.depth):0,fill:area>0?s.rig?.jibFill??0:0,side:Math.sign(t.boom)||1,sections:m?.sections};
  return {sail,m,pull};
 }
 // The pull a sail would settle at, without moving any cloth. It answers for any

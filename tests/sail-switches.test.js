@@ -183,10 +183,11 @@ test('the keyboard opens the sails, reefs one and keeps the sailing keys', async
   await button.focus();
   await page.keyboard.press('Enter');
   await expect(button).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('.menu-ring')).toBeVisible();
+  await expect(page.locator('.menu-ring')).toBeHidden();
   await sailDial(page, 'main').focus();
   await page.keyboard.press('Space');
   await page.clock.runFor(1000);
+  await expect(page.locator('.menu-ring')).toBeVisible();
   await expect(sailDial(page, 'main')).toBeFocused();
   await says(page, 'main', /^Storsejl: Reb 1, [\d,]+ m²$/);
   await page.keyboard.press('Digit4');
@@ -212,6 +213,8 @@ test.describe('phone', () => {
       await page.setViewportSize({ width, height });
       await page.clock.runFor(300);
       await page.locator('#sailPlanToggle').tap();
+      await page.clock.runFor(300);
+      await sailDial(page, 'sheet').tap();
       await page.clock.runFor(300);
       const label = width + 'x' + height;
       const seen = await page.evaluate(() => {

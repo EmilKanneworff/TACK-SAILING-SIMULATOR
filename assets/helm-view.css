@@ -24,6 +24,7 @@
 .helm-small b{color:#d9e9e8;font-weight:600}
 .helm-rudder{grid-area:4/1;justify-self:center}
 #sheetHint{grid-area:4/2;justify-self:center}
+.trim-card #trimWord.heeled{font-size:12px;line-height:1.2}
 .helm-keys{grid-area:3/2;justify-self:center;display:grid;grid-template-columns:repeat(3,36px);gap:4px}
 .helm-keys #haulKey{grid-area:1/2}.helm-keys #steerLeftKey{grid-area:2/1}.helm-keys #easeKey{grid-area:2/2}.helm-keys #steerRightKey{grid-area:2/3}
 .hold-control,.hold-control *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
