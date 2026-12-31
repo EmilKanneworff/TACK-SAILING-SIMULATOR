@@ -132,7 +132,10 @@
     }
 
     return { wakes: () => new components.SailingWakes.Wakes(), createBoat, stepBoat, stepFleetBoat, runStreams, placeAtSafeSpawn, alignSpawn, resolveContacts,
-      fixedDt: SailPhysics.CONFIG.fixedDt, profiles: SailingBoats, physics: SailPhysics,
+      fixedDt: SailPhysics.CONFIG.fixedDt,
+      // Above this a speed is a broken number, not sailing: the fastest boat with
+      // every slider at its top reaches about 126 m/s (tests/top-speed.test.js).
+      saneSpeed: 150, profiles: SailingBoats, physics: SailPhysics,
       recovery: SailingRecovery, wind: SailingWind, cloth: SailingCloth };
   }
 
