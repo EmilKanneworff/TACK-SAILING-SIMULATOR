@@ -166,6 +166,11 @@ test('the mapped reefs and shoals are shallow water and the beacons stand ashore
   for(const [id,x,y] of shoreMarks){const p=map.grown(x,y);assert.ok(W.heightAt(p.x,p.y)>0,String(id));}
 });
 
+test('no harbour building stands in the water',()=>{
+  for(const p of chart.ports)for(const [id,,,,,...parts] of [...p.buildings||[],...p.town||[]])
+    for(let k=0;k<parts.length;k+=4)assert.ok(W.heightAt(p.cx+parts[k],p.cy+parts[k+1])>0,`${p.id} ${id}`);
+});
+
 test('the few people on the quays stand on firm ground, or sit on something that is there',()=>{
   require('../assets/harbour-model');
   const {FURNITURE}=globalThis.TackHarbourModel;
