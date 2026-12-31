@@ -20,6 +20,10 @@
 })(function(root){
 'use strict';
 const G=9.81,PI=Math.PI;
+// The most a moored boat tips in a passing wake. A 6-8 m keelboat at her berth
+// rolls some 5-15 degrees when a motorboat's wake of 10-20 cm goes by; the
+// owner's stronger roll (TUNE.roll) stays up to that, and no further.
+const MOORED_TILT=Math.tan(12*PI/180);
 // The owner's choices; these values leave the water as it is.
 const TUNE={
  roll:2,   // how far moored boats roll (owner chose A2, 28 Dec)
@@ -1023,7 +1027,7 @@ const still=Object.freeze({h:0,sx:0,sy:0,vx:0,vy:0,vz:0});
 root.SailingWater={current:null,
  at(x,y){const w=this.current?.feel(x,y,false);return w?{h:w.height,sx:w.dx,sy:w.dy,vx:w.flowX,vy:w.flowY,vz:w.rise}:still;}
 };
-root.SailingBoatWater={BoatWater,TUNE,STEP,DEPTHS,CURRENT_CELL,fitKernel,ARMS,mirrored,
+root.SailingBoatWater={BoatWater,TUNE,MOORED_TILT,STEP,DEPTHS,CURRENT_CELL,fitKernel,ARMS,mirrored,
  /* The water as physics reads it: the sea's sample with the hulls' waves on it. */
  add(sample,w){
   return {...sample,height:sample.height+w.height,dx:(sample.dx||0)+w.dx,dy:(sample.dy||0)+w.dy,velocity:(sample.velocity||0)+w.rise,
