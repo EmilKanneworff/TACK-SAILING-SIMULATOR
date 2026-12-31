@@ -1081,7 +1081,7 @@
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
    for(const [i,b] of port.boats.entries()){
     const at=[cx+b[0],-(cy+b[1]),b[3]];out.moor(at);later.moor(at);
-    boat(out,later,cx,cy,b,i+port.radius);
+    if(b[5])sleeper(out,cx,cy,b,i+port.radius);else boat(out,later,cx,cy,b,i+port.radius);
     out.moor(null);later.moor(null);
    }
    for(const [i,b] of (F.ashore||[]).entries())stands(cx+b[0],cy+b[1],b[2]*PI/180,b[3]/2,b[3]*.16),boat(out,later,cx,cy,b,i+3.5,heightAt(cx+b[0],cy+b[1])+.95);
@@ -1096,6 +1096,7 @@
   const close=()=>{
    const nothing={face(){},skin(){},box(){},spar(){},solid(){},moor(){}};
    const boats=port.boats.map((b,i)=>{
+    if(b[5])return null;
     const hulls=[];notes={openings:[],roofs:[],hulls};boat(nothing,nothing,cx,cy,b,i+port.radius);notes=null;
     return hulls[0]&&{...hulls[0],kind:b[4],seed:i+port.radius,moored:[cx+b[0],-(cy+b[1]),b[3]]};
    }).filter(Boolean);
@@ -1149,6 +1150,21 @@
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
   return {solid:solid.mesh(shared,'Huse i '+town.id),small,details};
  }
- g.TackHarbourModel={wet,build,village,FURNITURE,
+ // A boat of the game asleep (sleepers.js), in the same mesh as the others.
+ function sleeper(out,cx,cy,[x,y,bearing,,,id],seed){
+  const a=bearing*PI/180,c=Math.cos(a),s=Math.sin(a);
+  g.TackSleepers.draw(out,(u,v,h)=>[cx+x+u*c-v*s,h,-(cy+y+u*s+v*c)],id,seed);
+ }
+ // The sleepers of a harbour that has no mesh of its own, as one.
+ function sleeping(T,port){
+  if(!(port.boats||[]).some(b=>b[5]))return null;
+  shared||=atlasMaterial(T);
+  const out=writer(T),{cx=0,cy=0}=port;
+  for(const [i,b] of port.boats.entries())if(b[5]){
+   out.moor([cx+b[0],-(cy+b[1]),b[3]]);sleeper(out,cx,cy,b,i+1);out.moor(null);
+  }
+  return out.mesh(shared,'Sovende både');
+ }
+ g.TackHarbourModel={wet,build,village,sleeping,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);

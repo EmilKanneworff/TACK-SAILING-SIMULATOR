@@ -123,6 +123,10 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Vægt, der forsvinder eller kommer i ét trin (føreren i land, `ashore`), flytter tyngdepunktet uden bevægelse: `integrateMass` må
   ikke regne det som fart, ellers eksploderer en let båd (Hobie 16). Test: `tests/walk.test.js`, alle både.
 - Gå i land (`assets/walk.js`) virker for alle både uden egne tal; en ny båd får det gratis.
+- Sovende både i havnene (`assets/sleepers.js`): en ny båd får selv en plads på hvert kort ud fra sine mål i
+  `boats.js`, og tegnes efter sit skrog (`hullSections`, `hullOffsets`, `mastHeight`, `tubes`, `sailboard`). Hun er en
+  række i havnens `boats`, så hun tegnes, gynger og kan sejles på som de andre, uden fysik og uden ekstra tegnekald.
+  `tests/sleepers.test.js` kræver, at alle både i `SailingBoats.ALL` ligger et sted på hvert kort.
 - Ryk (gear, bump) må ikke give gratis fart: det skal gå ud og tilbage til nul, ellers driver havnetest.
 - Anker: forhøj ikke bundens holdekræfter; styr med greb på vandret træk. Prøv en hurtig båd, der når enden af kæden.
 - Kæntring ved start: `tests/all-boats-start.test.js`. Prøv flere steder i bølgerne og mål mod main, før noget kaldes en ny fejl.
