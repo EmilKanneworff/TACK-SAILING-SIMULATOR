@@ -166,7 +166,10 @@ function build(scene){
  disc.rotation.y=Math.PI/2;prop.add(disc);group.add(prop);
  group.traverse(o=>{if(o.isMesh&&o!==disc&&o!==glassMesh)o.castShadow=o.receiveShadow=true;});
  const wake=makeWake(scene),sheets=makeSheets(T,group,f);
- return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,wake,spray:makeSpray(scene),shell:shellMesh,inside:insideMesh,glass:glassMesh,sheets};
+ const sprayFx=makeSpray(scene);
+ // Spray and wake lie in the scene, not on the plane: take them away with her.
+ group.addEventListener('removed',()=>{for(const o of [sprayFx.points,wake.mesh]){o.parent?.remove(o);o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
+ return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,wake,spray:sprayFx,shell:shellMesh,inside:insideMesh,glass:glassMesh,sheets};
 }
 
 function update(model,s,dt,mode){
@@ -231,27 +234,44 @@ function makeWake(scene){
  return {mesh,pos,alpha,n,trail:[[],[]],last:0};
 }
 
-function spray(scene,s,world,env,model){
+function spray(scene,s,world,env,model,boat){
  if(!model)return;
  const A=global.TackAir,sp=model.spray,c=s.card,f=c.floats,dt=1/60;
- // A crash in the water throws up one big splash, as hard as she hit.
- if(s.crashed&&!sp.burst&&s.phase==='havari'){sp.burst=true;const hard=Math.min(1,(s.wreck?.speed||10)/30),base=world.water(s.x,s.y,s.time);
-  if(!world.ground?.(s.x,s.y))for(let i=0;i<sp.n*.7;i++){const k=sp.next,a=Math.random()*Math.PI*2,r=Math.random()*3,out=2+Math.random()*6*hard;
-   sp.pos[k*3]=s.x+Math.cos(a)*r;sp.pos[k*3+1]=base+.1;sp.pos[k*3+2]=-(s.y+Math.sin(a)*r);
-   sp.vel[k*3]=Math.cos(a)*out;sp.vel[k*3+1]=3+Math.random()*9*hard;sp.vel[k*3+2]=-Math.sin(a)*out;sp.life[k]=1+Math.random()*1.2;sp.next=(k+1)%sp.n;}}
- if(!s.crashed)sp.burst=false;
+ // A crash in the water throws up one big splash, as hard as she hit: for half
+ // a second a dense white column where she went in, thrown on in her own
+ // direction, and a low ring of spray around it.
+ if(s.crashed&&!sp.burst&&s.phase==='havari'){sp.burst=true;
+  if(!world.ground?.(s.x,s.y))sp.burstLeft=.5,sp.burstHard=Math.min(1,(s.wreck?.speed||10)/30),sp.burstAt=[s.x,s.y,s.vx||0,s.vy||0],sp.burstCarry=[...sp.burstAt.slice(2)];}
+ if(sp.burstLeft>0){const hard=sp.burstHard,[bx,by]=sp.burstAt,[cx,cy]=sp.burstCarry,base=world.water(bx,by,s.time),m=scene.shedDrops&&boat?0:Math.ceil(sp.n*.3*dt/.5);
+  sp.burstLeft-=dt;
+  for(let i=0;i<m;i++){const k=sp.next,a=Math.random()*Math.PI*2,col=Math.random()<.65,r=col?Math.random()*1.4:1+Math.random()*2.5;
+   const out=col?.5+Math.random()*2.5:2+Math.random()*5*hard,up=col?4+Math.random()*8*hard:1+Math.random()*3,carry=col?.3:.15;
+   sp.pos[k*3]=bx+Math.cos(a)*r;sp.pos[k*3+1]=base+.1;sp.pos[k*3+2]=-(by+Math.sin(a)*r);
+   sp.vel[k*3]=Math.cos(a)*out+cx*carry;sp.vel[k*3+1]=up;sp.vel[k*3+2]=-(Math.sin(a)*out+cy*carry);sp.life[k]=.9+Math.random()*1.1;sp.next=(k+1)%sp.n;}
+  // The white mass itself comes from the game's own spray, as on the boats:
+  // jets all round that swell into clouds and drift off with the wind.
+  if(scene.shedDrops&&boat){const by2={...boat,theta:Math.atan2(cy,cx),vx:cx*.3,vy:cy*.3};
+   for(let j=0;j<8;j++){const a=Math.random()*Math.PI*2,out=1+Math.random()*4*hard,r=Math.random()*1.5;
+    scene.shedDrops(by2,{x:bx+Math.cos(a)*r,y:by+Math.sin(a)*r,h:base+.1,vx:Math.cos(a)*out+cx*.25,vy:Math.sin(a)*out+cy*.25,vh:3+Math.random()*6*hard,ax:0,ay:0,strength:.6+.4*hard,heft:1.25,life:2.2},3*hard+1,1,.03);}}}
+ if(!s.crashed)sp.burst=false,sp.burstLeft=0;
  // New drops where the floats meet the water, more with speed.
  const speed=Math.hypot(s.vx,s.vy);
  const th=A.angles(s.q).theta,fw=[Math.cos(th),Math.sin(th)];
  const drop=(x,y,vx,vy,up,life)=>{const k=sp.next;sp.pos[k*3]=x;sp.pos[k*3+1]=world.water(x,y,s.time)+.05;sp.pos[k*3+2]=-y;
   sp.vel[k*3]=vx;sp.vel[k*3+1]=up;sp.vel[k*3+2]=-vy;sp.life[k]=life;sp.next=(k+1)%sp.n;};
+ // In the game the spray is the game's own, as on every boat: one jet per
+ // drop, which the game turns into drops and swelling puffs. Our own round
+ // drops are only the stand-in where there is no game (the tests).
+ const own=!(scene.shedDrops&&boat),wind=boat?.wind||{vx:0,vy:0},via=own?null:{...boat,theta:th,vx:s.vx,vy:s.vy};
+ const emit=(x,y,vx,vy,up,life,strength,fine)=>own?drop(x,y,vx,vy,up,life):
+  scene.shedDrops(via,{x,y,h:world.water(x,y,s.time)+.05,vx,vy,vh:up,ax:wind.vx*.12,ay:wind.vy*.12,strength,heft:.95,drops:!!fine,life:life*1.6},1.5,.4,.02);
  // Sheets thrown out and up where the floats push the water aside: the bows
  // while she plows, the step once she planes.
  sp.acc+=s.spray*260*dt;
  while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,bow=s.sprayFrom!=='trin';
   const x=bow?mix(f.bow-1.6,f.bow-.5,Math.random()):mix(f.step-.4,f.step+.5,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
   const out=[-fw[1]*side,fw[0]*side],v=(bow?2.5+speed*.45:1.2+speed*.22)*(.6+Math.random()*.6),up=(bow?2.2+speed*.45:1+speed*.16)*(.5+Math.random()*.7);
-  drop(p[0],p[1],s.vx*.55+out[0]*v,s.vy*.55+out[1]*v,up,.5+Math.random()*.7);}
+  emit(p[0],p[1],s.vx*.55+out[0]*v,s.vy*.55+out[1]*v,up,.5+Math.random()*.7,Math.min(1,.4+s.spray*.6),!bow&&Math.random()<.5);}
  // The veils, in the model's own frame: x forward, y up; the water's height
  // there from the sea under the bows.
  if(model.sheets){const bow=s.sprayFrom!=='trin',xr=bow?f.bow-.9:f.step+.35,wp=A.pointWorld(s,[xr,0,f.keel]),wy=world.water(wp[0],wp[1],s.time)-s.z;
@@ -261,7 +281,7 @@ function spray(scene,s,world,env,model){
  sp.pacc=(sp.pacc||0)+(s.propSpray||0)*120*dt;
  while(sp.pacc>=1){sp.pacc--;const pr=c.engine.prop,a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*pr.radius*.9;
   const p=A.pointWorld(s,[pr.at[0]-.3-Math.random()*1.5,Math.cos(a)*r,0]),w=8+Math.random()*7;
-  drop(p[0],p[1],s.vx-fw[0]*w+(Math.random()-.5)*2,s.vy-fw[1]*w+(Math.random()-.5)*2,.6+Math.random()*1.6,.35+Math.random()*.45);}
+  emit(p[0],p[1],s.vx-fw[0]*w+(Math.random()-.5)*2,s.vy-fw[1]*w+(Math.random()-.5)*2,.6+Math.random()*1.6,.35+Math.random()*.45,.5,false);}
  for(let i=0;i<sp.n;i++){if(sp.life[i]<=0){sp.pos[i*3+1]=-999;continue;}sp.life[i]-=dt;sp.vel[i*3+1]-=9.81*dt;
   for(let k=0;k<3;k++)sp.pos[i*3+k]+=sp.vel[i*3+k]*dt;}
  sp.points.geometry.attributes.position.needsUpdate=true;
@@ -306,7 +326,7 @@ function say(text){const t=global.document?.getElementById('toast');if(!text||!t
 global.TackAirCraft=global.TackAirCraft||{};
 global.TackAirCraft.terne={
  physics:{...global.TackSeaplane,create:(w,o)=>global.TackSeaplane.create(w,{...o,place:true})},build,update,tap:(code,s)=>say(global.TackSeaplane.tap(code,s)),readings,eye:[.45,0,1.1],
- spray:(scene,s,world,env)=>spray(scene,s,world,env,global.TackAirCraft.terne._model),
+ spray:(scene,s,world,env,dt,boat)=>spray(scene,s,world,env,global.TackAirCraft.terne._model,boat),
  sound,
  keys:'W/S gas · ↑/↓ pind (↓ = næsen op) · ←/→ krængeror · A/D sideror · F flaps · G vandror · I motor',
  help:'Tryk I for motoren, giv fuld gas med W, hold ↓ for at løfte næsen ved ca. 45 knob.',

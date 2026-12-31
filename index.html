@@ -5709,7 +5709,7 @@ class SailingScene {
     this.foamHeading=s.theta;
     // A dinghy under way throws little and fine. Going over, lying down or being
     // launched she splashes as any boat does.
-    this.fineSpray=this.model.kind==='dinghy'&&!s.capsized&&Math.abs(s.heel)<=1&&!(s.tow&&!s.tow.parked);
+    this.fineSpray=this.model.kind==='dinghy'&&!s.airborne&&!s.capsized&&Math.abs(s.heel)<=1&&!(s.tow&&!s.tow.parked);
     const sea=this.hullWater,time=s.time,old=sea.actors.get('local'),fx=sea.sample('local',this,s,env,{reset,local:true});
     if(old!==fx){this.sprayPool.push(...this.spray);this.spray.length=0;}
     this.wakes=fx.tracks.h0||[];
