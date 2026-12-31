@@ -201,6 +201,10 @@ function draw(scene,env,dt){
   // Never under the water or the land.
   const floor=Math.max(mode.world.water(want.x,-want.z,s.time),mode.world.ground(want.x,-want.z)??-99)+1.2;want.y=Math.max(want.y,floor);
   mode.camPos=mode.camPos?mode.camPos.lerp(want,1-Math.exp(-dt*4)):want.clone();
+  // When the heading swings round, in a spin or a tumble, the camera goes round
+  // her rather than through her.
+  const d=new T.Vector3().subVectors(mode.camPos,pos).setY(0),least=.6*(cam.side||cam.back);
+  if(d.length()<least){if(d.lengthSq()<1e-6)d.subVectors(want,pos).setY(0);d.setLength(least);mode.camPos.set(pos.x+d.x,mode.camPos.y,pos.z+d.z);}
   c.position.copy(mode.camPos);c.up.set(0,1,0);c.lookAt(pos.x,pos.y+1,pos.z);c.fov=55;
  }
  c.far=Math.max(c.far,8000);c.updateProjectionMatrix();c.updateMatrixWorld(true);
