@@ -388,4 +388,11 @@
     const old=person.rig.mesh,rig=new global.SailingCrewRig(T,old.material,seated,limbs);
     rig.mesh.castShadow=rig.mesh.receiveShadow=true;old.parent.add(rig.mesh);old.parent.remove(old);person.rig=rig;
   };
+  // A windscreen wiper lying on the glass: its pivot, the arm to the middle of
+  // the blade, and the blade from one end to the other in front of a rubber.
+  global.TackCraftKit.wiper=(kit,pivot,a,b,color,rubber='#14181a')=>{
+    const mid=a.map((v,k)=>(v+b[k])/2);
+    kit.ball(...pivot,.016,.016,.016,color,7);kit.rod(pivot,mid,.0048,color,5);
+    kit.rod(a,b,.0075,rubber,5);kit.rod(a.map((v,k)=>v+(k<2?.006:0)),b.map((v,k)=>v+(k<2?.006:0)),.0032,color,4);
+  };
 })(globalThis);

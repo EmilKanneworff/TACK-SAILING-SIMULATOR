@@ -7,6 +7,14 @@ test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/
 test('the boat picker opens every boat in the game at one scale, with room to scroll on a phone',async({page})=>{
   await page.setViewportSize({width:1280,height:720});
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
+  // The game's own register says which boats there are. Building them all takes
+  // long on a loaded machine, so the waits grow with their number.
+  const fleet=await page.evaluate(()=>{
+    const meters=new Intl.NumberFormat('da-DK',{maximumFractionDigits:2});
+    return [...SailingBoats.ALL].sort((a,b)=>a.length-b.length).map(c=>({id:c.id,name:c.name,length:meters.format(c.length)+' m'}));
+  });
+  const patience=5000*fleet.length;
+  test.setTimeout(4*patience);
   await page.click('#startButton');
   await page.click('#boatMenuButton');
   const picked=await page.locator('#boatPicker .boat-option').evaluateAll(options=>options.map(option=>option.dataset.boat));
@@ -15,11 +23,12 @@ test('the boat picker opens every boat in the game at one scale, with room to sc
   const comparison=await opened;
   const viewport=comparison.locator('.comparison-viewport');
   const labels=comparison.locator('.comparison-labels li');
-  await expect(comparison.locator('#boatComparison')).toHaveAttribute('data-ready','true');
-  expect(picked.length).toBeGreaterThanOrEqual(13);
-  expect((await labels.evaluateAll(items=>items.map(item=>item.dataset.boat))).sort()).toEqual([...picked].sort());
-  await expect(labels.locator('strong')).toHaveText(['Windsurfer','Optimistjolle','Minijet 22','Jetski 320','Gummibåd 380','Laserjolle','29er','Skiff 49','Hobie 16','Daycruiser 21','Wakeboard 23','Folkebåd','Mahogni V12','RIB 600','Racer 32','M/F Lillebjørn','Turbåd 43','Racerkat 40','Sportsfisker 54','Foilmonohull','12 Metre','Foilkatamaran','Langskibet','Faaborg III']);
-  await expect(labels.locator('span')).toHaveText(['2,2 m','2,31 m','3,05 m','3,66 m','3,76 m','4,23 m','4,45 m','4,99 m','5,05 m','6,3 m','7 m','7,68 m','8,45 m','9,45 m','9,75 m','12,5 m','13,1 m','13,4 m','16,6 m','20,7 m','21,2 m','22 m','29,3 m','39,9 m']);
+  await expect(comparison.locator('#boatComparison')).toHaveAttribute('data-ready','true',{timeout:patience});
+  const all=fleet.map(c=>c.id).sort();
+  expect([...picked].sort()).toEqual(all);
+  expect((await labels.evaluateAll(items=>items.map(item=>item.dataset.boat))).sort()).toEqual(all);
+  await expect(labels.locator('strong')).toHaveText(fleet.map(c=>c.name));
+  await expect(labels.locator('span')).toHaveText(fleet.map(c=>c.length));
   // Every boat is built in the picture, not only labelled, and drawn at the length it is said to have.
   for(const item of await labels.evaluateAll(items=>items.map(item=>({boat:item.dataset.boat,drawn:Number(item.dataset.drawn),said:Number(item.querySelector('span').textContent.replace(/[^0-9,]/g,'').replace(',','.'))})))){
     expect(item.drawn/item.said,item.boat).toBeGreaterThan(.8);
@@ -35,7 +44,7 @@ test('the boat picker opens every boat in the game at one scale, with room to sc
   await expect(labels.last()).toBeInViewport();
   expect(await viewport.evaluate(element=>element.scrollLeft)).toBeGreaterThan(0);
   await comparison.getByRole('link',{name:'Tilbage til spillet'}).click();
-  await expect(comparison.locator('#startButton')).toBeEnabled();
+  await expect(comparison.locator('#startButton')).toBeEnabled({timeout:patience});
   await expect(page.locator('#boatPicker')).toBeVisible();
 });
 
