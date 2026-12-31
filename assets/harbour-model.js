@@ -272,8 +272,9 @@
   const top=floor+eaves,floors=traits.floors||Math.max(1,Math.round(eaves/(traits.storey||2.95))),storey=eaves/floors;
   const bay=traits.tight||(timber?3.6:wall===13?2.5:2.45+.9*hash(seed+4));
   const side=(u0,v0,u1,v1,face)=>{
-   // Seen from far off a wall is one plain face.
-   if(traits.far){out.face([at(u0,v0,floor),at(u1,v1,floor),at(u1,v1,top),at(u0,v0,top)],color,plain,null,shade);return;}
+   // Seen from far off a wall is one plain face, down to the foot of the wall so
+   // that no house floats over a slope.
+   if(traits.far){out.face([at(u0,v0,base),at(u1,v1,base),at(u1,v1,top),at(u0,v0,top)],color,plain,null,shade);return;}
    const length=Math.hypot(u1-u0,v1-v0),long=face%2===0,n=Math.max(1,Math.round(length/bay)),entry=long?Math.floor(hash(seed+face)*n):-1;
    out.face([at(u0,v0,base),at(u1,v1,base),at(u1,v1,floor),at(u0,v0,floor)],'#77736b',CELL.stone);
    const p=(t,h)=>at(u0+(u1-u0)*t,v0+(v1-v0)*t,h);
@@ -381,6 +382,22 @@
    const out=writer(T);draw(out);
    return out.mesh(shared,'Hus '+id+' tæt på');
   }});
+ }
+ // The belfry and the houses built one by one (TackLandmarks).
+ function special(out,extra,b,heightAt,cx,cy){
+  if(b[0]===586254782)belfry(out,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
+  else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out,extra,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
+  else return false;
+  return true;
+ }
+ // One house by itself, as a harbour sets it, or a village from far off:
+ // for tests/houses-ground.test.js.
+ function alone(T,house,heightAt,cx,cy,town,far){
+  const out=writer(T);
+  if(!special(out,out,house,heightAt,cx,cy)){
+   if(far)building(out,out,house,heightAt,cx,cy,town,far);else described(T,out,out,house,heightAt,cx,cy,town,[],false);
+  }
+  return out.mesh(new T.MeshBasicMaterial()).geometry;
  }
  // A round tank or silo: concrete wall and a low cone for a lid.
  function tank(out,{across,eaves},x,y,heightAt){
@@ -933,9 +950,7 @@
   // level, so that it costs triangles only close by, where its own takes over.
   const plainly=b=>detail===0||!!g.HouseDetails?.[b[0]]?.k;
   for(const b of port.buildings){
-   if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
-   else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
-   else described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
+   if(!special(solid,later,b,heightAt,cx,cy))described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   }
   for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   // A castle's walls, grass banks and moats, each along its line at its height above the sea.
@@ -1170,6 +1185,6 @@
   }
   return out.mesh(shared,'Sovende både');
  }
- g.TackHarbourModel={wet,build,village,sleeping,FURNITURE,
+ g.TackHarbourModel={wet,build,village,alone,level,sleeping,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);
