@@ -271,7 +271,7 @@ function airFrame(scene,air,env,dt,world){
  else if(!now.crashed&&now.onGround&&before&&!before.onGround)stage=dmg.airStage(d.cls,{speed:was.v,sink:was.sink}),info={speed:was.v,target};
  const at=[s.x,s.y,s.z];
  if(stage&&dmg.hit(d,stage,info)){
-  if(stage>=2){s.broken=true;s.rotorSpeed*=.6;}
+  if(stage>=2)dmg.breakBlades(s);
   SOUND[stage]();r.camera={t:0,seconds:CAMERA_SECONDS[stage],stage,bearing:(s.hitBearing??Math.atan2(-s.vy,-s.vx))+1.2};
   say(NAMES[stage]+': '+WORDS.helicopter[stage]+'. Tryk R for at starte forfra.');
   const floor=wet?sea:g;

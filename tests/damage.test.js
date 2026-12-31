@@ -32,6 +32,18 @@ test('a helicopter: hard landing, broken rotor, torn apart', () => {
   assert.equal(D.airStage('helicopter', { speed: 20, crashed: true }), 3);
 });
 
+test('blades are never broken on a craft that has not crashed', () => {
+  const flying = { crashed: null };
+  D.breakBlades(flying);
+  assert.ok(!flying.broken);
+  const down = { crashed: 'for hårdt ned' };
+  D.breakBlades(down);
+  assert.equal(down.broken, true);
+  // The view has no other way to set it, and it leaves the rotor to the physics.
+  const view = require('node:fs').readFileSync(require.resolve('../assets/damage-view'), 'utf8');
+  assert.doesNotMatch(view, /\.broken\s*=|rotorSpeed\s*[*+-]?=/);
+});
+
 test('damage only gets worse; fire needs fuel, a hard blow and no water', () => {
   const card = sim.profiles.get('speedboat'), d = D.create(card);
   assert.equal(D.hit(d, 2, { target: 'quay' }), 2);

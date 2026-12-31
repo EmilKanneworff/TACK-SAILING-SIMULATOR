@@ -63,6 +63,10 @@ function airStage(cls,{speed,sink=0,broken=false,crashed=false,target='land'}){
  return broken||v>=c.at[1]?2:1;
 }
 
+// Blades are shown broken only on a craft that has crashed by her own rules:
+// on one that has not, she would fly on with stumps.
+function breakBlades(s){if(s.crashed)s.broken=true;}
+
 // Takes a blow. Returns the new stage if it got worse, else 0.
 function hit(d,stage,info={}){
  if(!stage||stage<=d.stage)return 0;
@@ -122,5 +126,5 @@ let on=true;try{on=root.localStorage?.getItem(KEY)!=='off';}catch{}
 const enabled=()=>on;
 function setEnabled(v){on=!!v;try{root.localStorage?.setItem(KEY,on?'on':'off');}catch{}}
 
-root.TackDamage={CLASSES,TARGET,MAX_PARTS,PART_LIFE,classOf,hasFuel,effective,stageFor,airStage,create,hit,step,addPart,stepParts,enabled,setEnabled};
+root.TackDamage={CLASSES,TARGET,MAX_PARTS,PART_LIFE,classOf,hasFuel,effective,stageFor,airStage,breakBlades,create,hit,step,addPart,stepParts,enabled,setEnabled};
 });
