@@ -14,7 +14,7 @@ async function sail(page, boat) {
   await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="' + id + '"]').click(); }, boat);
   await page.locator('#startButton').click();
   await page.waitForFunction(() => SAILING_GAME.state.time > .15);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 }
 const place = (page, angle) => page.evaluate(angle => {
   const { state, env } = SAILING_GAME, P = SailPhysics, theta = (90 - 200 - angle) * P.DEG;

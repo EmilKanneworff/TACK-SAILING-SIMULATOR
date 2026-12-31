@@ -39,7 +39,7 @@ test('the word leads to a trim that pulls nearly as well as the best', async ({ 
     // seconds the boom swings out and she gathers way, and the trim moves with it.
     await page.locator('#sea').focus(); let content = 0;
     for (let i = 0; i < 160 && content < 6; i++) {
-      const say = await word(page).textContent(), arrow = { 'Hal ind': 'ArrowUp', 'Slæk': 'ArrowDown' }[say];
+      const say = await word(page).textContent(), arrow = { 'Hal ind': 'ArrowUp', 'Slæk': 'ArrowDown', 'Båden krænger · slæk': 'ArrowDown', 'Fald af': 'ArrowUp', 'Luv op': 'ArrowDown' }[say];
       if (arrow) { await page.keyboard.down(arrow); await page.clock.runFor(i < 12 ? 120 : 40); await page.keyboard.up(arrow); content = 0; } else if (i >= 24) content++;
       await page.clock.runFor(160);
     }

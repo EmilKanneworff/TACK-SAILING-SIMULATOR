@@ -8065,7 +8065,7 @@ function bind(){
   let lookFrom=null;
   const controlKeys=new Set([...continuousKeys,'KeyQ','KeyE','Space','KeyC','KeyV','KeyB','KeyG','Digit0','Numpad0','Digit1','Digit2','Digit3','Digit7','Numpad7','Numpad1','Numpad2','Numpad3','Backquote']);
   const sailingFields=new Set(['sheetControl','bridgeThrottle','reefSetting','foreAftSetting','headsailSetting','gear-furl','gear-vang','gear-traveller','part-sheet','part-throttle','part-fore-aft']);
-  const sailingLetters=new Set(['KeyA','KeyD','KeyW','KeyS','KeyZ','KeyX','KeyQ','KeyE']);
+  const sailingLetters=new Set(['KeyA','KeyD','KeyW','KeyS','KeyZ','KeyX','KeyQ','KeyE','Semicolon']);
   window.addEventListener('keydown',e=>{
     if(e.code==='Escape'){
       const panel=gamePanels.find(id=>!$(id).hidden);
