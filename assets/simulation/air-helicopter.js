@@ -255,7 +255,7 @@ function settleWreck(s,world,dt){
 function hud(s,world){
  const ang=A.angles(s.q),under=surfaceUnder(world,s.x,s.y,s.time),c=s.card,omega0=c.rotor.rpm*2*Math.PI/60;
  return {speed:Math.hypot(s.vx,s.vy),height:s.z-under,climb:s.vz,heading:ang.theta,pitch:ang.pitch,roll:ang.roll,
-  rotor:s.rotorSpeed/omega0,load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed};
+  rotor:s.rotorSpeed/omega0,load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed,overWater:world.ground?.(s.x,s.y)==null};
 }
 
 root.TackHelicopter={CARD,create,step,hud,bladeElement,hoverCollective};

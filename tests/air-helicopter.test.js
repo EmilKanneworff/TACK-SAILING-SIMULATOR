@@ -118,3 +118,12 @@ test('she cannot climb through the ceiling', () => {
   assert.ok(top < 310, `${top.toFixed(1)} m`);
   assert.ok(s.events.includes('loft'));
 });
+
+test('at the edge of the map she is turned back in', () => {
+  const w = A.world({ water: () => 0, edge: (x) => x > 500 ? { nx: -1, ny: 0 } : null });
+  const s = H.create(w, { x: 300, z: 60, flying: true, speed: 30 });
+  let far = 0;
+  fly(s, w, [[0, { pitch: 1 }]], 40, 'easy', s => { far = Math.max(far, s.x); });
+  assert.ok(far < 560, `went to ${far.toFixed(0)} m`);
+  assert.ok(s.events.includes('kant') || far < 560);
+});

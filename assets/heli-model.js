@@ -98,7 +98,7 @@ function update(m,s,dt){
 function readings(h){
  const pct=v=>Math.round(v*100)+' %';
  return [['Rotor',pct(h.rotor),h.rotor<.9||h.rotor>1.08?'warn':''],['Last',pct(h.load),h.load>1?'bad':h.load>.9?'warn':''],['Motor',h.engine?'kører':'stop',h.engine?'':'warn'],
-  ...(h.vrs>.15?[['Vortex ring','pas på','bad']]:h.groundEffect>1.03?[['Jordeffekt','ja','']]:[])];
+  ...(h.vrs>.15?[['Vortex ring','pas på','bad']]:h.overWater&&h.height<8&&!h.crashed?[['Under dig','vand','warn']]:h.groundEffect>1.03?[['Jordeffekt','ja','']]:[])];
 }
 
 global.TackAirCraft=global.TackAirCraft||{};
