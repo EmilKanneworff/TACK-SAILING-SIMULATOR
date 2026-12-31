@@ -1652,6 +1652,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/craft-camera.js"></script>
 <script src="assets/air-panel.js"></script>
 <script src="assets/air-mode.js"></script>
+<script src="assets/simulation/damage.js"></script>
+<script src="assets/damage-view.js"></script>
 <script src="assets/rotor-voice.js"></script>
 <script src="assets/heli-model.js"></script>
 <script src="assets/prop-voice.js"></script>
@@ -6737,6 +6739,7 @@ class SailingScene {
     if(global.TackAirMode?.active)global.TackAirMode.draw(this,env,dt);
     this.hullWater.reflect(s,env);
     this.updateRudderDebug(s,env,options.rudderDebug);
+    global.TackDamageView?.frame(this,s,env);
     const jolt=this.afoot?.on?null:this.jolt;jolt?.shake(this.camera,this.boatRoot.position);this.render();jolt?.still(this.camera);
     this.releaseRetiredBoat();
   }

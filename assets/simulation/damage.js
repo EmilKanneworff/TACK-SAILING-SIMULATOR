@@ -1,0 +1,126 @@
+/* One damage system for every craft, driven by data: how fast she closed, on
+ * what, what kind of craft she is (read from her card) and how heavy she is.
+ * No craft is named here. This file is pure: no DOM and no three.js, so that
+ * node can test it. What one sees and hears is in assets/damage-view.js.
+ *
+ * A damage record is {stage 0..3, cls, t, flood 0..1, fire, ...}. It only ever
+ * gets worse until the craft is restarted.
+ */
+(function(install){
+ if(typeof module!=='undefined'&&module.exports)module.exports=install;
+ else install(globalThis);
+})(function(root){
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+// Closing speeds in m/s at which each of the three stages starts, per class.
+// A class that is not `ready` takes no damage yet (the owner approves the
+// example first).
+const CLASSES={
+ sail:{at:[1.5,4,8],ready:false},
+ inflatable:{at:[2,5,10],ready:false},
+ motor:{at:[1.5,4,9],ready:true,fire:true,sinks:true},
+ big:{at:[1,3,6],ready:false},
+ jetski:{at:[2,5,10],ready:false},
+ seaplane:{at:[2,6,15],ready:false},
+ helicopter:{at:[1.8,4,12],ready:true,fire:true}
+};
+// How hard the thing that is hit is, as a factor on the closing speed.
+const TARGET={quay:1,mole:1.05,stone:1.1,pier:1,bridge:1,house:1,land:.9,pile:1.1,beacon:1,boat:.8,moored:.8,buoy:.35,car:.9,trailer:.9,water:.75};
+const hardness=t=>TARGET[t]??1;
+
+function classOf(card){
+ if(!card)return 'sail';
+ if(card.type==='helicopter'||card.type==='seaplane')return card.type;
+ if(card.kind!=='motor'||card.sailboard)return 'sail';
+ if(card.rider||card.jet&&card.mass<800)return 'jetski';
+ if((card.skin??root.SailingBoatCards?.table('skin')[card.id])?.name==='tube')return 'inflatable';
+ return card.mass>=15000?'big':'motor';
+}
+// Fire only where there is an engine with fuel.
+const hasFuel=card=>card?.kind==='air'?!!card.engine:card?.kind==='motor'&&!card.sailboard;
+
+// A blow that comes in square weighs fully; a glancing one (the angle between
+// her way and the face, 0 square on, 90 degrees along it) only half.
+function effective({speed,along=0,target='quay',mass=2000,soft=false}){
+ // A fender or a tyre in the way takes much of the blow.
+ const square=(speed+.15*along)*(soft?.6:1);
+ return square*hardness(target)*clamp((mass/2000)**.06,.85,1.2);
+}
+function stageFor(cls,blow){
+ const c=CLASSES[cls];if(!c)return 0;
+ const v=effective(blow);let n=0;for(const limit of c.at)if(v>=limit)n++;
+ return n;
+}
+// The aircraft's own crash (air-helicopter.js) tells that she crashed and
+// whether blades broke; her speed just before says how bad. A touch that did not
+// crash her but came down hard is the light stage.
+function airStage(cls,{speed,sink=0,broken=false,crashed=false,target='land'}){
+ const c=CLASSES[cls];if(!c)return 0;
+ if(!crashed)return sink>=c.at[0]*.75?1:0;
+ const v=speed*hardness(target);
+ if(v>=c.at[2])return 3;
+ return broken||v>=c.at[1]?2:1;
+}
+
+// Takes a blow. Returns the new stage if it got worse, else 0.
+function hit(d,stage,info={}){
+ if(!stage||stage<=d.stage)return 0;
+ Object.assign(d,info,{stage,t:0});
+ if(stage>=2&&CLASSES[d.cls]?.sinks)d.sinking=true;
+ if(stage>=3&&CLASSES[d.cls]?.fire&&d.fuel&&info.target!=='water')d.fire=true;
+ return stage;
+}
+const create=card=>({stage:0,cls:classOf(card),fuel:hasFuel(card),t:0,flood:0,fire:false,sinking:false});
+// Water comes in through the hole; hard fills her in about half a minute,
+// violent burns first and then fills her.
+function step(d,dt){
+ if(!d.stage)return d;
+ d.t+=dt;
+ if(d.sinking&&!(d.fire&&d.t<20))d.flood=Math.min(1,d.flood+dt/(d.stage>=3?35:30));
+ if(d.fire&&d.flood>.6)d.fire=false;
+ return d;
+}
+
+// ---- Wreckage ---------------------------------------------------------------
+// World x east, y north, z up. A part is a point with a velocity and a spin.
+const MAX_PARTS=40,PART_LIFE=40;
+function addPart(list,p){
+ list.push({x:0,y:0,z:0,vx:0,vy:0,vz:0,rx:0,ry:0,rz:0,wx:0,wy:0,wz:0,age:0,life:PART_LIFE,floats:true,drag:.12,size:.3,wet:0,rest:false,...p});
+ while(list.length>MAX_PARTS)list.shift().gone=true;
+}
+function stepParts(list,world,dt,time,wind=[0,0]){
+ for(let i=list.length-1;i>=0;i--){
+  const p=list[i];p.age+=dt;
+  if(p.age>=p.life){p.gone=true;list.splice(i,1);continue;}
+  const g=world.ground?.(p.x,p.y),sea=world.water(p.x,p.y,time),onSea=g==null||g<sea;
+  const floor=onSea?sea:g;
+  if(onSea&&p.z<=sea+.02){
+   // In the water: the drag is large, floaters come up to the surface and the
+   // rest go down slowly.
+   if(!p.wet){p.wet=1;p.splash=Math.hypot(p.vx,p.vy,p.vz);}
+   const k=Math.exp(-dt*2.5);p.vx=p.vx*k+wind[0]*.03*(1-k);p.vy=p.vy*k+wind[1]*.03*(1-k);
+   p.vz=p.floats?p.vz*k+(sea-p.z)*12*dt:Math.max(-.7,p.vz*k-4*dt);
+   p.wx*=k;p.wy*=k;p.wz*=k;
+  }else if(!onSea&&p.z<=floor+p.size*.15){
+   p.z=floor+p.size*.15;
+   if(p.vz<-2){p.vz*=-.3;p.vx*=.6;p.vy*=.6;p.wx*=.6;p.wz*=.6;}
+   else{p.vz=0;const k=Math.exp(-dt*6);p.vx*=k;p.vy*=k;p.wx*=k;p.wy*=k;p.wz*=k;}
+  }else{
+   p.wet=0;p.vz-=9.81*dt;
+   const rx=p.vx-wind[0],ry=p.vy-wind[1],k=Math.min(1,p.drag*dt*Math.hypot(rx,ry,p.vz)/10);
+   p.vx-=rx*k;p.vy-=ry*k;p.vz-=p.vz*k;
+  }
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.rx+=p.wx*dt;p.ry+=p.wy*dt;p.rz+=p.wz*dt;
+ }
+ return list;
+}
+
+// Damage can be turned off (remembered in the browser).
+const KEY='tack.damage';
+let on=true;try{on=root.localStorage?.getItem(KEY)!=='off';}catch{}
+const enabled=()=>on;
+function setEnabled(v){on=!!v;try{root.localStorage?.setItem(KEY,on?'on':'off');}catch{}}
+
+root.TackDamage={CLASSES,TARGET,MAX_PARTS,PART_LIFE,classOf,hasFuel,effective,stageFor,airStage,create,hit,step,addPart,stepParts,enabled,setEnabled};
+});

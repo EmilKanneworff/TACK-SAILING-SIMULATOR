@@ -38,6 +38,15 @@ Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens 
 handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
 Til både med forrude findes `wiper(kit,akse,bladEnde1,bladEnde2,farve)`: en vinduesvisker, der ligger på glasset.
 
+## Skader og havari
+
+Reglerne står i `assets/simulation/damage.js`, det man ser og hører i `assets/damage-view.js`.
+Et nyt fartøj får klasse ud fra sit kort (`classOf`): `type` helicopter/seaplane, `rider` eller lille `jet` (jetski),
+huden `tube` (gummibåd/RIB), vægt over 15 t (stor), motorbåd, ellers sejlbåd. Trinnene 1-3 vælges af lukkehastigheden
+mod det ramte (`TARGET`), fender/dæk (`soft`) og vægten. Grænserne står pr. klasse i `CLASSES`; en klasse med
+`ready:false` tager ingen skade endnu. Ild kun med motor og brændstof, i trin 3 og ikke i vand.
+Både meldes gennem `state.touch`; fly gennem deres egne `crashed` og `broken`. Skriv aldrig et fartøjs navn i de to filer.
+
 ## Sådan tilføjer du en båd
 
 Vælg forælder først (mest genbrug). Tjek opgavens mål mod klasse- eller producentdata. Mærkebåde får eget navn.
