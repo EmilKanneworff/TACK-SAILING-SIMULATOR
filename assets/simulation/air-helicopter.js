@@ -178,18 +178,26 @@ function controls(s,input,ang,easy,dt,c){
  // Forward stick asks for speed up to her cruise, and gives way when the lever
  // cannot hold the height.
  const short=clamp((wantVz-s.vz-1)*.4,0,.7),room=input.pitch>0?(1-smooth(.85,1,vf/e.cruise))*(1-short):1;
- const wantPitch=input.pitch?-input.pitch*e.pitchMax*room+(vf>e.cruise?(vf-e.cruise)*.02:0):auto?autoPitch*e.pitchMax:clamp(vf*.09,-.6,.6)*e.pitchMax*flying;
+ // Let go at a walking pace she keeps the spot where she was let go, so W and S
+ // alone take her straight up and down onto it.
+ const still=!input.pitch&&!input.roll&&!input.yaw&&Math.hypot(s.vx,s.vy)<3&&flying&&!auto;
+ if(s.onGround&&!auto)s.spot={x:s.x,y:s.y};else if(!still)s.spot=null;else if(!s.spot)s.spot={x:s.x,y:s.y};
+ const ex=s.spot?s.spot.x-s.x:0,ey=s.spot?s.spot.y-s.y:0,toF=clamp((ex*f[0]+ey*f[1])*.25,-1.5,1.5),toL=clamp((ex*l[0]+ey*l[1])*.25,-1.5,1.5);
+ const wantPitch=input.pitch?-input.pitch*e.pitchMax*room+(vf>e.cruise?(vf-e.cruise)*.02:0):auto?autoPitch*e.pitchMax:clamp((vf-toF)*.09,-.6,.6)*e.pitchMax*flying;
  // Drifting left she banks right to stop, and drifting right she banks left.
  // A slow memory of the drift trims out the tail rotor's push to the side.
  s.driftI=flying&&!input.roll?clamp((s.driftI||0)+vl*dt*.04,-.15,.15):(s.driftI||0)*.99;
  // With speed, A and D bank her into a turn as a pilot would, and the pedals
  // keep the nose along the way she goes.
  const fast=smooth(8,16,Math.abs(vf))*flying,yaw=clamp(input.yaw||0,-1,1),speed=Math.max(8,Math.hypot(s.vx,s.vy));
- const level=input.roll?input.roll*e.bank:(clamp(vl*.09,-.6,.6)+s.driftI)*e.bank*flying;
+ const level=input.roll?input.roll*e.bank:(clamp((vl-toL)*.09,-.6,.6)+s.driftI)*e.bank*flying;
  const wantRoll=input.roll?level:mix(level,yaw*e.turnBank,fast*Math.abs(yaw));
  // Cyclic tips the disc; pitch nose down is forward cyclic.
- s.cyclic[0]=clamp((ang.pitch-wantPitch)*3.2+s.w[1]*-.9,-1,1);
- s.cyclic[1]=clamp((wantRoll-ang.roll)*3.2-s.w[0]*.9,-1,1);
+ // Standing on the skids the stick is held in the middle: levelling the cabin
+ // on a sloping quay would tip the disc and walk her off it.
+ const standing=s.onGround&&up<=0&&!auto;
+ s.cyclic[0]=standing?ramp(s.cyclic[0],0,2):clamp((ang.pitch-wantPitch)*3.2+s.w[1]*-.9,-1,1);
+ s.cyclic[1]=standing?ramp(s.cyclic[1],0,2):clamp((wantRoll-ang.roll)*3.2-s.w[0]*.9,-1,1);
  // Pedals: hold the turn rate asked; the integral finds the pedal that the torque needs.
  const turning=-G*Math.tan(ang.roll)/speed+clamp(vl/speed,-.3,.3)*1.5,wantYaw=mix(-yaw*e.yawRate,turning,fast),err=s.w[2]-wantYaw;
  s.yawI=clamp((s.yawI||0)-err*dt*6,-1,1);
