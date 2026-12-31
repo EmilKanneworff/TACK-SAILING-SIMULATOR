@@ -336,8 +336,8 @@
      * need be. */
     const half = c.length / 2;
     function room(s, want, ease, origin, others) {
-      const near = others.filter(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 6);
-      const marks = course.model.buoys.filter(b => Math.hypot(b.x - s.x, b.y - s.y) < c.length * 4);
+      const near = others.filter(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 10);
+      const marks = course.model.buoys.filter(b => Math.hypot(b.x - s.x, b.y - s.y) < c.length * 5);
       if (!near.length && !marks.length) return { want, ease };
       // With the right of way over one she moves only when it is nearly too
       // late, so that the one to keep clear knows where to find her.
@@ -357,6 +357,8 @@
       const speed = Math.hypot(s.vx, s.vy), drift = Math.atan2(s.vy, s.vx);
       const forward = s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta);
       const rate = clamp(Math.abs(forward) / c.length * 1.1, .12, .7);
+      // She goes on making the leeway she makes now.
+      const leeway = forward > .3 ? clamp(wrap(drift - s.theta), -35 * D, 35 * D) : 0;
       // The least room left over, in metres, if she steers for `to`.
       function spare(to, slack) {
         let x = s.x, y = s.y, heading = s.theta, v = forward, least = Infinity, swing = s.omega || 0;
@@ -372,7 +374,7 @@
           const aim = slack ? 0 : into ? 0 : Math.max(Math.abs(forward), know.upSpeed * .8);
           v += (aim - v) * step / (slack || into ? 3 : 4);
           // Her way over the ground turns with her; astern it is what it is.
-          const along = forward > .3 || speed < .2 ? heading : drift;
+          const along = forward > .3 || speed < .2 ? heading + leeway : drift;
           x += Math.cos(along) * (forward > .3 || speed < .2 ? v : speed) * step;
           y += Math.sin(along) * (forward > .3 || speed < .2 ? v : speed) * step;
           const ux = Math.cos(heading), uy = Math.sin(heading);
@@ -380,7 +382,7 @@
           const fade = 1 - t / (ahead * 2.5);
           for (const [i, o] of near.entries()) {
             if (stands[i] && t > 2.5) continue;
-            const keep = c.beam * (stands[i] ? .9 : 1.3) + .5;
+            const keep = stands[i] ? c.beam * .9 + .5 : c.beam * 1.6 + .6;
             const p = path[i], turned = t < 1.6 ? p.turn * step : 0, cos = Math.cos(turned), sin = Math.sin(turned);
             [p.vx, p.vy] = [p.vx * cos - p.vy * sin, p.vx * sin + p.vy * cos];
             p.theta += turned; p.x += p.vx * step; p.y += p.vy * step;
@@ -396,6 +398,7 @@
       }
       let best = { want, ease, spare: spare(want, ease) };
       if (best.spare >= 0) return best;
+      // Something is in the way: the sheet is then for keeping clear, not waiting.
       let cost = Infinity;
       for (const offset of [0, 15, -15, 30, -30, 50, -50, 75, -75, 105, -105, 140, -140]) {
         for (const slack of [false, true]) {
@@ -404,7 +407,7 @@
           // Before the gun there is nothing to lose by waiting.
           const price = (left >= 0 ? Math.abs(offset) + (slack && !ease ? course.started ? 25 : 5 : 0) : 1000 - left * 100) +
             (astern && Math.sign(offset) === -astern ? 20 : 0);
-          if (price < cost) { cost = price; best = { want: to, ease: slack, spare: left }; }
+          if (price < cost) { cost = price; best = { want: to, ease: slack, spare: left, acted: true }; }
         }
       }
       return best;
@@ -460,7 +463,11 @@
         const bias = L.sheet * Math.sin(now * .23 + phase);
         const order = { attack: know.attack, bias, steer: 0 };
         if (course.finished) {
-          order.sheet = 0; order.noExtra = true; order.steer = steerTo(s, open(s, origin + Math.PI / 2, 40) ? origin + Math.PI / 2 : deepest(s) ?? s.theta);
+          // Home: she reaches off out of the way, still looking where she goes.
+          const home = open(s, origin + Math.PI / 2, 40) ? origin + Math.PI / 2 : deepest(s) ?? s.theta;
+          const free = room(s, home, false, origin, others);
+          order.noExtra = true; order.steer = steerTo(s, free.want);
+          if (!free.acted || free.ease) order.sheet = 0;
           return controls(P, c, s, env, order);
         }
         if (now < course.gunAtMs / 1000) {
@@ -473,7 +480,7 @@
           const clear = ruled ? keepClear(s, held, origin, twa, ruled, now) : { want: held };
           const free = room(s, clear.want, false, origin, others);
           order.steer = steerTo(s, free.want);
-          if (!going) order.sheet = Math.max(0, speed < .3 ? .12 : 0);
+          if (!going && !(free.acted && !free.ease)) order.sheet = Math.max(0, speed < .3 ? .12 : 0);
           // Never over the line before the gun: she lets go of the sheet in time.
           const closing = s.vx * course.model.axis.x + s.vy * course.model.axis.y;
           if (clear.ease || free.ease || closing * left > away - c.length * .8) order.sheet = 0;
@@ -505,7 +512,7 @@
         if (owed > 0) {
           if (!way) {
             // Only when clear of the others.
-            if (!others.some(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 2)) { way = Math.sign(twa) || tack; last = s.theta; since = now; }
+            if (!others.some(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 4)) { way = Math.sign(twa) || tack; last = s.theta; since = now; }
           } else {
             round += wrap(s.theta - last) * way; last = s.theta;
             if (round >= owed || now - since > 90) { owed = 0; way = 0; tack = Math.sign(twa) || tack; thought = -Infinity; spot = null; progressAt = now; }

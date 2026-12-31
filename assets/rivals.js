@@ -17,7 +17,8 @@
   function grid(model, boat, count) {
     const line = model.startLine, width = Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y);
     const along = { x: (line.b.x - line.a.x) / width, y: (line.b.y - line.a.y) / width };
-    const spacing = Math.max(6, boat.beam * 2.4, boat.length * 1.3);
+    // Room to wait in without drifting into each other.
+    const spacing = Math.max(9, boat.beam * 3.5, boat.length * 2.2);
     const own = (model.spawn.x - line.centre.x) * along.x + (model.spawn.y - line.centre.y) * along.y;
     const back = -((model.spawn.x - line.centre.x) * line.normal.x + (model.spawn.y - line.centre.y) * line.normal.y);
     const places = [];

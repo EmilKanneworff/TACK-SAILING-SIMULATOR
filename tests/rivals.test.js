@@ -16,11 +16,11 @@ function weather(boatId, direction = 225) {
 }
 
 // A whole race off Faaborg. Stuck: after the gun, not six metres further on.
-function race({ boatId = 'laser', count = 4, level = 'medium', limit = 700, coarse = false, direction, seed }) {
+function race({ boatId = 'laser', count = 4, level = 'medium', limit = 700, coarse = false, direction, seed, with: engine = sim }) {
   const env = weather(boatId, direction), model = sim.Course.geometry.makeModel(env, sim.profiles.get(boatId), 'gates');
   const world = { time: 0, boatId, seaState: P.seaTarget(env) };
   P.advanceWaveProfile(world, env);
-  const fleet = Rivals.create({ sim, env, model, boatId, count, level, world, gunTime: 30, seed });
+  const fleet = Rivals.create({ sim: engine, env, model, boatId, count, level, world, gunTime: 30, seed });
   fleet.learn(1e9);
   const boats = fleet.boats.map(b => ({ b, x: 0, y: 0, since: 30, stuck: 0, peak: 0 }));
   // A player far off lets the boats be reckoned coarsely.
@@ -107,12 +107,23 @@ for (const level of ['easy', 'medium', 'hard']) {
 // Nobody sails into anybody, nor into a mark: two winds, two races of each.
 for (const level of ['easy', 'medium', 'hard']) {
   test(`four ${level} computer boats sail their races without touching`, () => {
-    for (const direction of [225, 270]) for (const seed of [0, 1]) {
-      const run = race({ level, direction, seed });
-      assert.deepEqual(run.fouled.map(f => `${direction}/${seed}: ${f.pair.join(' og ')} efter ${(f.time - 30).toFixed(0)} s, regel ${f.rule}`), []);
-    }
+    const found = [];
+    for (const direction of [225, 270]) for (const seed of [0, 1])
+      found.push(...race({ level, direction, seed }).fouled.map(f => `${direction}/${seed}: ${f.pair.join(' og ')} efter ${(f.time - 30).toFixed(0)} s, regel ${f.rule}`));
+    assert.deepEqual(found, []);
   });
 }
+
+test('the computer boats feel each other\'s stern waves', () => {
+  let felt = 0;
+  const wakes = () => {
+    const kept = sim.wakes(), read = kept.reader.bind(kept);
+    kept.reader = state => { const water = read(state); if (water) felt++; return water; };
+    return kept;
+  };
+  race({ limit: 90, with: { ...sim, wakes } });
+  assert.ok(felt > 0);
+});
 
 // Two boats on a collision course halfway up the first beat. `tack` 1 has the
 // wind over her starboard side.
