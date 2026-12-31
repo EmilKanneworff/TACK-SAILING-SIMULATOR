@@ -280,10 +280,11 @@ class Fleet {
   const byDistance=[...this.boats].filter(([id])=>id!==this.id)
    .map(([id,s])=>[id,Math.hypot(s.x-eye.x,s.y+eye.z)]).sort((a,b)=>a[1]-b[1]);
   const crowded=byDistance.length>=CROWD.others;
-  this.asked=false;
+  this.asked=this.built=false;
   const nearest=new Set(byDistance.filter(([,d],i)=>i<CROWD.full||d<CROWD.near).map(([id])=>id));
-  for(const [id,s] of this.boats){
-   if(id===this.id)continue;
+  // Nearest first, so she is the one built and warmed when only one may be.
+  for(const [id] of byDistance){
+   const s=this.boats.get(id);
    let actor=this.actors.get(id),silhouette=this.silhouettes.get(id);
    if(actor&&(actor.boatId!==s.boatId||actor.look!==lookOf(id))){actor.disposeBoat();this.actors.delete(id);actor=null;}
    if(silhouette&&(silhouette.boatId!==s.boatId||silhouette.root.parent!==scene.scene)){
@@ -304,6 +305,10 @@ class Fleet {
    const stand=()=>this.drawSilhouette(scene,id,s,view,bodyPose,fraction,distance);
    if(!showDetail){stand();continue;}
    if(!actor){
+    // Building a boat is the heaviest thing a picture can hold: one in each,
+    // nearest first, and her silhouette sails for the others meanwhile.
+    if(this.built){stand();continue;}
+    this.built=true;
     actor=scene.createBoatActor(s.boatId,lookOf(id));
     actor.nameplate=this.makeNameplate(scene,id,s.boatId);actor.hull.add(actor.nameplate);
     this.actors.set(id,actor);
