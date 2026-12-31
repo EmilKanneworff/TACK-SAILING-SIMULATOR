@@ -113,7 +113,8 @@ function build(scene){
  }
  // Tail: tailplane and fin (their movable parts are separate).
  const tl=c.tail,fn=c.fin;
- for(const side of [1,-1])paint.add(panel(T,{x0:-3.85,c:.62,z0:side*.08,z1:side*1.6,y:tl.at[2]+.02,t:.09,taper:.8}),WHITE);
+ // Swept leading edge, straight trailing edge, so the elevator hinges flush along the whole span.
+ for(const side of [1,-1])paint.add(panel(T,{x0:-3.85,c:.62,z0:side*.08,z1:side*1.5,y:tl.at[2]+.02,t:.09,taper:.8,sweep:.124}),WHITE);
  // The fin's leading edge sweeps back; its hinge line stays straight for the rudder.
  paint.add(panel(T,{x0:-3.55,c:1.0,z0:.55,z1:1.75,y:0,t:.09,vertical:true,taper:.5,sweep:.5}),WHITE);
  paint.add(panel(T,{x0:-3.88,c:.68,z0:1.42,z1:1.76,y:0,t:.092,vertical:true,taper:.73,sweep:.18}),RED);
