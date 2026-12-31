@@ -14,7 +14,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 
 | Emne | Her bor det (assets/) |
 | --- | --- |
-| Vand, hækbølge | `hull-water.js`, `fast-water.js`, `foam-map.js`, `v-wake.js`, `simulation/boat-water.js`, `simulation/prop-wash.js` |
+| Vand, hækbølge | `hull-water.js`, `fast-water.js`, `foam-map.js`, `v-wake.js`, `simulation/boat-water.js`, `simulation/wakes.js`, `simulation/prop-wash.js` |
 | Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
 | Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
 | Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
@@ -27,7 +27,8 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
 Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
 Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
-Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, form, grøn flade og hvid kam i `hull-water.js`, `surf`).
+Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, højden i `wakes.js`, grøn flade og hvid kam i `hull-water.js`).
+Andre både mærker hækbølgen af sig selv: spillerens båd i vandnettet (`boat-water.js`), både uden net (computerbåde, gæster hos værten) gennem `wakes.js`. Den, der stepper flere både, kalder `wakes.record(både, tid)` og giver `wakes` til `stepFleetBoat`.
 
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
 og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
@@ -35,6 +36,7 @@ og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere
 Store slugere, man let overser: løse tovender i `deck-life.js` (brug 3 sider) og et skrog delt jævnt på tværs (færre trin, tættest ved kanten).
 Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens runde inspektionslem), `winch` og `raceCrew(scene,person,{seated})`: hjelm, redningsvest,
 handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
+Til både med forrude findes `wiper(kit,akse,bladEnde1,bladEnde2,farve)`: en vinduesvisker, der ligger på glasset.
 
 ## Sådan tilføjer du en båd
 
@@ -75,7 +77,7 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
     og søg efter forælderens navn i `sail-cloth.js`, `gear-view.js`, `trim-guide.js`, `crew-motion.js`.
 
 **Test og papir**
-15. `tests/contact.test.js:10` `TOP`, `tests/browser.test.js:21-22` (navne og længder efter størrelse).
+15. `tests/contact.test.js:10` `TOP` (topfart; uden den køres hun med 25 knob).
 16. Nyt felt på kortet: `KEYS` i `tests/boat-cards.test.js:7`.
 17. Lyde: `docs/LYDKILDER.md`. Billeder og data: `ASSETS.md`. README ved behov.
 
@@ -138,8 +140,8 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 
 **Data og tests**
 - Kontakt er data: `hullWall`, `hullOffsets` for flere skrog, `tunnel`. I testfixtures `B.deckAt(c,x)??c.deckY`.
-- Faste grænser i tests knækker på nye både (kontaktfart, besætningens krydsning, `jibBlownTurn`, røgens kW-loft):
-  regn grænsen af bådens data. Kør hele suiten på main før landing.
+- Faste grænser og navnelister i tests knækker på nye både, eller springer dem over: se "Tests læser bådens data".
+  Kør hele suiten på main før landing.
 - Nye knapper i bjælken ændrer listerne i `rib-game` og `jetski-game`: kør dem for alle motorbåde.
 - Ballast og surf: Bølge-knappen og surfbølgen læser kun `ballast`, `wedge` og `surf` på kortet, så en ny wakeboardbåd får dem uden egen kode.
 - Pickup og trailer: test hele kæden (kør, parkér, kobl, søsæt, kobl fra, kør) i én test.
@@ -154,6 +156,17 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - `page.clock.install()` lader uret gå; brug `pauseAt`, når et bestemt øjeblik måles.
 - Maskinen er delt: kør få testfiler ad gangen; `four-sailors` og `fleet` alene.
 - Referencefotos er kun til sammenligning. Synlige ændringer kræver ejerens ja ud fra før/efter. Ejersider: lyd som mp3.
+
+## Tests læser bådens data
+
+En ny test skal dække den næste båd uden at blive rettet.
+- Listen kommer fra spillet: `tests/boats.cjs` (`ids`, `engines`, `gearboxes`, `isAux`, `isShip`, `isBoard`) eller `SailingBoats.ALL` i browseren.
+  Mangler et udsnit, så tilføj det dér ud fra et felt på båden.
+- Grænser regnes af data (længde, vægt, skrog, vinger), aldrig `id==='x'?…`.
+- Ventetider vokser med antallet af både.
+- En undtagelse får en kommentar med hvorfor. Huller i spillet står som `MISSING`, så en ny båd stadig kræves.
+  Lige nu mangler racerkat, sportsfisker og wakeboard røgpust ved start (`START`) og gear-nik (`NOD`),
+  og Hobie 16 er ude af kontakttestens sejlads ind i hårde ting (løftes .55 m ved en stenglacis).
 
 ## Måling pr. ny båd
 
