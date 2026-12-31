@@ -326,17 +326,35 @@ function hullPoint(s){
  const local=skin(x,y,d.side)||new T.Vector3(x,y,d.side*half*.85);
  return {local,world:hull.localToWorld(local.clone())};
 }
+// What shows round a hole, by the skin on the boat's card, and its cracks.
+const SKIN_BREAK={laminate:['#cfc6b0','#3a3633'],tube:['#cfc6b0','#3a3633'],plastic:['#d6d3cc','#45423e'],wood:['#c49a6c','#2e2016'],steel:['#85898b',null]};
 // A torn hole: splintered edge and dark inside, each ring laid onto the hull.
 function makeHole(at,side,size){
- const r=run,T=r.scene.T,g=new T.Group(),n=16;
- const ring=(scale,colour,out)=>{
-  const points=[[0,0]];for(let i=0;i<n;i++){const a=i/n*6.283,k=(i%2?.6:1)*size*scale*(.8+.2*Math.sin(i*5.7));points.push([Math.cos(a)*k*1.4,Math.sin(a)*k*.8]);}
-  const v=points.map(([dx,dy])=>{const p=skin(at.x+dx,at.y+dy,side)||new T.Vector3(at.x+dx,at.y+dy,at.z);return [p.x,p.y,p.z+out*side];});
-  const geo=new T.BufferGeometry(),flat=[];for(let i=1;i<=n;i++)flat.push(...v[0],...v[i],...v[i%n+1]);
-  geo.setAttribute('position',new T.Float32BufferAttribute(flat,3));
-  g.add(new T.Mesh(own(geo),new T.MeshBasicMaterial({color:colour,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4})));
+ // A dark hole with a torn, uneven edge, and round it what the skin is made of
+ // where its paint came off: pale frayed fibre, raw wood or bare steel. Glass
+ // fibre, plastic and wood crack out from it; steel is bent, not cracked.
+ const r=run,T=r.scene.T,g=new T.Group(),n=28,skinOf=global.SailingBoatCards?.CARDS?.[r.card.id]?.skin?.name;
+ const [band,crack]=SKIN_BREAK[skinOf]||SKIN_BREAK.laminate;
+ const on=(dx,dy,out)=>{const p=skin(at.x+dx,at.y+dy,side)||new T.Vector3(at.x+dx,at.y+dy,at.z);return [p.x,p.y,p.z+out*side];};
+ const paint=colour=>new T.MeshBasicMaterial({color:colour,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4});
+ const ring=(scale,colour,out,tear)=>{
+  // Each corner its own distance, a little like its neighbour, so the edge is torn, not a star.
+  let k=1;const points=[[0,0]];
+  for(let i=0;i<n;i++){k=k*.45+rnd(1-tear,1)*.55;const a=i/n*6.283,d=k*size*scale;points.push([Math.cos(a)*d*1.4,Math.sin(a)*d*.8]);}
+  const v=points.map(([dx,dy])=>on(dx,dy,out)),geo=new T.BufferGeometry(),flat=[];
+  for(let i=1;i<=n;i++)flat.push(...v[0],...v[i],...v[i%n+1]);
+  geo.setAttribute('position',new T.Float32BufferAttribute(flat,3));g.add(new T.Mesh(own(geo),paint(colour)));
  };
- ring(1,'#b9955f',.04);ring(.7,'#0b0807',.06);
+ ring(1.05,band,.04,.35);ring(.62,'#08090a',.06,.55);
+ // Cracks in the gelcoat, out from the edge.
+ const flat=[];
+ for(let c=0,m=crack?5+(Math.random()*3|0):0;c<m;c++){
+  const a=rnd(0,6.283),long=size*rnd(.6,1.3),w=size*.025;let x=Math.cos(a)*size*.8*1.4,y=Math.sin(a)*size*.8*.8,dir=a;
+  for(let i=0;i<4;i++){const step=long/4,nx=x+Math.cos(dir)*step*1.4,ny=y+Math.sin(dir)*step*.8,s=w*(1-i/4);
+   const px=-Math.sin(dir)*s,py=Math.cos(dir)*s,q=[on(x+px,y+py,.05),on(x-px,y-py,.05),on(nx,ny,.05)];flat.push(...q[0],...q[1],...q[2]);
+   x=nx;y=ny;dir+=rnd(-.5,.5);}
+ }
+ const cracks=new T.BufferGeometry();cracks.setAttribute('position',new T.Float32BufferAttribute(flat,3));g.add(new T.Mesh(own(cracks),paint(crack||'#000')));
  r.hole?.parent?.remove(r.hole);r.scene.hull.add(g);r.hole=g;
 }
 // Long scrapes in the paint, laid onto her skin the same way.
