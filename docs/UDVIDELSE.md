@@ -150,8 +150,9 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Reglerne for arterne står i `KINDS` og `rules` i `assets/house-parts.js`: vinduer og døre gættes ud fra vægges længde, resten er aflæst. Ny art = en linje dér.
 - En fuld aflæsning i `laesninger/` (i hånden eller fra API'et) vinder altid over den korte; nøglen er husets id og fotoår.
 - Huse, som fabrikken ikke dækker (kun id i spillet, fx Svendborgvej), kan beskrives på samme måde.
+- Grovt aflæste skure og huse under `SLIGHT` m² (assets/house-parts.js) er den enkle hustype på afstand og bygges først fuldt ud tæt på, så byer ikke bliver tunge på Høj.
 - Byer med beskrevne huse får den enkle fjernmodel over 260 m (`harbours.js`), så de ikke koster på afstand.
-- Avernakø havns huse er sat i hånden, 16-74 m øst for deres rigtige plads, og husfabrikkens fotos af dem peger forkert, før update/husfabrik-avernakoe-havn er med. Grove aflæsninger må ikke lægge trekanter til på Lav (test i render-quality.test.js).
+- En havn i fuld størrelse, hvor kvartskala-kysten er for smal: skriv det rigtige kyststykke i `SHORES` i assets/archipelago.js (spilmeter, fra GeoDanmark), og sæt husene efter GeoDanmarks omrids og lodfotoet. `over:true` på havnen giver dens jordbillede forrang for landskabets. Grove aflæsninger må ikke lægge trekanter til på Lav (test i render-quality.test.js).
 - Kirker og runde tanke har ingen art endnu: de står, som de var.
 - Spilbilleder fra egen Chrome: stop rAF og vent 0,3 s, før kameraet sættes. Ellers flytter et ventende billede det.
 
@@ -162,6 +163,10 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Vægt, der forsvinder eller kommer i ét trin (føreren i land, `ashore`), flytter tyngdepunktet uden bevægelse: `integrateMass` må
   ikke regne det som fart, ellers eksploderer en let båd (Hobie 16). Test: `tests/walk.test.js`, alle både.
 - Gå i land (`assets/walk.js`) virker for alle både uden egne tal; en ny båd får det gratis.
+- Sovende både i havnene (`assets/sleepers.js`): en ny båd får selv en plads på hvert kort ud fra sine mål i
+  `boats.js`, og tegnes efter sit skrog (`hullSections`, `hullOffsets`, `mastHeight`, `tubes`, `sailboard`). Hun er en
+  række i havnens `boats`, så hun tegnes, gynger og kan sejles på som de andre, uden fysik og uden ekstra tegnekald.
+  `tests/sleepers.test.js` kræver, at alle både i `SailingBoats.ALL` ligger et sted på hvert kort.
 - Ryk (gear, bump) må ikke give gratis fart: det skal gå ud og tilbage til nul, ellers driver havnetest.
 - Anker: forhøj ikke bundens holdekræfter; styr med greb på vandret træk. Prøv en hurtig båd, der når enden af kæden.
 - Kæntring ved start: `tests/all-boats-start.test.js`. Prøv flere steder i bølgerne og mål mod main, før noget kaldes en ny fejl.
