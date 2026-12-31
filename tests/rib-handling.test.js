@@ -123,7 +123,7 @@ test('the sliders: more pull, more steering, and never a roll over at full speed
 
 // Every boat with a motor has the two sliders. At 1 she is the boat as she is.
 for (const id of sim.powerboat.TUNABLE) test(`${id}: the sliders change her pull and her steering, and 1 changes nothing`, () => {
-  const sailer = id === 'yacht' || id === 'dinghy', water = env('easy');
+  const sailer = !!sim.gear.ENGINE[id], water = env('easy');
   const run = tune => {
     if (tune) sim.powerboat.tuning[id] = tune;
     try {

@@ -11,8 +11,9 @@ const THEN = ['laser', 'dinghy', 'yacht', 'ac75', 'ac72', 'ferry', 'faaborg3', '
 const then = list => list.filter(id => THEN.includes(id)).sort();
 const read = file => fs.readFileSync(path.join(__dirname, '..', 'assets', file), 'utf8');
 
+// The 12 Metre has had an engine since 31 Dec (the owner), and so her sliders.
 test('the sliders are offered for the same boats', () => {
-  assert.deepEqual(then(sim.powerboat.TUNABLE), ['rib', 'gummi', 'mahogni', 'speedboat', 'minijet', 'jetski', 'yacht', 'dinghy', 'ferry', 'faaborg3', 'sportsfisker', 'racerkat', 'wakeboard'].sort());
+  assert.deepEqual(then(sim.powerboat.TUNABLE), ['12metre', 'rib', 'gummi', 'mahogni', 'speedboat', 'minijet', 'jetski', 'yacht', 'dinghy', 'ferry', 'faaborg3', 'sportsfisker', 'racerkat', 'wakeboard'].sort());
 });
 
 test('every boat gets the same jolt from her gears', () => {

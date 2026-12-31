@@ -152,6 +152,7 @@
     minijet:{at:[{x:-1.62,y:.1,z:0}],size:.3,aft:1.2,up:.45},
     yacht:{at:[{x:-6.2,y:.28,z:-1}],size:.55,aft:1.3,up:.45},
     dinghy:{at:[{x:-4.7,y:.28,z:-.6}],size:.45,aft:1.2,up:.45},
+    '12metre':{at:[{x:-9.5,y:.33,z:-1}],size:.6,aft:1.3,up:.45},
     ferry:{at:[{x:-2.22,y:4.56,z:-1.42}],size:.8,aft:1.2,up:1.8},
     faaborg3:{size:1.2,aft:1.6,up:2.2}
   };
