@@ -104,6 +104,18 @@ Bygget efter en typisk tosædet højvinget skoleflyver på pontoner: 750 kg, 110
 
 Kilder: FAA, *Seaplane, Skiplane, and Float/Ski Equipped Helicopter Operations Handbook* (FAA-H-8083-23), kapitel 1, 3 og 4 (pontoner, trin, pukkel, planing, marsvin, vejrhane, step turns, blankt vand og landinger). Typiske tal for en let skoleflyver på pontoner (startløb 240-360 m, stall 19-22 m/s, stigning 3-4 m/s).
 
+## Rotorvinden på vandet
+`assets/simulation/rotor-wash.js` (tal og fysik) og `assets/rotor-wash-view.js` (havets shader og sprøjtet).
+
+- `TackRotorWash.set(id, {x, y, agl, thrust, collective, mass, speed, heading, radius, time, water})` hvert fysikskridt. `agl` er
+  rotorskivens højde over vandet. Kilden udløber efter 0,5 s uden kald.
+- Induceret fart `vi = sqrt(T/(2ρA))` (R22 i hover ca. 7,4 m/s). Fuld styrke under én rotordiameter, væk ved tre.
+  Langs vandet er strålen hurtigst 1,75 rotorradier fra midten. Fart fremad lægger mønstret bagud og fjerner det
+  ved ca. to gange `vi`.
+- Vinden mærkes af alt, der læser `physics.windAt` (sejl, flag, røg, sprøjt, skrog). Vandet mærkes af alle skrog gennem
+  samme vej som bådenes egne bølger.
+- Kun én kilde tegnes ad gangen (den stærkeste). Collective virker gennem træk (`thrust`).
+
 ## Kendte forenklinger
 - **Rotoren:** én skive uden enkelte bladslag. Indstrømningen er ens over skiven, og der er ingen blad-stall ved høj fart.
 - **Halerotoren:** simpel impulsteori.
