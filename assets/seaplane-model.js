@@ -288,13 +288,18 @@ function spray(scene,s,world,env,model,boat){
  const own=!(scene.shedDrops&&boat),wind=boat?.wind||{vx:0,vy:0},via=own?null:{...boat,theta:th,vx:s.vx,vy:s.vy};
  const emit=(x,y,vx,vy,up,life,strength,fine)=>own?drop(x,y,vx,vy,up,life):
   scene.shedDrops(via,{x,y,h:world.water(x,y,s.time)+.05,vx,vy,vh:up,ax:wind.vx*.12,ay:wind.vy*.12,strength,heft:.95,drops:!!fine,life:life*1.6},1.5,.4,.02);
- // Sheets thrown out and up where the floats push the water aside: the bows
- // while she plows, the step once she planes.
- sp.acc+=s.spray*260*dt;
- while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,bow=s.sprayFrom!=='trin';
-  const x=bow?mix(f.bow-1.6,f.bow-.5,Math.random()):mix(f.step-.4,f.step+.5,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
-  const out=[-fw[1]*side,fw[0]*side],v=(bow?2.5+speed*.45:1.2+speed*.22)*(.6+Math.random()*.6),up=(bow?2.2+speed*.45:1+speed*.16)*(.5+Math.random()*.7);
-  emit(p[0],p[1],s.vx*.55+out[0]*v,s.vy*.55+out[1]*v,up,.5+Math.random()*.7,Math.min(1,.4+s.spray*.6),!bow&&Math.random()<.5);}
+ // Walls of water thrown out and up where the floats push it aside. Plowing
+ // they rise from the middle of the floats, high, and at full power the
+ // propeller's blast throws them back into a cloud up to the tailplane. On
+ // the step they are low, flat and long, out to the sides from the step, and
+ // the water they are made of stays behind her (as filmed: see docs/LUFT.md).
+ sp.acc+=s.spray*(s.sprayFrom==='trin'?300:360)*dt;
+ const blast=s.propSpray||0;
+ while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,plow=s.sprayFrom!=='trin';
+  const x=plow?mix(f.step-.3,f.bow-1.2,Math.random()):mix(f.step-.6,f.step+.4,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
+  const out=[-fw[1]*side,fw[0]*side],v=(plow?2+speed*.5:1.5+speed*.3)*(.6+Math.random()*.6),up=(plow?2.6+speed*.6:.6+speed*.1)*(.6+Math.random()*.7);
+  const back=plow?blast*(4+Math.random()*6):0,carry=plow?.55:.25;
+  emit(p[0],p[1],s.vx*carry+out[0]*v-fw[0]*back,s.vy*carry+out[1]*v-fw[1]*back,up+back*.25,(plow?.6:.8)+Math.random()*.7,Math.min(1,.5+s.spray*.6),!plow&&Math.random()<.6);}
  // A wave that slams into a float throws a burst out of its sides, as big as the blow.
  const blow=s.slamPeak||0;if(blow>.3&&!(sp.slamWas>.3)){const n=Math.round(Math.min(40,8+blow*14));
   for(let i=0;i<n;i++){const side=i%2?1:-1,x=mix(f.step,f.bow-.6,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.5),f.keel+.1]),out=[-fw[1]*side,fw[0]*side],v=(1.5+blow*1.2)*(.5+Math.random());
