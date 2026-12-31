@@ -119,6 +119,10 @@ function update(m,s,dt,mode){
  for(const b of m.blades)b.children[0].material.opacity=1-.5*blur;
  m.ghost.opacity=.24*blur;m.ghosts.forEach((g,k)=>{g.rotation.y=s.rotorAngle-sweep*(k+1)/5;for(const b of g.children)b.rotation.z=b.position.x>0?cone:-cone;g.visible=blur>.02;});
  m.disc.material.opacity=.07*blur;
+ // Blades that hit something are broken off: short stubs on the hub.
+ const stub=s.broken?.32:1;
+ for(const b of m.blades){const mesh=b.children[0];if(mesh.scale.x!==stub){mesh.scale.x=stub;mesh.position.x=b.userData.side*((c.rotor.radius-.15)*stub/2+.07);}}
+ if(s.broken){m.ghosts.forEach(g=>g.visible=false);m.disc.material.opacity=0;}
  m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.16*Math.min(1,run*1.6);
  m.beacon.visible=s.engineOn&&Math.sin(t*6)>.2;
  // The cabin shakes: the two blades' beat at low revolutions while she runs up,
