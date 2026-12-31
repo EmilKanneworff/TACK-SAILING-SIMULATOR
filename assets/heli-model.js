@@ -68,7 +68,7 @@ function build(scene){
  const blades=[];
  for(const side of [1,-1]){const b=new T.Mesh(new T.BoxGeometry(r.radius-.15,.035,r.chord),blade);b.position.set(side*(r.radius/2+.07),0,0);b.castShadow=true;
   const hinge=new T.Group();hinge.add(b);hinge.userData.side=side;spin.add(hinge);blades.push(hinge);}
- const disc=new T.Mesh(new T.RingGeometry(.25,r.radius,48,1),new T.MeshBasicMaterial({color:'#3b4246',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));
+ const disc=new T.Mesh(new T.RingGeometry(.25,r.radius,48,1),new T.MeshBasicMaterial({color:'#5a6266',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));
  disc.rotation.x=-Math.PI/2;tilt.add(disc);
  // The tail rotor on the left of the fin.
  const tr=c.tail,tailHub=new T.Group();at(tailHub,tr.arm,.16,tr.height);body.add(tailHub);
@@ -89,8 +89,8 @@ function update(m,s,dt){
  const weight=c.mass*9.81,cone=Math.max(-.05,Math.min(.09,(s.thrust||0)/weight*.05))-(run<.3?.05*(1-run/.3):0);
  for(const b of m.blades)b.rotation.z=b.userData.side*cone;
  const blur=Math.max(0,Math.min(1,(run-.25)/.45));
- m.disc.material.opacity=.3*blur;for(const b of m.blades)b.children[0].material.opacity=1;
- m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.25*blur;
+ m.disc.material.opacity=.13*blur;for(const b of m.blades)b.children[0].material.opacity=1;
+ m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.16*blur;
  m.beacon.visible=s.engineOn&&Math.sin((s.time||0)*6)>.2;
 }
 

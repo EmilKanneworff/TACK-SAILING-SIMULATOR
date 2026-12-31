@@ -165,16 +165,18 @@ function controls(s,input,ang,easy,dt,c){
  // rotor at its revolutions, the nose holds the gliding speed, and near the
  // ground she flares to slow down and pulls the lever to cushion the touch.
  const auto=!s.engineOn&&!s.onGround&&s.rotorSpeed>.3*omega0,h=s.agl??99,glide=e.glide;
+ if(!auto)s.cushion=false;
  if(auto){const rpm=s.rotorSpeed/omega0;
-  const cushion=h<1.2+Math.max(0,-s.vz)*.45;
-  if(!cushion){s.climbI=clamp(s.climbI+(rpm-1.03)*dt*.6,0,.6);s.collective=ramp(s.collective,clamp(s.climbI+(rpm-1.03)*3,0,1),1.5);}
-  else s.collective=ramp(s.collective,1,2.5);}
+  // Once she starts to cushion she keeps at it down to the ground, aiming at half a metre a second.
+  s.cushion=s.cushion||h<1.2+Math.max(0,-s.vz)*.45;
+  if(!s.cushion){s.climbI=clamp(s.climbI+(rpm-1.03)*dt*.6,0,.6);s.collective=ramp(s.collective,clamp(s.climbI+(rpm-1.03)*3,0,1),1.5);}
+  else s.collective=ramp(s.collective,clamp(s.collective+(-.5-s.vz)*.6,0,1),2.5);}
  else if(!ready||(s.onGround&&up<=0)){s.collective=ramp(s.collective,0,.6);s.climbI=0;}
  else{s.climbI=clamp(s.climbI+(wantVz-s.vz)*dt*.08,-.3,.3);s.collective=ramp(s.collective,clamp(hover+(wantVz-s.vz)*.09+s.climbI,0,1),1.2);}
  // Wanted attitude: from the stick, or to stop her drifting when the stick is let go.
  const f=[Math.cos(ang.theta),Math.sin(ang.theta)],l=[-f[1],f[0]];
  const vf=s.vx*f[0]+s.vy*f[1],vl=s.vx*l[0]+s.vy*l[1],flying=s.onGround?0:1;
- const autoPitch=h>12?clamp((vf-glide)*.06,-.5,.5):h>3?clamp(vf*.05-Math.max(0,s.vz)*.4,0,.9):0;
+ const autoPitch=h>10?clamp((vf-glide)*.06,-.5,.5):h>3?clamp(vf*.05-Math.max(0,s.vz)*.6,0,.8):0;
  // Forward stick asks for speed up to her cruise, and gives way when the lever
  // cannot hold the height.
  const short=clamp((wantVz-s.vz-1)*.4,0,.7),room=input.pitch>0?(1-smooth(.85,1,vf/e.cruise))*(1-short):1;
