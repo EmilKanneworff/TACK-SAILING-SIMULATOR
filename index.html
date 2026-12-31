@@ -5998,10 +5998,12 @@ class SailingScene {
     const fine=clamp((heft-.5)/.6,.1,1);
     // A planing motorboat throws flat sheets off her chine. Her puffs swell half
     // as much, and what hangs behind her stays small: no cloud that hides her.
-    const planing=!!this.model.vee&&!this.model.sailboard,swell=planing?.45:1;
+    // Water thrown by something else than her (a wave on a quay: p.puffs) is
+    // the same whichever boat is sailed.
+    const planing=p.puffs===undefined&&!!this.model.vee&&!this.model.sailboard,swell=planing?.45:1;
     for(let i=0;i<n;i++){
       // On a dinghy few drops gather into puffs: they looked like white balls.
-      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<(this.fineSpray?0:.30+.32*fine)&&!p.drops,q=this.newDrop();
+      const a=this.sprayRandom(),b=this.sprayRandom(),c=this.sprayRandom(),puff=this.sprayRandom()<(p.puffs??(this.fineSpray?0:.30+.32*fine))&&!p.drops,q=this.newDrop();
       // Spread one burst over the time since the last, or it lands in stripes.
       const lag=this.sprayRandom()*span,shift=(this.sprayRandom()-.5)*along,pace=puff?.30+.75*a:.6+.75*a;
       q.x=p.x+cos*shift-s.vx*lag;q.y=p.y+sin*shift-s.vy*lag;q.h=p.h+.02;
