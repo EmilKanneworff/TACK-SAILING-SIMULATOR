@@ -79,7 +79,11 @@
   }
 
   // What can be boarded: any boat, told by where she lies and how big she is.
-  const hullOf=(s,model)=>({x:s.x,y:s.y,theta:s.theta,length:model.length,beam:model.hullOffsets?2*Math.max(...model.hullOffsets.map(Math.abs))+(model.hullBeam||1):model.beam});
+  // Where along her he steps over the side: the middle of her open cockpit, from
+  // the card. A guess a fifth aft of the middle put him in the Sportsfisker's
+  // saloon, and he went ashore through its side.
+  const stepX=model=>model.cockpit?(model.cockpit.minX+model.cockpit.maxX)/2:-model.length*.2;
+  const hullOf=(s,model)=>({x:s.x,y:s.y,theta:s.theta,length:model.length,step:stepX(model),beam:model.hullOffsets?2*Math.max(...model.hullOffsets.map(Math.abs))+(model.hullBeam||1):model.beam});
   // Metres from a point to the side of a hull, seen from above.
   function hullGap(boat,x,y){
     const c=Math.cos(boat.theta),s=Math.sin(boat.theta),dx=x-boat.x,dy=y-boat.y,u=dx*c+dy*s,v=dy*c-dx*s,half=boat.length/2,beam=boat.beam/2;
@@ -93,8 +97,9 @@
     const c=Math.cos(boat.theta),s=Math.sin(boat.theta),half=boat.length/2;let best=null;
     for(let u=-half-1;u<=half+1;u+=.5)for(let v=-boat.beam/2-REACH;v<=boat.beam/2+REACH;v+=.25){
       const x=boat.x+u*c-v*s,y=boat.y+u*s+v*c,gap=hullGap(boat,x,y);if(gap<.3||gap>REACH-.2)continue;
-      // A little inland of the edge is better than on it, and amidships than at an end.
-      const cost=Math.abs(gap-.8)+.08*Math.abs(u);if(best&&cost>=best.cost)continue;
+      // A little inland of the edge is better than on it, and abreast of where he
+      // steps over the side than further along.
+      const cost=Math.abs(gap-.8)+.08*Math.abs(u-(boat.step??0));if(best&&cost>=best.cost)continue;
       const h=walk.stand(x,y,rig);if(h!==null)best={x,y,h,cost};
     }
     return best;
@@ -299,7 +304,7 @@
     }
     within(){return boardable(this.boat(),asleep(global.TackSleepers,global.SailingTown.port,global.SailingBoats),this.at.x,this.at.y);}
     // The deck where he steps off or on: of the boat given, or of his own.
-    helm(boat){const s=boat?.id?boat:this.state,m=global.SailingBoats.get(boat?.id||this.state.boatId);return {x:s.x-Math.cos(s.theta)*m.length*.2,y:s.y-Math.sin(s.theta)*m.length*.2,h:(s.heave||0)+m.deckY};}
+    helm(boat){const s=boat?.id?boat:this.state,m=global.SailingBoats.get(boat?.id||this.state.boatId),x=stepX(m);return {x:s.x+Math.cos(s.theta)*x,y:s.y+Math.sin(s.theta)*x,h:(s.heave||0)+m.deckY};}
     stepAshore(spot){
       const s=this.state,from=this.helm();
       this.on=true;this.boatId=s.boatId;this.time=s.time;this.seat={x:s.x,y:s.y};this.down.clear();this.pace=this.step=this.way=this.ahead=this.side=this.tilt=0;this.eye=this.lookLast=null;s.ashore=true;
