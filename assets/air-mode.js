@@ -254,7 +254,7 @@ function extras(h,s,dt){
 function panelSpec(craft){
  if(craft.panel)return craft.panel;
  // A light aircraft's six: speed, horizon, height; turn, heading, climb; and the revolutions.
- return {gauges:[{kind:'asi',max:160,step:20},{kind:'attitude'},{kind:'altimeter'},{kind:'turn'},{kind:'heading'},{kind:'vsi',max:2},{kind:'tach',max:35,arcs:[[21,27,'green']],red:27}],covers:['Lufthast.','Omdr.']};
+ return {size:76,gauges:[{kind:'asi',max:160,step:20},{kind:'attitude'},{kind:'altimeter'},{kind:'tach',row:1,max:35,arcs:[[21,27,'green']],red:27},{kind:'turn',row:1},{kind:'heading',row:1},{kind:'vsi',row:1,max:2}],covers:['Lufthast.','Omdr.']};
 }
 function hidePanel(hidden){
  mode.panelHidden=hidden;try{localStorage.setItem('tack.airPanel',hidden?'skjult':'vist');}catch{}
@@ -269,7 +269,7 @@ function hud(show){
  let el=document.getElementById('airHud');
  if(!show){if(el)el.hidden=true;mode.panel=null;mode.panelFor=null;return;}
  if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
-  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:10px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;max-width:calc(100vw - 16px);pointer-events:none}
+  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:10px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;max-width:min(600px,calc(100vw - 16px));pointer-events:none}
 .air-hud .line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:rgba(10,14,16,.78);border-radius:0 0 14px 14px;padding:6px 12px 8px}
 .air-hud.gauges-hidden .line{border-radius:14px}.air-hud.gauges-hidden .air-gauges,.air-hud.gauges-hidden .air-lamps{display:none}
 .air-hud .fig{display:none}.air-hud.gauges-hidden .fig{display:inline}.air-hud .fig b{font-size:18px;font-weight:600}

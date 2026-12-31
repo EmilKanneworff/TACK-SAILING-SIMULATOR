@@ -139,13 +139,17 @@ function paint(g){
 // The panel for one craft: its gauges in a row, its warning lamps under them.
 function create(host,spec){
  const el=document.createElement('div');el.className='air-gauges';host.appendChild(el);
- const gauges=(spec.gauges||[]).map(s=>gauge(s)).filter(Boolean);for(const g of gauges)el.appendChild(g.canvas);
+ // Gauges stand in rows as in the craft's own panel (row in each spec, 0 first).
+ const gauges=(spec.gauges||[]).map(s=>gauge(s)).filter(Boolean),rows=[];
+ for(const g of gauges){const k=g.row||0;if(!rows[k]){rows[k]=document.createElement('div');rows[k].className='air-row';}rows[k].appendChild(g.canvas);}
+ for(const r of rows)if(r)el.appendChild(r);
+ const across=Math.max(1,...rows.map(r=>r?r.children.length:0));
  const lamps=document.createElement('div');lamps.className='air-lamps';host.appendChild(lamps);
  const lights=(spec.lights||[]).map(l=>{const b=document.createElement('span');b.className='air-lamp';b.textContent=l.label;b.title=l.title||'';lamps.appendChild(b);return {...l,el:b,on:null};});
  if(!lights.length)lamps.remove();
  const panel={el,gauges,lights,last:0,size:0,
   // The gauges' size follows the screen: smaller on a small one, two rows if need be.
-  fit(){const w=global.innerWidth||1200,n=gauges.length||1,size=Math.round(clamp((w-36)/n-10,40,spec.size||92));
+  fit(){const w=global.innerWidth||1200,n=across,size=Math.round(clamp((w-36)/n-10,40,spec.size||92));
    if(size!==panel.size){panel.size=size;for(const g of gauges)layout(g,size);}},
   draw(h,dt,now){
    panel.fit();
@@ -158,8 +162,8 @@ function create(host,spec){
  return panel;
 }
 
-const CSS=`.air-gauges{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px 10px;background:linear-gradient(#24282b,#16191b);border-radius:14px 14px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.air-gauge{border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+const CSS=`.air-gauges{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;background:linear-gradient(#24282b,#16191b);border-radius:14px 14px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.air-row{display:flex;gap:8px;justify-content:center}.air-gauge{border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .air-lamps{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:5px 8px;background:#16191b}
 .air-lamp{font:700 10px/1 ui-monospace,monospace;letter-spacing:.04em;padding:4px 6px;border-radius:3px;background:${C.lampOff};color:#555b5e}
 .air-lamp.on.amber{background:#e6a51c;color:#201400;box-shadow:0 0 8px #e6a51c}.air-lamp.on.red{background:#e0412f;color:#fff;box-shadow:0 0 8px #e0412f}.air-lamp.on.green{background:#3fbf5a;color:#002b0c}`;

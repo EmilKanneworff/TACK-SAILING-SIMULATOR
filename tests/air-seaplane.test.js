@@ -342,3 +342,18 @@ test('the floats are V-bottomed: they report their wetted length for the wake, a
   const a = flying(w, 200, 30); run(a, w, .5, { throttle: .6 });
   assert.equal(a.floatWet.length, 0);
 });
+
+test('her nose stands as filmed: nearly level at rest, 10-12 degrees over the hump, 3-6 on the step', () => {
+  const w = calm(), rest = P.create(w, {});
+  run(rest, w, 10, {});
+  const s = started(w); let plow = 0; const step = [];
+  run(s, w, 14, h => {
+    if (h.phase === 'pløjer') plow = Math.max(plow, h.pitch);
+    if (h.phase === 'på trinet' && h.airspeed > 12 && h.airspeed < 18) step.push(h.pitch);
+    return { throttle: 1 };
+  });
+  const r = A.angles(rest.q).pitch / D, top = plow / D, planing = step.reduce((a, b) => a + b, 0) / step.length / D;
+  assert.ok(r > 0 && r < 2.5, `at rest ${r.toFixed(1)}°`);
+  assert.ok(top > 10 && top < 12.5, `over the hump ${top.toFixed(1)}°`);
+  assert.ok(planing > 3 && planing < 6, `on the step ${planing.toFixed(1)}°`);
+});

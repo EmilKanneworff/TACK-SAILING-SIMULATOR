@@ -45,14 +45,19 @@ const CARD={
  // munk: the yawing moment per radian of sideslip that body and floats give.
  drag:{front:.78,side:5.5,down:9,munk:.05},
  engine:{power:110000,rpm:2700,idle:.07,prop:{at:[2.25,0,.35],radius:1.0,statik:3200,eta:.8}},
- floats:{count:2,y:1.0,length:5.36,width:.74,height:.58,bow:2.5,step:-.25,stepHeight:.10,
+ // The step stands aft of the centre of gravity, so that at rest she floats
+ // nearly level (1-2 degrees nose up, as filmed) and on the step at 4.
+ floats:{count:2,y:1.0,length:5.36,width:.74,height:.58,bow:2.15,step:-.6,stepHeight:.10,
   keel:-1.45,top:-.87,afterbody:7*D,rocker:.40,points:11,displacement:1054,
   // The bottom is a V, its sides rising this far from level to the chines.
   deadrise:22*D,
-  rudder:{x:-2.8,area:.035,downBelow:7}},
+  rudder:{x:-3.15,area:.035,downBelow:7}},
  tips:[[0,5.3,1.25],[0,-5.3,1.25]],
  // The planing attitudes the FAA handbook calls safe (degrees of keel trim).
- planing:{low:2*D,high:8*D,best:5*D,glassy:1.15},
+ // plow: how far aft the water's push moves while she plows, as a lever (m);
+ // filmed, the nose stands 10-12 degrees up at the top of the hump.
+ // squat: how high her bow wave stands over her trough aft at the hump (m).
+ planing:{low:2*D,high:8*D,best:5*D,glassy:1.15,plow:1.9,squat:.32},
  limits:{soft:.9,hard:2.2,crash:3.3,roll:38*D,pitch:30*D,noseDown:-2*D},
  easy:{pitchMax:14*D,bank:30*D,climbPitch:8*D,planing:5*D}
 };
@@ -251,6 +256,10 @@ function water(s,acc,world,dt,t,input,env){
  let rough=env.waveHeight;if(rough==null){let lo=Infinity,hi=-Infinity;for(const [dx,dy] of [[0,0],[3,0],[-3,0],[0,3],[0,-3],[2,2],[-2,-2]]){const h=world.water(s.x+dx,s.y+dy,t);lo=Math.min(lo,h);hi=Math.max(hi,h);}rough=hi-lo;}
  const wind=env.wind??Math.hypot(...(world.wind?.(s.x,s.y,t)||[0,0]));
  s.rough=rough;s.glassy=rough<.05&&wind<1.5;
+ // Her own waves: plowing, slower than the waves she makes are long, she
+ // lifts a bow wave under her bows and leaves a trough under her sterns, so
+ // the sterns sink and the nose rises (the hump). Gone once she planes.
+ const vx0=acc.toBody([s.vx,s.vy,s.vz])[0],fr=Math.max(0,vx0)/Math.sqrt(G*f.length),squat=(pl.squat||0)*smooth(.3,.45,fr)*(1-smooth(.6,.9,fr)),mid=f.bow-f.length/2;
  for(const p of s.points){
   const wp=A.pointWorld(s,p.r),g=world.ground?.(wp[0],wp[1]),sw=sea(wp[0],wp[1],t);
   if(g!=null&&g>sw.height-.02){
@@ -258,7 +267,7 @@ function water(s,acc,world,dt,t,input,env){
    if(hit){ground=true;touching=true;s.contacts.push({at:hit.p,v:hit.v,ground:true});}
    continue;
   }
-  const depth=sw.height-wp[2];if(depth<=0)continue;
+  const depth=sw.height-wp[2]+squat*(p.x-mid)/(f.length/2);if(depth<=0)continue;
   const d=Math.min(depth,p.h),v=A.pointVelocity(s,p.r),rel=[v[0]-sw.vx,v[1]-sw.vy,v[2]-sw.vz],vb=acc.toBody(rel);
   const sec=section(p.w,p.h,f.deadrise||0,d),bw=2*sec.half;
   touching=true;wet+=sec.area*p.dx;wetArea+=(bw+2*Math.max(0,d-sec.chine))*p.dx;deep=Math.max(deep,depth);if(p.x>f.bow-1)bowDeep=Math.max(bowDeep,depth);
@@ -298,7 +307,7 @@ function water(s,acc,world,dt,t,input,env){
   const drag=.17*c.mass*G*hump*buoyant*(s.glassy?pl.glassy:1)*(1+rough*1.2);
   acc.body([-drag*Math.sign(vf||1),0,0],[-.6,0,f.keel]);dbg.hump=drag;
   // Plowing: the water's pressure moves back, the sterns sink and the nose rises.
-  acc.moment([0,-drag*1.9*smooth(.2,.6,x)*(1-smooth(1,1.4,x)),0]);
+  acc.moment([0,-drag*pl.plow*smooth(.2,.6,x)*(1-smooth(1,1.4,x)),0]);
   // Slow through the water the floats push a bow wave too.
   const bw=(Math.sign(vf)*vf*vf*15+vf*30)*buoyant*buoyant;acc.body([-bw,0,0],[0,0,f.keel]);dbg.bow=bw;
  }
@@ -329,7 +338,9 @@ function water(s,acc,world,dt,t,input,env){
  // Spray: heaviest over the hump, while she plows, from the bows; less once on
  // the step, from the step. At full power and low speed the propeller blows it aft.
  const sp=smooth(2.5,6,vf)*(1-.6*smooth(11,17,vf))+.3*smooth(12,20,vf);
- s.spray=touching?clamp(sp,0,1)*Math.min(1,wetArea/3):0;s.sprayFrom=onStep?'trin':'stævn';
+ // On the step little of her is wet, but the water leaves it fast: there the
+ // spray goes by the speed through the spray root, not the wetted area.
+ s.spray=touching?clamp(sp,0,1)*Math.min(1,wetArea/(onStep?1:3)):0;s.sprayFrom=onStep?'trin':'stævn';
  s.propSpray=touching&&!ground?smooth(1100,2500,s.rpm)*(1-smooth(5,15,vf)):0;
  // A touchdown: remember how she met the water.
  if(touching&&!s.touch&&s.flown){
