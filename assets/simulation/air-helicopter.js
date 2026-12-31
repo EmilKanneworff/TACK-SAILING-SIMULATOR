@@ -137,7 +137,7 @@ function substep(s,input,world,dt,env){
  // Skids on ground or water, and the cabin in the water.
  contacts(s,acc,world,dt,t);
  A.integrate(s,acc,c.mass,c.inertia,dt);
- A.limits(s,world);
+ A.limits(s,world,dt);
  judge(s,world,t);
 }
 

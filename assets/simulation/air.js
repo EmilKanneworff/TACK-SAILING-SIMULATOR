@@ -170,9 +170,18 @@ function world({water=()=>0,sea=null,ground=()=>null,wind=()=>[0,0],obstacles=()
  return {water,sea:sea||((x,y,t)=>({height:water(x,y,t),slopeX:0,slopeY:0,vx:0,vy:0,vz:0})),ground,wind,obstacles,edge,ceiling};
 }
 // Checks the craft against the map's edge and the height limit, and pushes it back.
-function limits(s,w){
- if(w.edge){const e=w.edge(s.x,s.y);if(e){s.vx-=e.nx*Math.min(0,s.vx*e.nx+s.vy*e.ny)*1.2;s.vy-=e.ny*Math.min(0,s.vx*e.nx+s.vy*e.ny)*1.2;s.events.push('kant');}}
- if(s.z>w.ceiling&&s.vz>0){s.vz*=.9;if(!s.events.includes('loft'))s.events.push('loft');}
+// At the edge of the map the craft is turned back in: her way and her nose are
+// swung round together, as in a turn, faster the deeper she is in the edge zone
+// (edge(x, y) gives the way in, nx and ny, and may give depth and zone in metres), so the air still meets her from ahead. At the very edge
+// whatever way still goes out is taken off.
+function limits(s,w,dt=1/60){
+ if(w.edge){const e=w.edge(s.x,s.y);if(e){const out=s.vx*e.nx+s.vy*e.ny;
+  if(out<0){const deep=clamp((e.depth??30)/(e.zone??60),0,1),side=s.vx*e.ny-s.vy*e.nx>=0?1:-1,a=side*(.35+1.2*deep)*dt,c=Math.cos(a),sn=Math.sin(a);
+   const vx=s.vx*c-s.vy*sn,vy=s.vx*sn+s.vy*c;s.vx=vx;s.vy=vy;s.q=Q.norm(Q.mul([Math.cos(a/2),0,0,Math.sin(a/2)],s.q));
+   if(deep>=1){const o=Math.min(0,s.vx*e.nx+s.vy*e.ny);s.vx-=e.nx*o;s.vy-=e.ny*o;}}
+  s.events.push('kant');}}
+ // Above the ceiling the climb is taken off, all of it within twenty metres.
+ if(s.z>w.ceiling&&s.vz>0){s.vz=Math.min(s.vz*.9,Math.max(0,(w.ceiling+20-s.z)*.5));if(!s.events.includes('loft'))s.events.push('loft');}
 }
 
 root.TackAir={D,G,RHO_AIR,RHO_WATER,clamp,mix,smooth,finite,V,Q,angles,createBody,pointVelocity,pointWorld,accumulator,integrate,liftCurve,surface,groundFactor,propThrust,airOf,groundContact,world,limits};

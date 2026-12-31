@@ -31,7 +31,7 @@ function worldFor(env,boat){
   ground:(x,y)=>{const h=W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null,roof=T?.roof?.(x,y);const top=Math.max(h??-99,town??-99,roof??-99);return top>.05?top:null;},
   obstacles:null,
   wind:(x,y,t)=>{const w=P.windAt(x,y,t,now.env,10);return [w.vx,w.vy];},
-  edge:bounds?(x,y)=>{const m=60;if(x<bounds.minX+m)return {nx:1,ny:0};if(x>bounds.maxX-m)return {nx:-1,ny:0};if(y<bounds.minY+m)return {nx:0,ny:1};if(y>bounds.maxY-m)return {nx:0,ny:-1};return null;}:null,
+  edge:bounds?(x,y)=>{const m=250,d=[[x-bounds.minX,1,0],[bounds.maxX-x,-1,0],[y-bounds.minY,0,1],[bounds.maxY-y,0,-1]].sort((a,b)=>a[0]-b[0])[0];return d[0]<m?{nx:d[1],ny:d[2],depth:m-d[0],zone:m}:null;}:null,
   ceiling:1200
  });
  world.obstacles=obstacles(world.ground);world.now=now;

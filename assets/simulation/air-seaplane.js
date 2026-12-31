@@ -145,7 +145,7 @@ function substep(s,input,world,dt,env){
  acc.moment([-s.w[0]*300,-s.w[1]*400,-s.w[2]*500]);
  water(s,acc,world,dt,t,input,env);
  A.integrate(s,acc,c.mass,c.inertia,dt);
- A.limits(s,world);
+ A.limits(s,world,dt);
  judge(s,world,t,env);
 }
 

@@ -128,6 +128,19 @@ test('at the edge of the map she is turned back in', () => {
   assert.ok(s.events.includes('kant') || far < 560);
 });
 
+test('the edge swings her round as in a turn: her way never goes back past her nose', () => {
+  const w = A.world({ water: () => 0, edge: x => x > 400 ? { nx: -1, ny: 0, depth: Math.min(250, x - 400), zone: 250 } : null });
+  const s = H.create(w, { x: 300, z: 60, flying: true, speed: 40 });
+  let worst = 1, far = 0;
+  fly(s, w, [[0, {}]], 30, 'easy', s => {
+    const th = A.angles(s.q).theta, v = Math.hypot(s.vx, s.vy);
+    if (v > 3) worst = Math.min(worst, (s.vx * Math.cos(th) + s.vy * Math.sin(th)) / v);
+    far = Math.max(far, s.x);
+  });
+  assert.ok(worst > .5, `the way went ${Math.round(Math.acos(worst) / D)}° off the nose`);
+  assert.ok(far < 650 && s.crashed === null, `went to ${far.toFixed(0)} m, ${s.crashed}`);
+});
+
 test('on Easy she hovers and lands back on the pad in a strong wind from any side', () => {
   for (const [speed, from] of [[12, 0], [12, 90], [15, 45], [15, 180]]) {
     const a = from * D, gusty = A.world({ water: () => 0, wind: () => [speed * Math.cos(a), speed * Math.sin(a)],
