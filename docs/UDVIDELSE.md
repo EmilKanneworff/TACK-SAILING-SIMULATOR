@@ -143,7 +143,7 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Huse, som fabrikken ikke dækker (kun id i spillet, fx Svendborgvej), kan beskrives på samme måde.
 - Grovt aflæste skure og huse under `SLIGHT` m² (assets/house-parts.js) er den enkle hustype på afstand og bygges først fuldt ud tæt på, så byer ikke bliver tunge på Høj.
 - Byer med beskrevne huse får den enkle fjernmodel over 260 m (`harbours.js`), så de ikke koster på afstand.
-- Avernakø havns huse er sat i hånden, 16-74 m øst for deres rigtige plads, og husfabrikkens fotos af dem peger forkert, før update/husfabrik-avernakoe-havn er med. Grove aflæsninger må ikke lægge trekanter til på Lav (test i render-quality.test.js).
+- En havn i fuld størrelse, hvor kvartskala-kysten er for smal: skriv det rigtige kyststykke i `SHORES` i assets/archipelago.js (spilmeter, fra GeoDanmark), og sæt husene efter GeoDanmarks omrids og lodfotoet. `over:true` på havnen giver dens jordbillede forrang for landskabets. Grove aflæsninger må ikke lægge trekanter til på Lav (test i render-quality.test.js).
 - Kirker og runde tanke har ingen art endnu: de står, som de var.
 - Spilbilleder fra egen Chrome: stop rAF og vent 0,3 s, før kameraet sættes. Ellers flytter et ventende billede det.
 
