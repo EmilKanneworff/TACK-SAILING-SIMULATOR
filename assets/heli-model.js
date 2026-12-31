@@ -143,7 +143,24 @@ function sound(voice,s,scene,mode){
   const c=H.CARD;voice=global.TackRotorVoice.create(audio,{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail.rpm,engineRpm:c.engine.rpm||2652,cylinders:c.engine.cylinders||4});}
  voice?.update(s,mode?.cockpit?1.6:1);return voice;
 }
-global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,eye:[.02,-.22,.29],look:1.8,
+// The panel: the gauges of a small two-seat trainer, with her own limits as the
+// coloured arcs (see docs/LUFT.md), and the lamps that warn.
+const panel={gauges:[
+ {kind:'dualTach',max:120,arcs:[[60,70,'yellow'],[97,104,'green'],[104,110,'yellow']],title:'Motor og rotor, procent'},
+ {kind:'asi',max:120,step:20,arcs:[[0,102,'green']],red:102,title:'Fart gennem luften, knob'},
+ {kind:'attitude',title:'Kunstig horisont'},
+ {kind:'altimeter',title:'Højde, fod'},
+ {kind:'vsi',max:2,title:'Stig og synk, 100 fod i minuttet'},
+ {kind:'heading',title:'Kurs'},
+ {kind:'manifold',min:10,max:30,arcs:[[15,23.5,'green'],[23.5,25.4,'yellow']],red:25.4,title:'Manifold-tryk, tommer kviksølv'}],
+ lights:[
+  {label:'LOW RPM',tone:'red',title:'Rotoren drejer for langsomt',when:h=>h.rotor<.97&&h.collective>.05&&!h.crashed},
+  {label:'CLUTCH',title:'Koblingen strammer remmene',when:h=>h.clutch},
+  {label:'STARTER',title:'Starteren kører',when:h=>h.starting},
+  {label:'ALT',title:'Generatoren lader ikke',when:h=>!h.engine||h.engineRpm<.5},
+  {label:'GOV',tone:'green',title:'Regulatoren holder omdrejningerne',when:h=>h.engine&&h.engineRpm>.8}],
+ covers:['Rotor','Last']};
+global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,panel,eye:[.02,-.22,.29],look:1.8,
  about:'Tosædet helikopter',
  help:'I starter motoren, W stiger, S synker, pilene flytter den og A/D drejer halen.',
  keys:'I motor · W/S op og ned · pile fly · A/D drej'};

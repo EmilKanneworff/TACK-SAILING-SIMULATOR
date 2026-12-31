@@ -294,3 +294,51 @@ test('the height limit and the map edge hold her in', () => {
   assert.ok(top < 330, `stayed near the ceiling: ${top.toFixed(0)} m`);
   assert.ok(seen.has('kant') && s.x < 2100, `held at the edge, x ${s.x.toFixed(0)}`);
 });
+
+// A short chop of a wind sea: three trains 5-10 m long, with the significant
+// height given (four standard deviations), their slopes and orbital speeds.
+function chop(H) {
+  const trains = [[5, .3, 1.1], [7.5, -.4, 2.3], [10, .15, 4.1]], a = H / 4 * Math.sqrt(2 / trains.length), g = 9.82;
+  const sea = (x, y, t) => {
+    let height = 0, slopeX = 0, slopeY = 0, vx = 0, vy = 0, vz = 0;
+    for (const [L, d, ph] of trains) {
+      const k = 2 * Math.PI / L, w = Math.sqrt(g * k), cx = Math.cos(d), cy = Math.sin(d), th = k * (x * cx + y * cy) - w * t + ph;
+      height += a * Math.cos(th); slopeX -= a * k * Math.sin(th) * cx; slopeY -= a * k * Math.sin(th) * cy;
+      const u = a * w * Math.cos(th); vx += u * cx; vy += u * cy; vz += a * w * Math.sin(th);
+    }
+    return { height, slopeX, slopeY, vx, vy, vz };
+  };
+  return calm({ water: (x, y, t) => sea(x, y, t).height, sea });
+}
+
+test('the floats feel a short chop: on the step she pounds, harder the higher it is', () => {
+  const pound = H => {
+    const w = chop(H), s = started(w); s.notch = 1;
+    let prev = s.vz, sum = 0, n = 0, slams = 0, was = false;
+    run(s, w, 20, (h, st, t) => {
+      if (t > 8) { const az = (st.vz - prev) / dt; sum += az * az; n++; const hit = st.slam > .3; if (hit && !was) slams++; was = hit; }
+      prev = st.vz;
+      return { throttle: h.airspeed > 16.5 ? .25 : 1, pitch: 0 };
+    }, { waveHeight: H, wind: 4 });
+    return { rms: Math.sqrt(sum / Math.max(1, n)) / 9.82, slams, crashed: s.crashed, finite: [s.x, s.z, s.vz, ...s.q].every(Number.isFinite) };
+  };
+  const flat = pound(0), light = pound(.15), more = pound(.3);
+  for (const r of [flat, light, more]) assert.ok(!r.crashed && r.finite, JSON.stringify(r));
+  assert.ok(flat.rms < .05 && flat.slams === 0, `calm: ${flat.rms.toFixed(2)} g, ${flat.slams} slams`);
+  assert.ok(light.rms > .3 && light.slams >= 5, `15 cm chop: ${light.rms.toFixed(2)} g, ${light.slams} slams in 12 s`);
+  assert.ok(more.rms > light.rms, `30 cm chop pounds harder: ${more.rms.toFixed(2)} g against ${light.rms.toFixed(2)} g`);
+});
+
+test('the floats are V-bottomed: they report their wetted length for the wake, and float a little deeper than a flat bottom would', () => {
+  const w = calm(), s = P.create(w, {});
+  run(s, w, 6, {});
+  assert.equal(s.floatWet.length, 2);
+  for (const f of s.floatWet) {
+    assert.ok(f.length > 2.5 && f.length < P.CARD.floats.length, `wetted length ${f.length.toFixed(2)} m`);
+    assert.ok(f.draft > .25 && f.draft < .4 && f.beam > .5 && f.beam <= P.CARD.floats.width + 1e-9, JSON.stringify(f));
+    assert.ok(Math.abs(Math.abs(f.y) - P.CARD.floats.y) < 1e-9);
+  }
+  // In the air the floats are dry.
+  const a = flying(w, 200, 30); run(a, w, .5, { throttle: .6 });
+  assert.equal(a.floatWet.length, 0);
+});

@@ -70,7 +70,10 @@ test('every aircraft leaves the scene as it found it', () => {
 test('on the step at lift-off speed the seaplane tells the pilot to raise the nose', () => {
   const craft = ctx.TackAirCraft.terne, w = A.world({ water: () => 0 }), s = craft.physics.create(w, { x: 0, y: 0 });
   const shows = (phase, airspeed) => craft.readings({ ...craft.physics.hud(s, w), phase, airspeed }).some(r => r[0] === 'Fart');
-  assert.ok(shows('på trinet', 24), 'shown on the step at 47 kn');
+  // Flaps up she needs more speed than with a notch out, as a real one does.
+  assert.ok(shows('på trinet', 26) && !shows('på trinet', 24), 'flaps up: shown at 51 kn, not at 47');
+  s.flaps = .5;
+  assert.ok(shows('på trinet', 23), 'one notch: shown at 45 kn');
   assert.ok(!shows('på trinet', 15) && !shows('i luften', 30) && !shows('pløjer', 24), 'not when slow, flying or plowing');
 });
 

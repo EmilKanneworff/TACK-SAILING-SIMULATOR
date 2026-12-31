@@ -22,7 +22,7 @@ const mode={active:false,id:null,s:null,model:null,camera:0,keys:new Set(),toast
 function worldFor(env,boat){
  const now={env,boat};
  const P=global.TackSimulation.physics,W=global.TackSimulation.terrain??global.SailingWorld,T=global.SailingTown,bounds=W?.bounds;
- let seaOf=null,seaKey=null;const sea=()=>{const e=now.env,b=now.boat;if(seaKey!==e||seaOf?.waveCurrent!==b?.seaState){seaKey=e;seaOf={...e,waveCurrent:b?.seaState??e.waveCurrent,waveProfile:b?.waveProfile??e.waveProfile};}return seaOf;};
+ let seaOf=null,seaKey=null;const sea=()=>{const e=now.env,b=now.boat;if(seaKey!==e||seaOf?.waveCurrent!==b?.seaState){seaKey=e;seaOf={...e,noWash:true,waveCurrent:b?.seaState??e.waveCurrent,waveProfile:b?.waveProfile??e.waveProfile};}return seaOf;};
  const world=A.world({
   water:(x,y,t)=>P.waveHeightAt(x,y,t,sea()),
   sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea());return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
@@ -30,7 +30,8 @@ function worldFor(env,boat){
   // on) and roofs. Below the water line nothing is ground: there it is water.
   ground:(x,y)=>{const h=W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null,roof=T?.roof?.(x,y);const top=Math.max(h??-99,town??-99,roof??-99);return top>.05?top:null;},
   obstacles:null,
-  wind:(x,y,t)=>{const w=P.windAt(x,y,t,now.env,10);return [w.vx,w.vy];},
+  // The craft's own sea and wind leave out her own rotor's wash.
+  wind:(x,y,t)=>{const w=P.windAt(x,y,t,sea(),10);return [w.vx,w.vy];},
   edge:bounds?(x,y)=>{const m=250,d=[[x-bounds.minX,1,0],[bounds.maxX-x,-1,0],[y-bounds.minY,0,1],[bounds.maxY-y,0,-1]].sort((a,b)=>a[0]-b[0])[0];return d[0]<m?{nx:d[1],ny:d[2],depth:m-d[0],zone:m}:null;}:null,
   ceiling:1200
  });
@@ -109,6 +110,7 @@ function enter(id,game){
 }
 function exit(){
  if(!mode.active)return;
+ global.TackRotorWash?.clear(mode.id);
  mode.active=false;document.body.classList.remove('air-on');
  const st=mode.game?.state;if(st&&mode.saved){Object.assign(st,mode.saved);if(mode.saved.airborne===undefined)delete st.airborne;}
  if(mode.scene)mode.scene.boatRoot.visible=true;
@@ -117,7 +119,7 @@ function exit(){
 }
 
 // Flying keys: caught only while a craft is chosen.
-const KEYS={KeyW:1,KeyS:1,KeyA:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,KeyI:1,KeyC:1,KeyF:1,KeyG:1,KeyR:1,KeyQ:1,KeyE:1,KeyH:1};
+const KEYS={KeyW:1,KeyS:1,KeyA:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,KeyI:1,KeyC:1,KeyF:1,KeyG:1,KeyR:1,KeyQ:1,KeyE:1,KeyH:1,KeyP:1};
 addEventListener('keydown',e=>{
  if(!mode.active||!KEYS[e.code]||e.target?.closest?.('input,textarea,select'))return;
  e.stopImmediatePropagation();e.preventDefault();
@@ -131,6 +133,7 @@ function tap(code){
  if(code==='KeyC'){mode.camera=(mode.camera+1)%CAMERAS.length;message('Kamera: '+CAMERAS[mode.camera].name);}
  if(code==='KeyR'&&s.crashed){restart();}
  if(code==='KeyH')mode.help=!mode.help;
+ if(code==='KeyP')hidePanel(!mode.panelHidden);
  craft.tap?.(code,s,mode);
 }
 // The mouse: drag on the picture is the stick (up is forward), the wheel moves
@@ -175,9 +178,20 @@ function fixed(state,env,dt,game){
  craft.physics.step(s,input,world,dt,{difficulty:env.difficulty,waveHeight:env.waveHeight,wind:env.speed});
  const ang=A.angles(s.q);
  state.time=(state.time||0)+dt;s.time=state.time;
+ wash(craft,s,world,ang);
  state.x=s.x;state.y=s.y;state.theta=ang.theta;state.vx=0;state.vy=0;state.omega=0;state.airborne=true;
  for(const e of new Set(s.events.splice(0))){const now=performance.now();if(mode.said?.[e]>now-4000)continue;(mode.said??={})[e]=now;
-  if(e==='havari')message('Havari: '+s.crashed+'. Tryk R for at starte igen.');if(e==='loft')message('Højdegrænse: 1.200 m.');if(e==='kant')message('Kortets kant.');}
+  if(e==='havari')message('Havari: '+s.crashed+'. Tryk R for at starte igen.');if(e==='loft')message('Højdegrænse: 1.200 m.');if(e==='kant')message('Kortets kant.');if(e==='vandvarsel')message('Vand under dig: Libel kan ikke lande på vandet. Hold S for at sætte mederne i alligevel.');}
+}
+
+// A rotor tells the shared water and wind where it blows (rotor-wash.js), so
+// boats rock, sails and flags feel it and the water shows it.
+function wash(craft,s,world,ang){
+ const R=global.TackRotorWash,c=craft.physics.CARD;if(!R||!c.rotor)return;
+ if(s.crashed||!(s.rotorSpeed>0)){R.clear(mode.id);return;}
+ const hub=A.pointWorld(s,c.rotor.hub),g=world.ground?.(hub[0],hub[1]),w=world.water(hub[0],hub[1],s.time),water=g==null||g<w;
+ R.set(mode.id,{x:hub[0],y:hub[1],agl:hub[2]-(water?w:g),thrust:s.thrust||0,collective:s.collective||0,mass:c.mass,speed:Math.hypot(s.vx,s.vy),
+  heading:Math.atan2(s.vy,s.vx),radius:c.rotor.radius,time:s.time,water});
 }
 
 // Cameras: behind and above, from the cockpit, and from the side.
@@ -209,6 +223,7 @@ function draw(scene,env,dt){
  }
  c.far=Math.max(c.far,8000);c.updateProjectionMatrix();c.updateMatrixWorld(true);
  effects(scene,s,env,dt);
+ gauges(dt);
  if(performance.now()-mode.lastHud>90){mode.lastHud=performance.now();hud(true);}
  mode.audio=craft.sound?.(mode.audio,s,scene,mode)||mode.audio;
 }
@@ -218,22 +233,66 @@ function effects(scene,s,env,dt){
  const craft=CRAFT[mode.id];if(scene.shedDrops&&mode.game?.state)craft.spray?.(scene,s,mode.world,env,dt,mode.game.state);
 }
 
-// The instruments and the help on the screen.
+// The instruments: a panel of round gauges for the craft, warning lamps under
+// it, and a line with the warnings in words and the keys. P hides the gauges
+// and leaves the line, with speed, height and climb in figures.
+let lastSeen=null;
+function extras(h,s,dt){
+ // Rate of turn and slip for the turn coordinator, from the heading's change
+ // and how the air meets her from the side.
+ const ang=A.angles(s.q),prev=lastSeen?.theta??ang.theta,d=Math.atan2(Math.sin(ang.theta-prev),Math.cos(ang.theta-prev));
+ // Right is positive: her heading angle grows to the left.
+ const rate=dt>0?-d/dt:0,was=lastSeen?.rate??0;h.turnRate=was+(rate-was)*.2;
+ const l=ang.left,v=Math.max(3,Math.hypot(s.vx,s.vy,s.vz)),side=(s.vx*l[0]+s.vy*l[1]+s.vz*l[2])/v;
+ // At a standstill on the water there is no slip to show.
+ const moving=Math.min(1,Math.max(0,(v-4)/10));h.slip=Math.max(-1,Math.min(1,-side*3*moving));lastSeen={theta:ang.theta,rate:h.turnRate};
+ return h;
+}
+function panelSpec(craft){
+ if(craft.panel)return craft.panel;
+ // A light aircraft's six: speed, horizon, height; turn, heading, climb; and the revolutions.
+ return {gauges:[{kind:'asi',max:160,step:20},{kind:'attitude'},{kind:'altimeter'},{kind:'turn'},{kind:'heading'},{kind:'vsi',max:2},{kind:'tach',max:35,arcs:[[21,27,'green']],red:27}],covers:['Lufthast.','Omdr.']};
+}
+function hidePanel(hidden){
+ mode.panelHidden=hidden;try{localStorage.setItem('tack.airPanel',hidden?'skjult':'vist');}catch{}
+ const el=document.getElementById('airHud');if(el)el.classList.toggle('gauges-hidden',hidden);
+ mode.lastHud=0;
+}
+function gauges(dt){
+ const P=global.TackAirPanel,craft=CRAFT[mode.id];if(!P||!mode.panel||mode.panelHidden)return;
+ mode.panel.draw(extras(craft.physics.hud(mode.s,mode.world),mode.s,dt),dt,performance.now());
+}
 function hud(show){
  let el=document.getElementById('airHud');
- if(!show){if(el)el.hidden=true;return;}
+ if(!show){if(el)el.hidden=true;mode.panel=null;mode.panelFor=null;return;}
  if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
-  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:16px;bottom:16px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;background:rgba(10,22,30,.62);border-radius:14px;padding:12px 14px;min-width:230px;pointer-events:none;backdrop-filter:blur(6px)}
-.air-hud b{font-size:22px;font-weight:600}.air-hud .row{display:flex;gap:16px}.air-hud .row div{min-width:64px}.air-hud small{opacity:.75}.air-hud .warn{color:#ffcf6b}.air-hud .bad{color:#ff7a6b}.air-hud .keys{margin-top:8px;opacity:.85;font-size:12px}
+  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:10px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;max-width:calc(100vw - 16px);pointer-events:none}
+.air-hud .line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:rgba(10,14,16,.78);border-radius:0 0 14px 14px;padding:6px 12px 8px}
+.air-hud.gauges-hidden .line{border-radius:14px}.air-hud.gauges-hidden .air-gauges,.air-hud.gauges-hidden .air-lamps{display:none}
+.air-hud .fig{display:none}.air-hud.gauges-hidden .fig{display:inline}.air-hud .fig b{font-size:18px;font-weight:600}
+.air-hud .warn{color:#ffcf6b}.air-hud .bad{color:#ff7a6b}.air-hud .say small{opacity:.75}.air-hud .keys{opacity:.8;font-size:12px}
+.air-hud .hide{pointer-events:auto;cursor:pointer;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font:12px -apple-system,system-ui,sans-serif;padding:3px 8px}
+${global.TackAirPanel?.CSS||''}
 body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-on .touch-controls{display:none!important}.air-group{grid-column:1/-1}`;document.head.appendChild(css);
   // The game lifts its messages above whatever stands at the bottom; the panel is one of them.
   mode.game?.bottom?.(el);}
  el.hidden=false;const craft=CRAFT[mode.id],h=craft.physics.hud(mode.s,mode.world);
+ if(mode.panelHidden==null){try{mode.panelHidden=localStorage.getItem('tack.airPanel')==='skjult';}catch{mode.panelHidden=false;}}
+ el.classList.toggle('gauges-hidden',!!mode.panelHidden||!global.TackAirPanel);
+ // A new craft gets its own panel.
+ if(mode.panelFor!==mode.id&&global.TackAirPanel){el.textContent='';mode.panel=global.TackAirPanel.create(el,panelSpec(craft));mode.panelFor=mode.id;lastSeen=null;
+  const line=document.createElement('div');line.className='line';el.appendChild(line);}
+ if(!el.querySelector('.line')){const line=document.createElement('div');line.className='line';el.appendChild(line);}
  const n=(v,d=0)=>(Math.round(v*10**d)/10**d).toLocaleString('da-DK',{minimumFractionDigits:d,maximumFractionDigits:d});
- el.innerHTML=`<div class="row"><div><small>Fart</small><br><b>${n(h.speed*KNOT)}</b> kn</div><div><small>Højde</small><br><b>${n(Math.max(0,h.height))}</b> m</div><div><small>Stig</small><br><b>${n(h.climb,1)}</b> m/s</div></div>`
-  +`<div class="row" style="margin-top:6px">${(craft.readings?.(h,{hard:mode.hard})||[]).map(([k,v,cls])=>`<div class="${cls||''}"><small>${k}</small><br>${v}</div>`).join('')}</div>`
-  +(h.crashed?`<div class="bad" style="margin-top:6px">Havari: ${h.crashed}. R starter igen.</div>`:'')
-  +`<div class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · H hjælp · B bådvalg</div>`;
+ // In words only what the gauges do not show, and every warning.
+ const covers=mode.panel&&!mode.panelHidden?panelSpec(craft).covers||[]:[];
+ const said=(craft.readings?.(h,{hard:mode.hard})||[]).filter(([k,,cls])=>cls||!covers.includes(k));
+ el.querySelector('.line').innerHTML=`<span class="fig"><small>Fart</small> <b>${n(h.speed*KNOT)}</b> kn</span><span class="fig"><small>Højde</small> <b>${n(Math.max(0,h.height))}</b> m</span><span class="fig"><small>Stig</small> <b>${n(h.climb,1)}</b> m/s</span>`
+  +said.map(([k,v,cls])=>`<span class="say ${cls||''}"><small>${k}</small> ${v}</span>`).join('')
+  +(h.crashed?`<span class="bad">Havari: ${h.crashed}. R starter igen.</span>`:'')
+  +`<span class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · H hjælp · P panel · B bådvalg</span>`
+  +`<button class="hide" type="button">${mode.panelHidden?'Vis panel':'Skjul panel'}</button>`;
+ el.querySelector('.line .hide').onclick=()=>hidePanel(!mode.panelHidden);
 }
 
 function message(text){const t=document.getElementById('toast');if(t){t.textContent=text;t.hidden=false;clearTimeout(mode.toast);mode.toast=setTimeout(()=>t.hidden=true,Math.max(3500,text.length*55));}}
