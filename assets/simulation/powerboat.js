@@ -388,6 +388,29 @@ function hull(s,c,a,env,dt,hydro){
  // A light boat heavy aft squats in that hollow: the water leaving her transom
  // pulls the stern down, until she runs free of her wave and lifts out of it.
  if(k.squat)out.add({x:k.squatX??data[0].x,y:0,z:0},0,0,-k.squat*weight*Math.max(0,m.bowWave)*Math.min(1,wettedArea/data.area));
+ // The propeller or the pump draws its water from under the stern. Driven hard
+ // below planing speed it lowers the pressure there and pulls the stern down.
+ // She weighs what she did, so the water carries the same load further forward,
+ // under her centre of weight, and she swings about it: nothing pushes at the
+ // bow. It goes with the thrust, and only with the engine driven hard, over half
+ // its revs: cruising it is not there, it is gone when the throttle is shut, and
+ // there is none going astern. With the stern already deep it draws no further,
+ // and leaning or swinging into a turn she gets little of it: it is the start
+ // straight ahead, not a hard turn with the throttle open.
+ // The strength is set by film of real boats, not measured on a hull.
+ if(k.suck&&speed>=0){
+  const revs=m.engines.reduce((n,e)=>n+e.rpm,0)/m.engines.length/c.propulsion.limit;
+  const pull=k.suck*Math.max(0,m.thrust||0)*smooth(.55,.8,revs)*hump(fn,k.suckTo??k.humpTo)*(1-smooth(13*D,20*D,s.pitch))*(1-smooth(.15,.45,Math.abs(s.heel)))*(1-smooth(4*D,12*D,Math.abs(s.omega||0)));
+  out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
+ }
+ // Backing, a propeller throws its wash forward under the stern, where it runs
+ // fast and the pressure drops: the stern digs in although the thrust, below the
+ // centre of weight, would lift it. How hard is judged, not measured.
+ // Only when she is put astern: one engine backing in a hard turn is not that.
+ if(k.dig&&m.thrust<0&&(m.order??m.throttle??0)<0){
+  const pull=-k.dig*m.thrust;
+  out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
+ }
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
  // A wake boat's wedge under the transom is a foil that pulls the stern down.
