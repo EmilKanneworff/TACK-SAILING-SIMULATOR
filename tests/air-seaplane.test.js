@@ -234,6 +234,19 @@ test('on Easy she flares herself over the water and touches down softly', () => 
   assert.ok(!hard.touch || hard.touch.sink > easy.touch.sink + .3, `Hard ${hard.touch?.sink?.toFixed(2)} against Easy ${easy.touch.sink.toFixed(2)} m/s`);
 });
 
+test('on Hard, let go at cruise, she keeps nearly level, and a bank comes back slowly', () => {
+  // As a Cessna: rigged against the torque at cruise, a dihedral effect that rolls her out of a slip.
+  const go = bank => {
+    const w = calm(), s = flying(w, 300, 37); s.throttle = .65; s.rpm = 2300; s.q = A.Q.fromEuler(0, 0, bank * D);
+    let worst = 0;
+    run(s, w, 25, h => { worst = Math.max(worst, Math.abs(h.roll)); return { throttle: .65, pitch: clamp(h.climb * .15 + s.w[1] * .5, -1, 1) }; }, { difficulty: 'hard' });
+    return { worst, end: A.angles(s.q).roll };
+  };
+  const level = go(0), banked = go(10);
+  assert.ok(level.worst < 15 * D, `from level she rolled to ${(level.worst / D).toFixed(0)}°`);
+  assert.ok(banked.worst < 25 * D, `from 10° she rolled to ${(banked.worst / D).toFixed(0)}°`);
+});
+
 test('a wreck that comes down on a boat slides off it into the water beside it', () => {
   // A moored hull 6 m round, with a mast, ahead of her: she flies into the mast.
   const hull = (x, y, z, r) => Math.hypot(x - 40, y) < 6 + r && z < 14 ? 'ramte en mast' : null;

@@ -28,7 +28,10 @@ const CARD={
  mass:750,inertia:[1450,1250,2400],
  length:7.0,span:10.73,height:3.2,
  // The cambered wing is set at 4 degrees: it lifts at a level body, as in cruise.
- wing:{area:16.58,height:1.25,x:.05,cd0:.012,induced:.061,incidence:4*D,
+ // rig (m³): the roll the rigging gives per unit of dynamic pressure, about the
+ // torque at cruise; dihedral: the rolling moment per radian of sideslip, as a
+ // Cessna 172's (Roskam).
+ wing:{area:16.58,height:1.25,x:.05,cd0:.012,induced:.061,incidence:4*D,rig:.48,dihedral:.15,
   curve:{slope:4.9,stall:16.5*D,clMax:1.4},
   // Flap notches 0, 25 and 50 degrees as 0, .5 and 1.
   flap:{lift:.7,alpha:10*D,drag:.06,stall:2*D},notches:[0,.5,1],
@@ -36,7 +39,8 @@ const CARD={
  tail:{at:[-4.35,0,.55],area:2.75,slope:3.9,cd0:.012,incidence:-1.5*D,elevator:{lift:.75,alpha:14*D}},
  fin:{at:[-4.5,0,1.05],area:1.45,slope:3.2,cd0:.012,rudder:{lift:.7,alpha:16*D}},
  // Parasite drag of fuselage, struts and floats as areas (m²): forward, side, down.
- drag:{front:.78,side:5.5,down:9},
+ // munk: the yawing moment per radian of sideslip that body and floats give.
+ drag:{front:.78,side:5.5,down:9,munk:.05},
  engine:{power:110000,rpm:2700,idle:.07,prop:{at:[2.25,0,.35],radius:1.0,statik:3200,eta:.8}},
  floats:{count:2,y:1.0,length:5.36,width:.74,height:.58,bow:2.5,step:-.25,stepHeight:.10,
   keel:-1.45,top:-.87,afterbody:7*D,rocker:.40,points:11,displacement:1054,
@@ -125,6 +129,13 @@ function substep(s,input,world,dt,env){
  const omega=Math.max(20,s.rpm*2*Math.PI/60),torque=power/omega;
  // A propeller turning clockwise seen from the seat rolls her left and pulls the nose left.
  acc.moment([-torque,0,torque*.06]);
+ // The wing is rigged so that she flies wings level hands off at cruise, against
+ // that torque; and the high wing's dihedral effect (Cl-beta) rolls her away from
+ // a slip, so a bank let go comes back slowly, as in the real aeroplane.
+ const qa=.5*RHO_AIR*s.airspeed*s.airspeed,beta=Math.atan2(vAir[1],Math.max(5,Math.abs(vAir[0])));
+ // The fuselage and floats ahead of the centre of gravity turn her away from the
+ // relative wind (Munk), so the fin's weathercock is about a Cessna's in all.
+ acc.moment([qa*(c.wing.rig+c.wing.area*c.span*c.wing.dihedral*beta),0,-qa*c.wing.area*c.span*c.drag.munk*beta]);
  // Wing: two halves with flaps, two aileron sections at the tips.
  const wg=c.wing,ail=wg.aileron,inner=wg.area*(1-ail.span)/2,outer=wg.area*ail.span/2;
  // The wing stands high over the floats: its own height counts for ground effect.
