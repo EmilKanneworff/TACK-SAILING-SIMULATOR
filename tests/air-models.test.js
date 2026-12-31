@@ -45,3 +45,23 @@ test('the seaplane builds and moves with finite numbers', () => {
   const n = check('terne');
   assert.ok(n > 500 && n < 60000, `triangles ${n}`);
 });
+
+// Whatever an aircraft lays in the scene (spray, wake) goes with it when the
+// player leaves or starts again, so nothing piles up on the water.
+test('every aircraft leaves the scene as it found it', () => {
+  for (const id of Object.keys(ctx.TackAirCraft)) {
+    const craft = ctx.TackAirCraft[id];
+    const scene = { T, scene: new T.Scene(), shedDrops() {} };
+    const before = scene.scene.children.length;
+    for (let round = 0; round < 3; round++) {
+      const model = craft.build(scene);
+      const root = model.root || model.group || model;
+      scene.scene.add(root);
+      const world = A.world({ water: () => 0 });
+      const s = craft.physics.create(world, { x: 0, y: 0, z: 1 });
+      for (let i = 0; i < 20; i++) { craft.physics.step(s, { throttle: 1 }, world, 1 / 60, { difficulty: 'easy' }); craft.update(model, s, 1 / 60, { camera: 0 }); craft.spray?.(scene, s, world, {}, 1 / 60, {}); }
+      root.parent.remove(root);
+      assert.equal(scene.scene.children.length, before, `${id}: ${scene.scene.children.length - before} things left in the scene after round ${round + 1}`);
+    }
+  }
+});
