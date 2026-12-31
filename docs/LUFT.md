@@ -91,6 +91,7 @@ Bygget efter en typisk tosædet højvinget skoleflyver på pontoner: 750 kg, 110
   - Krængerorene laver en banket drejning med koordineret sideror.
 - **Svær:** alle ror virker direkte.
 - **Lyd:** tændingstonen er omdrejninger/60 × cylindre/2, og propelslagene er omdrejninger/60 × blade. Til det kommer propelspidsernes sus efter belastning, fartvind efter lufthastighed og vand efter sprøjt. Fra cockpittet tager kabinen toppen af. Lyden er regnet ud, så der er ingen lydfiler.
+- **Lyd i cockpittet:** her falder overtonerne stejlere, og kabinen dæmper alt over ca. 300 Hz. Det er sammenlignet med en CC0-optagelse inde i en Cessna 172E (Freesound 322321 af JLWSound), som kun er brugt til sammenligning og ikke ligger i projektet. Under stigning er tonerne i optagelsen 82, 163 og 245 Hz, 89 % af energien ligger under 200 Hz, og tyngdepunktet er 127 Hz. Terne giver 82, 164 og 246 Hz, 86 % og 111 Hz.
 
 Kilder: FAA, *Seaplane, Skiplane, and Float/Ski Equipped Helicopter Operations Handbook* (FAA-H-8083-23), kapitel 1, 3 og 4 (pontoner, trin, pukkel, planing, marsvin, vejrhane, step turns, blankt vand og landinger). Typiske tal for en let skoleflyver på pontoner (startløb 240-360 m, stall 19-22 m/s, stigning 3-4 m/s).
 
