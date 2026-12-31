@@ -205,6 +205,20 @@ test('the free run she is started on is clear of things standing in the water', 
 
 // A wreck lies as she met the water: nose first at speed she goes over onto
 // her back, banked hard onto her side, flat and hard down by the nose.
+test('a wreck that comes down on a boat slides off it into the water beside it', () => {
+  // A moored hull 6 m round, with a mast, ahead of her: she flies into the mast.
+  const hull = (x, y, z, r) => Math.hypot(x - 40, y) < 6 + r && z < 14 ? 'ramte en mast' : null;
+  const w = calm({ obstacles: hull }), s = started(w);
+  s.x = 0; s.y = 0; s.vx = 30; s.z = 6; s.flown = true; s.onWater = false; s.q = A.Q.fromEuler(0, 2 * D, 0);
+  run(s, w, 3, { throttle: .8 });
+  assert.ok(s.crashed, 'she hit the mast');
+  s.x = 40; s.y = .5; // as the game finds her: down on the deck
+  for (let i = 0; i < 30 * 60; i++) P.step(s, {}, w, dt, {});
+  const r = P.CARD.span / 2;
+  assert.equal(hull(s.x, s.y, w.water(s.x, s.y, s.time) + .3, r), null, `still on the hull at ${s.x.toFixed(1)}, ${s.y.toFixed(1)}`);
+  assert.ok(Math.hypot(s.x - 40, s.y) < 6 + r + 4, `she lies right beside it, not far off: ${Math.hypot(s.x - 40, s.y).toFixed(1)} m`);
+});
+
 test('a wreck lies as she met the water: on her back, on her side or by the nose', () => {
   const wreck = (pitch, roll, vz) => {
     const w = calm(), s = started(w);
