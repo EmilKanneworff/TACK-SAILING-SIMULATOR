@@ -137,7 +137,10 @@ function trim(m,t,ask,way,steer,dt){
  // A tap moves them a little. Held, they soon run at full pace.
  m.trimHeld=push?m.trimHeld+dt:0;
  if(m.trimAuto&&!push&&m.trim<=t.out*D+1e-3){
-  const best=mix(t.start,t.best,smooth(8,17,way));
+  // Past a speed the bottom will run at less bow-up before she porpoises, and
+  // the driver keeps the engines in below that: `high` is the most trim, in
+  // degrees, for each speed in m/s.
+  const best=Math.min(mix(t.start,t.best,smooth(8,17,way)),t.high?curve(t.high,way):Infinity);
   m.trim=move(m.trim,(way>13?mix(best,t.turn,steer):best)*D,t.rate*(m.trim>t.out*D?1:.45)*D*dt);
  }else if(push){
   // The switch stops at the end of the trim range. Held on, it tilts them up.
