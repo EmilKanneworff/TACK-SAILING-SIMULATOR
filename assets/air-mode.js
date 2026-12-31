@@ -113,7 +113,8 @@ function exit(){
  global.TackRotorWash?.clear(mode.id);
  mode.active=false;document.body.classList.remove('air-on');
  const st=mode.game?.state;if(st&&mode.saved){Object.assign(st,mode.saved);if(mode.saved.airborne===undefined)delete st.airborne;}
- if(mode.scene)mode.scene.boatRoot.visible=true;
+ if(mode.scene){mode.scene.boatRoot.visible=true;if(mode.bounds)mode.scene.waterUniforms?.hullBounds?.value.copy(mode.bounds);}
+ mode.bounds=null;
  if(mode.model){mode.model.group.parent?.remove(mode.model.group);mode.model=null;}
  mode.audio?.stop?.();mode.audio=null;hud(false);
 }
@@ -200,6 +201,8 @@ function draw(scene,env,dt){
  const s=mode.s,craft=CRAFT[mode.id],T=scene.T;mode.scene=scene;
  if(!mode.model){mode.model=craft.build(scene);scene.scene.add(mode.model.group);}
  scene.boatRoot.visible=false;
+ // The hidden boat must not cut her hull's shape out of the water under the craft.
+ const bounds=scene.waterUniforms?.hullBounds?.value;if(bounds){if(!mode.bounds)mode.bounds=bounds.clone();bounds.set(1e6,-1e6,0,-1e6);}
  const ang=A.angles(s.q),g=mode.model.group;
  // World x east, y north, z up; three.js has y up and z south.
  g.position.set(s.x,s.z,-s.y);
