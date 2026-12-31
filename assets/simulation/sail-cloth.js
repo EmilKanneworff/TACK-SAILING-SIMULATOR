@@ -178,14 +178,21 @@ const SKIFF_JIB={...RACER_JIB,
  lead:{aft:0,y:.47,near:.2,far:.5,fore:.86,hard:.1}, // where her sheet meets the track before the mast
  open:6,after:.3,     // the clew stands this far out with the boom amidships, and follows it out by this share
  grip:.95,stallEdge:.37,stallLoad:.45}; // the slot past the mainsail holds her flow on (Gentry 1971)
-const CUTS={dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB},skiff:{main:SKIFF_MAIN,jib:SKIFF_JIB}};
+// The Folkboat's mainsail and jib are the cruiser's kind of cloth on a wooden mast
+// that gives more. All are estimates.
+const FOLK_MAIN={...YACHT_MAIN,cloth:.45,mastTip:5000,mastMass:14,mastDamping:60,boomSpring:90e3,sheetEnd:8e5,sheetSpring:200e3,tip:.10};
+const FOLK_JIB={...YACHT_JIB,cloth:.32,mastTip:7000,mastMass:5,mastDamping:40,clewMass:.9,round:.14,foot:.08,clear:.1,
+ lead:{aft:0,y:.86,near:.4,far:1.3,fore:2.4,hard:.7,fade:[60,110]}};
+// The 29er's are the same film on a smaller rig: the jib and its track scaled with it.
+const SMALL_JIB={...SKIFF_JIB,footLength:1.22,lead:{aft:0,y:.42,near:.16,far:.40,fore:.68,hard:.08}};
+const CUTS={folkboat:{main:FOLK_MAIN,jib:FOLK_JIB},dinghy:{main:RACER_MAIN,jib:RACER_JIB},yacht:{main:YACHT_MAIN,jib:YACHT_JIB},skiff:{main:SKIFF_MAIN,jib:SKIFF_JIB},'29er':{main:SKIFF_MAIN,jib:SMALL_JIB}};
 // What one sail is made of and what it hangs from: `x` and `y` are the lower end of
 // its luff, `psi` the shape the mast or the stay bends in, `drop` how much of
 // that the head follows, and `tall` the height of cloth round each row.
 const cuts=new WeakMap();
 function cutOf(c,name='main'){
  let all=cuts.get(c);if(!all)cuts.set(c,all={});
- return all[name]||(all[name]=c.sprit?spritCut(c):c.id==='laser'?laserCut(c):name==='jib'?jibCut(c,CUTS[c.id].jib):mainCut(c,CUTS[c.id].main));
+ return all[name]||(all[name]=c.sprit?spritCut(c):c.id==='laser'?laserCut(c):name==='jib'?jibCut(c,{...CUTS[c.cut??c.id].jib,...c.jibCloth}):mainCut(c,CUTS[c.cut??c.id].main));
 }
 const laserCut=c=>({name:'main',S:SETUP,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:RATE,hold:HOLD,soft:EACH,heights:HEIGHT,psi:bent,drop:1,width:v=>widthOf(c,v),tall:j=>(j?1:.5)*(c.sailLuff/ROWS),
  boom:true,battens:[3,6,9],strut:false,push:1.96,turn:7.9,induced:c.sailInducedCD});
@@ -224,7 +231,7 @@ function spritCut(c){
 }
 const SWEEP=.60;      // m that the Racer's spreaders point aft, straight above her chainplates, so the leech of a jib goes clear of them (estimate)
 // The skiff's shrouds are those that skiff-model.js draws.
-const SHROUDS={skiff:{spreader:.47,aft:[.62,.20],out:[.845,.42]}};
+const SHROUDS={skiff:{spreader:.47,aft:[.62,.20],out:[.845,.42]},'29er':{spreader:.47,aft:[.55,.18],out:[.80,.36]}};
 const SPREADER={yacht:.18}; // m, the cruiser's as they are drawn
 const shroudOf=c=>{
  const own=SHROUDS[c.id],deck=c.deckY,spreader=(own?.spreader??.53)*c.mastTop,top=c.jibHeadY,bends=y=>((y-c.boomY)/c.sailLuff)**2;
@@ -234,7 +241,7 @@ const shroudOf=c=>{
 // A square head: the top row is a batten that slants from the mast out to the
 // corner of the leech, and the last thread hangs it from the halyard.
 function mainCut(c,S){
- const own=c.id==='skiff',corner=.95,tip=own?c.headWidth:S.tip??.32,area=c.mainArea*(S.fuller??1)/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
+ const own=!!c.wings,corner=.95,tip=own?c.headWidth:S.tip??.32,area=c.mainArea*(S.fuller??1)/(c.sailFoot*c.sailLuff),round=(1-tip)/(1-(area-.5*tip*(1-corner))/corner)-1;
  const heights=Float64Array.from({length:ROWS+1},(_,j)=>j===ROWS?1:corner*j/(ROWS-1)),gap=spaced(heights);
  return {name:'main',S,x:c.mastX,y:c.boomY,luff:c.sailLuff,rate:S.rate??LEAN,hold:S.hold??3,soft:S.soft??OTHER,heights,psi:v=>v*v,drop:1,
   width:v=>c.sailFoot*(v<corner?1-(1-tip)*(v/corner)**round:tip*(1-v)/(1-corner)),tall:j=>gap(j)*c.sailLuff,
@@ -1044,6 +1051,26 @@ function still(t){
  for(let k=0;k<NODES;k++){t.u[k]*=.8;t.v[k]*=.8;t.w[k]*=.8;}
  t.bend[1]*=.8;t.bend[3]*=.8;t.past.fill(0);t.past.set(t.u,0);t.past.set(t.v,NODES);t.past.set(t.w,2*NODES);
 }
+// Cloth that is only for the eye must show a sail that draws as full to leeward. Her
+// coarse nets twist off at the head further than the wind and are backwinded by the
+// other sail, and then belly to windward. So every row of a sail whose foot is filled
+// meets the wind at DRAW at least: the mainsails of the cruiser and the Folkboat, and
+// every drawn jib. The skiffs' mainsails, turned like this, went through the mast.
+// A foot that is let out to the wind still flaps.
+// The row is taken to stand no more than SPILL outside the foot, or the wind that is
+// turned after it would let it twist off without end.
+// More wind than HARDEST stretched the soft nets into a balloon; a crew flattens her sails instead.
+const DRAW=12*DEG,SPILL=30*DEG,FILLED=-5*DEG,HARDEST=6;
+function fill(t,air){
+ const side=Math.sign(t.boom),from=j=>Math.atan2(air.z[j],-air.x[j]);
+ if(!(side*wrap(from(1)-t.boom)>FILLED))return;
+ for(let j=0;j<ROWS;j++){
+  const v=Math.min(HARDEST,Math.hypot(air.x[j],air.z[j])),k=v/(Math.hypot(air.x[j],air.z[j])+1e-9);air.x[j]*=k;air.z[j]*=k;
+  const stands=Math.min(side*rowShape(t,j).angle,side*t.boom+SPILL),short=DRAW-(side*from(j)-stands);
+  if(short<=0)continue;
+  const to=from(j)+side*short;air.x[j]=-v*Math.cos(to);air.z[j]=v*Math.sin(to);
+ }
+}
 // A headsail that is rolled away is not moved at all.
 const jibUp=(s,c)=>root.SailingBoats.sailSpread(c,'jib',s)*(1-(s.gear?.furl??0))>.02;
 // One step of the jib, after the mainsail's. Then the air between the two follows.
@@ -1053,8 +1080,11 @@ function moveJib(t,s,c,env,h,calm,wind=physics().windForState(s,env)){
  if(jib.away){jib.away=false;hangJib(t,s,c,env);}
  fit(jib,s,c);followMast(jib,t);
  const line=jibRopes(jib,s,c,wind,h,t),air=meet(jib,s,c,env,undefined,jibAir);
+ if(c.drawnCloth)fill(jib,air);
  step(jib,air,line,h);if(calm)still(jib);
  {const before=jib.boom;jib.boom=Math.atan2(jib.z[CLEW],jib.cut.x-jib.x[CLEW]);jib.boomRate=wrap(jib.boom-before)/h;}
+ // Nets for the eye send no air across each other: the cruiser's mainsail stood inside out.
+ if(c.drawnCloth)return air;
  const share=Math.min(1,CALM*h);crossAir(jib,t,air,share);crossAir(t,jib,air,share);
  return air;
 }
@@ -1308,13 +1338,13 @@ function sketch(t,s,env,dt){
  if(t.cut.S.turns&&t.jib){
   const tick=Math.max(1,Math.min(3,Math.round(t.owed/SKETCH)))*SKETCH;t.owed=clamp(t.owed-tick,0,SKETCH);
   t.lag=Math.min(4*SKETCH,(t.lag||0)+tick);t.jib.lag=Math.min(4*SKETCH,(t.jib.lag||0)+tick);t.turn=!t.turn;
-  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/t.lag;step(t,air,line,t.lag);lies(t,s,s.sail?.main);t.span=t.lag;t.age=t.lag=0;t.stamp++;}
+  if(t.turn){const line=ropes(s,c,env),air=meet(t,s,c,env);if(t.cut.S.turns)fill(t,air);line.swing=wrap(s.boom-t.boom)/t.lag;step(t,air,line,t.lag);lies(t,s,s.sail?.main);t.span=t.lag;t.age=t.lag=0;t.stamp++;}
   else{moveJib(t,s,c,env,t.jib.lag);jibLies(t,s);t.jib.span=t.jib.lag;t.jib.age=t.jib.lag=0;t.jib.stamp=(t.jib.stamp||0)+1;}
   return between(t);
  }
  // A slow machine takes a longer step rather than more of them.
  const h=Math.min(t.owed,.05);t.owed=0;
- const line=ropes(s,c,env),air=meet(t,s,c,env);line.swing=wrap(s.boom-t.boom)/h;
+ const line=ropes(s,c,env),air=meet(t,s,c,env);if(t.cut.S.turns)fill(t,air);line.swing=wrap(s.boom-t.boom)/h;
  step(t,air,line,h);lies(t,s,s.sail?.main);if(t.jib){moveJib(t,s,c,env,h);jibLies(t,s);}
  t.stamp++;return t;
 }

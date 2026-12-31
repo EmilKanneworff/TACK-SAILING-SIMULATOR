@@ -14,7 +14,8 @@ let seed=Number(process.argv[4]||1)>>>0;
 const chrome=process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const random=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
 const pick=list=>list[Math.floor(random()*list.length)],between=(a,b)=>a+(b-a)*random();
-const BOATS=['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni','windsurfer','skiff','longship','gummi','minijet','speedboat'];
+// Every boat in the game, new ones too.
+const BOATS=require('../assets/simulation/node').createSimulation().profiles.ALL.map(c=>c.id);
 fs.mkdirSync(out,{recursive:true});for(const f of ['actions.jsonl','faults.jsonl','memory.jsonl'])fs.writeFileSync(path.join(out,f),'');
 const write=(file,row)=>fs.appendFileSync(path.join(out,file),JSON.stringify(row)+'\n');
 const begun=Date.now(),clock=()=>+((Date.now()-begun)/1000).toFixed(1);
@@ -78,16 +79,16 @@ const ACTIONS={
  async sails(){const keys=['f','1','f','2','f','4','f','6','f','7','f','8'];const n=2*Math.floor(between(2,6));act('sails',{n});for(let i=0;i<n;i++)await press(pick(keys),20);await press('Escape',20);await awake();},
  async pause(){const n=2*Math.floor(between(1,6));act('pause',{n});for(let i=0;i<n;i++){await press('Space',10);await wait(between(5,120));}await run(()=>{if(document.body.classList.contains('paused')){}});},
  async land(){const id=pick(['rib','jetski']),where=pick(['land','town']);act('land',{id,where});await boat(id);
-  await run(where=>{const e=document.getElementById('introLaunch'),v=[...e.options].map(o=>o.value);e.value=v.includes(where)?where:v[v.length-1];e.dispatchEvent(new Event('change',{bubbles:true}));},where);await press('r');await wait(400);
+  await run(where=>{const e=document.getElementById('introLaunch'),v=[...e.options].map(o=>o.value);e.value=v.includes(where)?where:v[v.length-1];e.dispatchEvent(new Event('change',{bubbles:true}));},where);await page.evaluate(()=>document.querySelector('#restartButton').click());await wait(400);
   for(let i=0;i<5;i++){await press(pick(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','s']),between(300,1500));if(random()<.7)await press(pick(['e','q','r','Tab']),30);}
   await run(()=>{const e=document.getElementById('introLaunch');e.value=e.options[0].value;e.dispatchEvent(new Event('change',{bubbles:true}));});},
- async topspeed(){const id=pick(['rib','jetski','mahogni','gummi','minijet','ac75','ac72','skiff','windsurfer']);act('topspeed',{id});await boat(id);await fast(between(8,18),between(.6,2));
+ async topspeed(){const id=pick(['rib','jetski','mahogni','gummi','minijet','ac75','ac72','skiff','29er','windsurfer']);act('topspeed',{id});await boat(id);await fast(between(8,18),between(.6,2));
   await run(at=>{const s=SAILING_GAME.state;Object.assign(s,{x:at[0],y:at[1]});},pick(DEEP));await page.keyboard.down('ArrowUp');for(let i=0;i<4;i++){await wait(between(700,2200));await press(pick(['ArrowLeft','ArrowRight']),between(100,900));}await page.keyboard.up('ArrowUp');},
  async ram(){const v=between(4,22),turn=between(0,6.28);act('ram',{v:+v.toFixed(1),turn:+turn.toFixed(2)});
   await run(([v,a,which])=>{const G=SAILING_GAME,s=G.state,spots=[[-9,127],[-60,60],[20,190],[4,-47],[-1210,-1180],[-520,-2010]],[x,y]=spots[which%spots.length];Object.assign(s,{x:x-Math.cos(a)*25,y:y-Math.sin(a)*25,theta:a,vx:v*Math.cos(a),vy:v*Math.sin(a)});},[v,turn,Math.floor(random()*6)]);await wait(between(1500,5000));},
  async capsize(){const way=pick([1,-1]);act('capsize',{way});await run(w=>{const s=SAILING_GAME.state;s.heel=w*1.7;s.heelRate=w*3;},way);await wait(between(600,6000));},
  async pitchpole(){act('pitchpole');await run(()=>{const s=SAILING_GAME.state;s.pitch=-.8;s.pitchRate=-3;s.vx*=2;s.vy*=2;});await wait(between(500,3000));},
- async restart(){act('restart');await press('r');await wait(between(50,700));},
+ async restart(){act('restart');await page.evaluate(()=>document.querySelector('#restartButton').click());await wait(between(50,700));},
  async course(){act('course');await run(()=>{document.getElementById('courseStart')?.click();});await wait(300);await awake();},
  async resize(){const n=2+Math.floor(random()*5),sizes=[];for(let i=0;i<n;i++)sizes.push([Math.round(between(340,1900)),Math.round(between(300,1050))]);act('resize',{sizes});for(const [width,height] of sizes){await limit(page.setViewportSize({width,height}),20000,'resize');await wait(between(30,400));}await page.setViewportSize({width:1366,height:768});},
  async tab(){const ms=between(300,7000);act('tab',{ms:Math.round(ms)});const other=await browser.contexts()[0].newPage();await other.bringToFront();await wait(ms);await page.bringToFront();await other.close();await wait(200);},

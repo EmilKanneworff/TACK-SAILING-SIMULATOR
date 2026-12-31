@@ -10,11 +10,12 @@
  */
 (function(root){
   'use strict';
-  const KEY='tack.crashlog.v1',LIVE='tack.crashlog.live.',MAX=60,ACTIONS=30,PULSE_MS=2000,FREEZE_MS=2000;
+  const KEY='tack.crashlog.v1',LIVE='tack.crashlog.live.',MAX=60,ACTIONS=30,PULSE_MS=2000,FREEZE_MS=1000,NOTICE_MS=2000,MAX_FREEZES=30;
   const LABEL={error:'Fejl',promise:'Fejl i baggrunden',worker:'Fejl i baggrundstråd',resource:'Fil kunne ikke hentes',fatal:'Spillet stoppede',
     freeze:'Spillet frøs',exit:'Spillet sluttede uventet','graphics-lost':'Grafikkortet mistede forbindelsen','graphics-restored':'Grafikken kom tilbage',
     black:'Sort skærm','not-a-number':'Ugyldigt tal i fysikken',restored:'Båden sat tilbage',contained:'En del af spillet fejlede',console:'Fejl skrevet i konsollen',
     memory:'Hukommelsen er ved at slippe op',lowered:'Grafikken blev sat ned'};
+  const QUALITY={auto:'Auto',minimum:'Lavest',low:'Lav',balanced:'Mellem',high:'Høj',ultra:'Ultra'};
   const SERIOUS=new Set(['error','promise','worker','fatal','exit','black','not-a-number','contained','graphics-lost','freeze']);
 
   const memoryStore=new Map();
@@ -43,10 +44,14 @@
     const m=root.performance?.memory;
     return m?{usedMB:Math.round(m.usedJSHeapSize/1048576),limitMB:Math.round(m.jsHeapSizeLimit/1048576)}:null;
   }
+  // Sailors in the room, oneself included.
+  function players(){
+    try{const f=root.FriVindLobby?.fleet;return f&&(f.inWorld||f.session)?Math.max(1,f.players.length):1;}catch{return 1;}
+  }
   function snapshot(){
     let game=null;
     try{game=contextFn?contextFn():null;}catch(e){game={unreadable:short(e?.message||e,200)};}
-    return {game,memory:memory(),visible:root.document?root.document.visibilityState:'',window:root.innerWidth?root.innerWidth+'×'+root.innerHeight:'',runningFor:Math.round((Date.now()-started)/1000)};
+    return {game,players:players(),memory:memory(),visible:root.document?root.document.visibilityState:'',window:root.innerWidth?root.innerWidth+'×'+root.innerHeight:'',runningFor:Math.round((Date.now()-started)/1000)};
   }
   function save(force){
     const now=Date.now();
@@ -55,6 +60,9 @@
       return;
     }
     lastWrite=now;
+    // Many short freezes must not push the errors out of the log.
+    let spare=entries.filter(e=>e.kind==='freeze').length-MAX_FREEZES;
+    if(spare>0)entries=entries.filter(e=>e.kind!=='freeze'||spare--<=0);
     if(entries.length>MAX)entries=entries.slice(-MAX);
     let text=JSON.stringify(entries);
     // A full store must not take the log with it: drop the oldest until it fits.
@@ -64,7 +72,7 @@
     const message=short(error&&typeof error==='object'&&'message' in error?error.message:error,800);
     const last=entries[entries.length-1];
     // The same fault in every picture is one entry that counts, not sixty entries a second.
-    if(last&&last.kind===kind&&last.message===message&&last.session===session&&Date.now()-Date.parse(last.lastAt||last.time)<60000){
+    if(last&&kind!=='freeze'&&last.kind===kind&&last.message===message&&last.session===session&&Date.now()-Date.parse(last.lastAt||last.time)<60000){
       last.repeat=(last.repeat||1)+1;last.lastAt=new Date().toISOString();save(false);
       return last;
     }
@@ -103,11 +111,23 @@
     save(true);
   }
 
-  // A picture that comes more than two seconds late while the tab is in front is a freeze.
-  let lastFrame=0,wasVisible=true;
+  // A picture that comes more than a second late while the tab is in front is a
+  // freeze. What can change the cost of a picture is counted at every picture
+  // (a few reads, nothing made), so the log can say what was new when it stood.
+  let lastFrame=0,wasVisible=true,shaders=0,boats=0,models=0,scripts=[];
   function watchFrames(t){
     const visible=root.document.visibilityState==='visible';
-    if(lastFrame&&visible&&wasVisible&&t-lastFrame>FREEZE_MS)record('freeze',`Billedet stod stille i ${((t-lastFrame)/1000).toFixed(1)} sekunder.`,{seconds:+((t-lastFrame)/1000).toFixed(1)});
+    const fleet=root.FriVindLobby?.fleet;
+    const nowShaders=root.SAILING_GAME?.scene?.renderer?.info?.programs?.length||0,nowBoats=fleet?.boats.size||0,nowModels=fleet?.actors.size||0;
+    if(nowShaders>shaders)action('shadere oversat',shaders+' → '+nowShaders);
+    if(nowBoats!==boats)action('andre både i rummet',boats+' → '+nowBoats);
+    if(nowModels!==models)action('andre bådmodeller',models+' → '+nowModels);
+    if(lastFrame&&visible&&wasVisible&&t-lastFrame>FREEZE_MS){
+      const seconds=+((t-lastFrame)/1000).toFixed(1);
+      record('freeze',`Billedet stod stille i ${seconds.toFixed(1)} sekunder.`,{seconds,
+        during:{shaders:[shaders,nowShaders],boats:[boats,nowBoats],models:[models,nowModels],scripts}});
+    }
+    shaders=nowShaders;boats=nowBoats;models=nowModels;if(scripts.length)scripts=[];
     lastFrame=t;wasVisible=visible;root.requestAnimationFrame(watchFrames);
   }
 
@@ -140,6 +160,12 @@
     w.addEventListener('resize',()=>action('vindue',w.innerWidth+'×'+w.innerHeight));
     w.document.addEventListener('visibilitychange',()=>{action(w.document.hidden?'fane skjult':'fane tilbage');if(!w.document.hidden)lastFrame=0;});
     w.addEventListener('pagehide',goodbye);
+    // A file of code fetched while playing can hold up a picture.
+    w.document.addEventListener('load',e=>{
+      const t=e.target;if(t?.tagName!=='SCRIPT'||w.document.readyState!=='complete')return;
+      const name=short(String(t.src).split('?')[0].split('/').pop(),60);
+      scripts.push(name);action('script indlæst',name);
+    },true);
     const oldError=w.console?.error;
     if(oldError)w.console.error=function(...args){
       try{const e=args.find(a=>a instanceof Error);record('console',e||args.map(a=>typeof a==='string'?a:a?.message||'').join(' ').trim()||'console.error');}catch{}
@@ -156,12 +182,19 @@
     if(g.boat)parts.push('Båd: '+g.boat);
     if(g.place)parts.push('Sted: '+g.place);
     if(g.wind)parts.push('Vind: '+g.wind);
-    if(g.quality)parts.push('Grafik: '+g.quality);
+    if(g.quality)parts.push('Grafik: '+String(g.quality).replace(/[a-z]+/g,id=>QUALITY[id]||id));
+    if(e.players)parts.push('Spillere: '+e.players);
     if(g.fps!=null)parts.push('FPS: '+g.fps);
     if(e.memory)parts.push(`Hukommelse: ${e.memory.usedMB} MB af ${e.memory.limitMB} MB`);
     if(g.gpu)parts.push('Grafikkort: '+g.gpu);
     if(g.mode)parts.push('Tilstand: '+g.mode);
     return parts.join(' · ');
+  }
+  function happened(e){
+    const d=e.during;if(!d)return '';
+    const change=(name,[a,b])=>a===b?`${name}: ${b} (uændret)`:`${name}: ${a} → ${b}`;
+    return 'Under fryset: '+[change('oversatte shadere',d.shaders),change('andre både',d.boats),change('andre bådmodeller',d.models),
+      'nye scripts: '+(d.scripts.join(', ')||'ingen')].join(' · ');
   }
   function show(){
     const d=root.document;let layer=d.getElementById('crashLog');
@@ -194,7 +227,7 @@
       head.innerHTML='<b></b> <span class="crash-when"></span><br><span></span>';
       head.children[0].textContent=KIND_TEXT(e)+(e.repeat>1?` (${e.repeat} gange)`:'');
       head.children[1].textContent=when;head.children[3].textContent=e.message;
-      body.textContent=[e.file?`Fil: ${e.file}${e.line?' linje '+e.line:''}`:'',describe(e),e.stack?'\n'+e.stack:'',
+      body.textContent=[e.file?`Fil: ${e.file}${e.line?' linje '+e.line:''}`:'',describe(e),happened(e),e.stack?'\n'+e.stack:'',
         '\nDe sidste handlinger:\n'+(e.actions||[]).map(a=>`${a.t} s  ${a.name}${a.detail?' '+a.detail:''}${a.times>1?' ×'+a.times:''}`).join('\n')].filter(Boolean).join('\n');
       item.append(head,body);list.appendChild(item);
     }
@@ -207,7 +240,7 @@
   // A fault the game lives through is still shown, small and for a few seconds, so nothing is hidden.
   let noticeTimer=0;
   function notice(entry){
-    if(!SERIOUS.has(entry.kind)||entry.kind==='exit'||entry.repeat>1||!root.document?.body)return;
+    if(!SERIOUS.has(entry.kind)||(entry.kind==='freeze'&&entry.seconds<=NOTICE_MS/1000)||entry.kind==='exit'||entry.repeat>1||!root.document?.body)return;
     const d=root.document;let n=d.getElementById('crashLogNotice');
     if(!n){n=d.createElement('div');n.id='crashLogNotice';n.setAttribute('role','status');n.innerHTML='<span></span><button type="button">Vis</button>';n.querySelector('button').onclick=()=>{n.hidden=true;show();};d.body.appendChild(n);}
     n.firstChild.textContent=KIND_TEXT(entry)+' · gemt i crashloggen';n.hidden=false;

@@ -39,6 +39,9 @@ const KINDS={
   body:[[.22,-40,44,.82,0,.16],[.46,-66,68,.72,.4,.20],[.72,-54,54,.72,1,.22],[.95,-14,16,.75,1,.20]]}
 };
 const SIGNS=['gust','nose','calm','spin','vent'];
+// Seconds the warning of a gust stands, and seconds from too hard a pull until
+// the sail has him over.
+const WARN=1.2,GUST=.95,HOLDS=1.0;
 // A straight walk through the keys, with a soft step at each.
 function at(keys,t,start){
  const all=start?[[0,...start],...keys]:keys;if(t<=all[0][0])return all[0].slice(1);
@@ -50,11 +53,17 @@ function at(keys,t,start){
 function watch(s,c,m,dt,hard,way,might){
  const P=m.peril??={why:null,level:0,gust:0,nose:0,calm:0,spin:0,vent:0,usual:might,held:0},grow=(k,on,up,down)=>{P[k]=clamp(P[k]+(on?dt/up:-dt/down),0,1);return P[k]>=1;};
  P.usual=ease(P.usual,might,dt,might<P.usual?2.2:.8);P.held=ease(P.held,m.hold||0,dt,.9);
+ // Told before it is too late: more wind over the deck than a moment ago, the
+ // sail loading up quicker than he has had it, or already too hard for him. In
+ // a chop the pull jumps of itself, so each is taken over a third of a second.
+ const aws=s.wind?.aws||0;P.quick=ease(P.quick??(m.hold||0),m.hold||0,dt,.3);P.breeze=ease(P.breeze??aws,aws,dt,2.5);P.now=ease(P.now??aws,aws,dt,.25);
+ const told=hard&&m.act==='sail'&&m.rider.on&&(m.over>.14||P.quick-P.held>.17&&P.quick>.95||P.now>1.12*P.breeze&&P.quick>.9);
+ P.warn=told?WARN:Math.max(0,(P.warn||0)-dt);
  const weight=c.mass*G,out=-(m.lee||1)*(s.crewCG?.z||0)-Math.abs(m.pull.roll||0)/weight,lull=might<.60*P.usual&&P.usual>.30*c.crewMass*G;
  // The line is still tight when the wind goes, and he cannot get out of it at once.
  P.fading=might<.86*P.usual&&P.usual>.30*c.crewMass*G&&Math.abs(s.omega||0)<.35;
  const dip=(s.pitch||0)-(m.slope||0);
- const gust=grow('gust',hard&&m.over>.08,.9,.45),inward=(m.bow||0)*(m.lee||1)>.2,calm=grow('calm',lull&&m.rig.hooked>0&&out>(P.calm>0?.08:.14),(hard?.70:1.60)*(inward?2.2:1),.35),spin=grow('spin',m.spin>.6,1.3,.5);
+ const gust=grow('gust',hard&&m.over>.08,GUST,HOLDS),inward=(m.bow||0)*(m.lee||1)>.2,calm=grow('calm',lull&&m.rig.hooked>0&&out>(P.calm>0?.08:.14),(hard?.70:1.60)*(inward?2.2:1),.35),spin=grow('spin',m.spin>.6,1.3,.5);
  // Her nose has to be in the water, and stay there, before it stops her.
  m.dug=dip<-.20&&way>6&&m.wetArea>.05?(m.dug||0)+dt:0;P.nose=way>5&&m.wetArea>.05?smooth(.09,.20,-dip):0;
  // How he shows it: drawn up and towards the sail by a gust, down on his heels

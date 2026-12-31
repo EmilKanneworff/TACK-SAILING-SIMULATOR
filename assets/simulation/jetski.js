@@ -33,7 +33,9 @@ function prepare(s,c,control,dt){
  const over=s.capsized||s.recovering;
  if(r.on&&(over||r.struck)){r.struck=false;r.on=false;r.away=0;r.side=Math.sign(s.heel)||1;r.side=root.SailingContact?.overSide(s,r.side,SPLASH)??r.side;m.notice='thrown';}
  if(!r.on){r.away+=dt;if(over)r.away=Math.min(r.away,BACK*.72);if(r.away>=BACK){r.on=true;m.notice='aboard';}}
- m.off=!r.on||!!(s.tow&&!s.tow.started);if(m.off)m.order=0;
+ m.off=!r.on||!!(s.tow&&!s.tow.started);
+ root.TackIgnition.turn(m,root.TackIgnition.kindOf(c.id),ask.off,dt,[e.rpm]);
+ if(m.off||m.key)m.order=0;
  m.throttle=m.order;
  // On Easy the rider lets go of some of the lever in the air and in a turn.
  const gas=easy?(m.aloft>.1?.35:1)*(1-.38*Math.abs(steer)*smooth(15,28,way)):1;
@@ -62,7 +64,9 @@ function prepare(s,c,control,dt){
  const side=(steer*fast*.8+own*.6)*q.heel*D;r.aim=side;
  const feel=q.feel+q.level*(1-Math.abs(steer))*fast,lean=clamp(steer*fast*.45+own*.7+(side-s.heel)*feel-s.heelRate*q.quick,-1,1);
  r.z+=(lean*q.lean-r.z)*(1-Math.exp(-dt/.16));
- r.x+=((m.order>.5&&way<14?1:m.order<0?-.7:.25*smooth(.05,.2,s.pitch))*q.forward-r.x)*(1-Math.exp(-dt/.25));
+ // 1, 2 and 3 move the rider forward, amidships or aft on the seat.
+ if(ask.stance||m.shift)m.shift=move(m.shift||0,ask.stance||0,dt/.6);
+ r.x+=((m.order>.5&&way<14?1:m.order<0?-.7:.25*smooth(.05,.2,s.pitch))*q.forward+(m.shift||0)*.18-r.x)*(1-Math.exp(-dt/.25));
  // The legs take the blows, and stand up a little in rough water.
  r.shake+=(Math.max(0,m.slam)-r.shake)*(1-Math.exp(-dt/(m.slam>r.shake?.05:1.2)));
  r.rise+=((m.aloft>.05?.16:.10*smooth(.2,1.2,r.shake))-r.rise)*(1-Math.exp(-dt/.12));
@@ -79,12 +83,13 @@ function forces(s,c,a,wind,P,env,dt){
  e.race=aim>e.target*1.03||!!e.race&&e.rpm>e.target*1.03;
  e.under=root.SailingPowerboat.dipped(inlet.depth,.07);e.exhaust=root.SailingPowerboat.dipped(inlet.depth+P.bodyOffset(s,p.inlet).up-P.bodyOffset(s,{x:p.exhaust.x,y:p.exhaust.y,z:0}).up,p.exhaust.r);e.cut=free>.3&&e.rpm>p.limit*.985;
  e.rpm+=(aim-e.rpm)*(1-Math.exp(-dt/(aim>e.rpm?mix(mix(.30,.07,Math.abs(e.order)),p.spool,m.prime):e.race?.10:p.slow)));if(m.off&&e.rpm<40)e.rpm=0;
- e.shown=root.SailingPowerboat.counter(e.rpm,p.limit,s.time);
- const turns=e.rpm/p.limit,own=p.jet*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
- const flow=rho*p.area*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
+ if(m.key)e.rpm=root.TackIgnition.revs(root.TackIgnition.kindOf(c.id),m.key,0,p.idle);
+ e.shown=m.key?e.rpm:root.SailingPowerboat.counter(e.rpm,p.limit,s.time);
+ const turns=e.rpm/p.limit,own=p.jet*root.SailingPowerboat.revsOf(c)*turns*(1-p.choke*(1-smooth(6,22,ahead))*smooth(.6,1,turns)),jet=Math.sqrt(own*own+p.ram*ahead*ahead)*(turns>.03?1:0);
+ const flow=rho*p.area*root.SailingPowerboat.boostOf(c)*jet*m.prime,gross=flow*jet,drawn=flow*p.intake*ahead;
  // Half way down the bucket sends as much water forward as aft.
  const way=m.bucket>=0?m.bucket:m.bucket*p.reverse*(1+.5*smooth(3,12,ahead)),t=m.trim;
- const n=root.SailingPowerboat.hub(p,p.nozzle,t),axis={x:Math.cos(angle)*Math.cos(t),y:-Math.sin(t),z:-Math.sin(angle)*Math.cos(t)*(way<0?-.6:1)},w=P.bodyOffset(s,axis),push=gross*way;
+ const n=root.SailingPowerboat.hub(p,p.nozzle,t),axis={x:Math.cos(angle)*Math.cos(t),y:-Math.sin(t),z:-Math.sin(angle)*Math.cos(t)*(way<0?.6:1)},w=P.bodyOffset(s,axis),push=gross*way;
  out.add(n,push*w.f,push*w.r,push*w.up);
  const ram=P.bodyOffset(s,{x:1,y:0,z:0}),taken=drawn*Math.max(.25,Math.abs(way));out.add(p.inlet,-taken*ram.f,-taken*ram.r,-taken*ram.up);
  e.thrust=push-taken;m.thrust=e.thrust;e.wash=m.prime*Math.max(0,jet-ahead)*way;m.wash=e.wash*.5;m.jet=jet*m.prime;m.shaft=(way<0?-1:1)*Math.max(0,(e.rpm-p.idle)/(p.limit-p.idle));

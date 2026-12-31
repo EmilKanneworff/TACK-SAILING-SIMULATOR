@@ -82,12 +82,33 @@ function install(){
 }
 install();
 
+// three.js draws every shadow with one depth material, and works its program
+// out anew each time it goes between a plain, a skinned and an instanced mesh:
+// some thirty times in a picture. Give each kind its own, set as three.js would
+// set its own. Cut-out leaves and the like keep the ones three.js makes them.
+function ownDepth(){
+  if(!T)return;
+  const made={};
+  for(const [Kind,name] of [[T.SkinnedMesh,()=>'skinned'],[T.InstancedMesh,mesh=>mesh.instanceColor?'tinted':'instanced']]){
+    Object.defineProperty(Kind.prototype,'customDepthMaterial',{configurable:true,
+      get(){
+        const m=this.material;if(m.alphaTest>0&&(m.map||m.alphaMap))return undefined;
+        return made[name(this)]||=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+      },
+      set(value){Object.defineProperty(this,'customDepthMaterial',{value,writable:true,configurable:true,enumerable:true});}});
+  }
+}
+ownDepth();
+
 class SunShade{
   constructor(scene){
     this.scene=scene;this.on=false;this.drift=[0,0];this.last=null;this.centre=null;this.sun=new scene.T.Vector3();
     this.due=false;this.looked=-Infinity;this.count=-1;this.kept=[];
     this.far=new scene.T.DirectionalLight('#000000',0);this.far.name='Skygger i land';
     const shadow=this.far.shadow,camera=shadow.camera;
+    // Nobody sees the picture the still map is drawn in. One plain material for
+    // all of it, or each material would need a drawing program of its own.
+    this.unseen=new scene.T.MeshBasicMaterial({colorWrite:false,depthWrite:false,fog:false});
     this.far.castShadow=true;shadow.autoUpdate=false;shadow.mapSize.set(2048,2048);shadow.bias=-.0006;shadow.normalBias=.3;
     camera.left=camera.bottom=-REACH;camera.right=camera.top=REACH;camera.near=1;camera.far=HIGH*2;
   }
@@ -148,8 +169,9 @@ class SunShade{
     blind.layers.mask=camera.layers.mask;blind.position.copy(camera.position);blind.quaternion.copy(camera.quaternion);blind.updateMatrixWorld();
     try{
       near.autoUpdate=false;near.needsUpdate=false;this.far.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;
-      renderer.setRenderTarget(this.tiny);renderer.render(scene,blind);
+      renderer.setRenderTarget(this.tiny);scene.overrideMaterial=this.unseen;renderer.render(scene,blind);
     }finally{
+      scene.overrideMaterial=null;
       renderer.setRenderTarget(old);near.autoUpdate=wasNear;
       for(const [o,was] of this.kept)if(was===null)o.count=0;else o.castShadow=was;
       this.kept.length=0;

@@ -28,14 +28,7 @@ const monotonic=()=>typeof performance!=='undefined'?performance.now():Date.now(
 // 50 seconds of useful upwind VMG, leaving at least the boat profile's
 // multiple of a 50 m practice leg for tacks. Wider reaches give faster
 // boats more time to turn at the offset and on the triangle's wing.
-const SIZES={
- laser:  {expectedUpwindVMG:1.8,gateWidth:16, roundingRadius:5, reach:1},
- dinghy: {expectedUpwindVMG:3.0,gateWidth:34, roundingRadius:10,reach:1.1},
- skiff:  {expectedUpwindVMG:2.9,gateWidth:26, roundingRadius:8, reach:1.2},
- yacht:  {expectedUpwindVMG:3.8,gateWidth:48, roundingRadius:14,reach:1.2},
- ac75:   {expectedUpwindVMG:7.6,gateWidth:88, roundingRadius:27,reach:1.3},
- ac72:   {expectedUpwindVMG:8.8,gateWidth:104,roundingRadius:32,reach:1.4}
-};
+const SIZES=g.SailingBoatCards.table('course');
 for(const [id,size] of Object.entries(SIZES)){
  const minimumLeg=50*(g.SailingBoats?.get(id).courseScale??1);
  size.length=Math.round(Math.max(minimumLeg,50*size.expectedUpwindVMG));

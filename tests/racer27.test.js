@@ -1,5 +1,5 @@
 'use strict';
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { introOption, chooseBoat } = require('../scripts/browser-setup.cjs');
 const {test,expect}=require('@playwright/test');
 const {pathToFileURL}=require('node:url');
 const {spawn}=require('node:child_process');
@@ -181,7 +181,7 @@ test('Racer 32 holds a reach and tacks at 10 m/s with manual crew transfer and p
 });
 test('guest racing crew pose reaches the host through the real live service',async({browser})=>{
  test.setTimeout(60000);const services=[spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'33120'},stdio:['ignore','pipe','inherit']}),spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:'34120'},stdio:['ignore','pipe','inherit']})];await Promise.all(services.map(p=>new Promise((resolve,reject)=>{p.stdout.once('data',resolve);p.once('error',reject)})));const contexts=[],errors=[];
- try{for(let i=0;i<2;i++){const c=await browser.newContext({viewport:{width:900,height:600}});contexts.push(c);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33120');await p.goto('http://127.0.0.1:34120');await p.waitForFunction(()=>window.SAILING_GAME);if(i)await (await introOption(p, '#introBoat')).selectOption('dinghy');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(i){await p.fill('#lobbyCodeInput',await contexts[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}else await p.click('#lobbyCreate');await expect(p.locator('#lobbyRoom')).toBeVisible();}
+ try{for(let i=0;i<2;i++){const c=await browser.newContext({viewport:{width:900,height:600}});contexts.push(c);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>window.FRI_VIND_REALTIME_URL='ws://127.0.0.1:33120');await p.goto('http://127.0.0.1:34120');await p.waitForFunction(()=>window.SAILING_GAME);if(i)await chooseBoat(p, 'dinghy');await (await introOption(p, '#introLobby')).click();await p.fill('#lobbyName',i?'Gæst':'Vært');if(i){await p.click('#lobbyTabJoin');await p.fill('#lobbyCodeInput',await contexts[0].pages()[0].locator('#lobbyCode').innerText());await p.click('#lobbyJoin')}else await p.click('#lobbyCreate');await expect(p.locator('#lobbyRoom')).toBeVisible();}
  const host=contexts[0].pages()[0],guest=contexts[1].pages()[0];await host.click('#lobbySail');await host.waitForFunction(()=>FriVindLobby.fleet.actors.size===1);await guest.waitForFunction(()=>FriVindLobby.fleet.synced);await guest.keyboard.press('3');
  await host.waitForFunction(()=>{const f=FriVindLobby.fleet,s=[...f.boats.values()][0],a=[...f.actors.values()][0];return s?.boatId==='dinghy'&&s.crewPose===3&&s.crewPoseBlend>2.9&&a?.visibleCrewPose?.members?.length===4&&a?.racingCrew?.length===3&&a.trapezeLines?.filter(x=>x.visible).length===4},null,{timeout:20000});
  // They walk out at their own pace and end up exactly where their weight is.

@@ -42,10 +42,13 @@ const WINCH={pull:.95,in:.42,out:.55,long:12};
 // How far a hand reaches: to hook on the strap, from the coupling to the ball,
 // to go aboard or ashore, and with a throwing line.
 const REACH={strap:9.6,ball:1.5,step:32,line:160,walk:140};
-// From a car standing still the driver walks down to her, and back, as long as
-// she lies still off the foot of the slipway, within wading reach of the jetty:
+// The one key takes him to a boat further off only from a car standing still, as
+// long as she lies still off the foot of the slipway, within reach of the jetty:
 // the car on the car park is some sixty metres off.
 const walkable=(t,s)=>Math.abs(t.car.speed)<.05&&Math.hypot(s.vx,s.vy)<.8&&gap(t.car,s)<REACH.walk&&slip().local(s.x,s.y).u<45;
+// Between the car and the helm he goes whenever she is still on the trailer, and
+// else as long as the car is no more than a walk away.
+const reachable=(t,s)=>!t.off||gap(t.car,s)<REACH.walk;
 const slip=()=>g.SailingSlipway;
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
 // A vector in the frame of a pose, out to the world and back.
@@ -154,7 +157,7 @@ function create(id='rib',{difficulty='easy',place=START[difficulty]||START.easy}
   hitched:true,parted:false,lashed:true,strap:{on:true,length:0,pull:0,way:0,lash:false},line:{on:false,length:0,pull:0},tilted:!!T.tilts,aboard:false,started:false,
   // What is known about her: clear of the trailer, and on her way out or home.
   off:false,homeward:false,away:0,share:1,load:0,pull:0,depth:0,touching:0,deep:false,bristle:0,rollers:0,winch:0,
-  skew:false,folded:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
+  skew:false,eased:false,floating:0,auto:false,folded:false,lift:0,rising:0,ease:{x:0,y:0,tip:0},settle:null,hull:null,shove:0,far:9,waited:0,spinning:0,since:0,
   look:0,room:99,knock:0,work:null,queue:null,notice:null,rescue:null,home:null,parked:false,asleep:false,sharp:false,blocked:null,gap:-1,closing:0,bendRate:0,time:0,bumps:0,straightened:0,lastWay:0};
  t.car.theta=t.trailer.theta=theta;t.car.x=axle.x+run*Math.cos(theta);t.car.y=axle.y+run*Math.sin(theta);
  poseCar(t.car);poseTrailer(t);poseTrailer(t);t.strap.length=reach(t);
@@ -309,6 +312,30 @@ function coupling(t){
  const T=TRAILERS[t.id],h=at(t.trailer,{x:T.hitch.x,y:T.hitch.y,z:0}),b=at(t.car,{x:CAR.hitch.x,y:CAR.hitch.y,z:0});
  return {gap:gap(h,b),x:h.x-b.x,y:h.y-b.y,bend:Math.abs(wrap(t.car.theta-t.trailer.theta))};
 }
+/* What he does unasked, when the panel says so (`ask.auto`). She stays lashed
+ * until the winch lets out, and that it only does when she floats. With the car
+ * moving and her not afloat, he winds her home and ties her. Afloat with the
+ * winch let out, he unhooks the strap and takes her on the bow line. */
+const unlash=t=>{t.lashed=false;loosen(t);};
+// On the trailer and not borne by the water: what holds her may not all be let go.
+// She must float before the lashings come off. Once they are off and the winch
+// lets out, a little weight on the rollers does not stop it half way.
+const aground=t=>!t.off&&(t.lashed?!t.deep:t.share>.6);
+function helper(t,s,dt){
+ const car=t.car,r=t.strap;
+ if(aground(t)&&r.way<0)r.way=0;
+ if(r.on&&!t.lashed&&!t.off&&!t.work&&(car.speed>.3||!t.deep&&car.speed<-.05)){
+  r.length=Math.max(reach(t),Math.min(r.length,span(winch(t),eye(t,s))+.02));
+  if(inPlace(astray(t,s)))tie(t,s);else{r.way=1;r.lash=true;}
+ }
+ if(r.way<0)t.eased=true;else if(r.way>0||!r.on)t.eased=false;
+ // Slack, or gone off the rollers as fast as it was paid out: either way she floats free.
+ const free=t.eased&&r.on&&!t.lashed&&t.deep&&t.depth>0&&(t.off||astray(t,s).x<-.8||r.pull<60&&r.length-span(winch(t),eye(t,s))>.1);
+ t.floating=free?t.floating+dt:0;
+ if(t.floating<.6)return;
+ r.on=r.lash=t.eased=false;r.pull=r.way=t.floating=0;loosen(t);t.notice='floats';
+ if(!t.aboard&&!t.line.on&&!ACTS.line.why(t,s))ACTS.line.done(t,s);
+}
 /* What hands can do. `time` is how long it takes. `why` says what stands in the
  * way, and that is only ever reach. `on` tells the state of what can be both. */
 const ACTS={
@@ -325,9 +352,9 @@ const ACTS={
   else{const q=coupling(t);const tip=t.trailer.pitch;t.ease={x:q.x,y:q.y,tip:0};t.hitched=true;poseTrailer(t);t.ease.tip=tip-t.trailer.pitch;t.trailer.speed=0;t.trailer.held=false;t.car.speed*=.5;}}},
  // At once.
  engines:{why:t=>TRAILERS[t.id].tilts?null:'none',done:t=>{t.tilted=!t.tilted;if(t.tilted)t.started=false;}},
- start:{why:t=>t.aboard?null:'ashore',done:t=>{t.started=true;t.tilted=false;if(t.line.on){t.line.on=false;t.line.pull=0;t.notice='cast';}}},
- board:{why:(t,s)=>gap(t.car,s)<REACH.step||walkable(t,s)?null:'far',done:t=>{t.aboard=true;t.since=0;}},
- leave:{why:(t,s)=>gap(t.car,s)<REACH.step||walkable(t,s)?null:'far',done:t=>{t.aboard=t.started=false;t.home=null;t.since=0;if(fast(t))t.tilted=!!TRAILERS[t.id].tilts;}},
+ start:{why:t=>t.aboard?null:'ashore',done:t=>{t.started=true;if(t.line.on){t.line.on=false;t.line.pull=0;t.notice='cast';}}},
+ board:{why:(t,s)=>reachable(t,s)?null:'far',done:t=>{t.aboard=true;t.since=0;}},
+ leave:{why:(t,s)=>reachable(t,s)?null:'far',done:t=>{t.aboard=t.started=false;t.home=null;t.since=0;if(fast(t))t.tilted=!!TRAILERS[t.id].tilts;}},
  rescue:{why:t=>!t.rescue&&(lost(t)||slip().local(t.car.x,t.car.y).u>=2)?null:'dry',done:t=>{t.rescue={trailer:!t.car.stalled&&lost(t)};t.home=null;}},
  park:{why:t=>t.home?'loose':t.car.stalled?'stalled':slip().local(t.car.x,t.car.y).u<-7?'dry':null,done:t=>{t.home={leg:0};t.parked=false;}}
 };
@@ -355,24 +382,33 @@ function offer(s){
  if(fast(t)&&(t.hitched||gap(t.car,t.trailer)<15))return say('free');
  const dry=t.share>.6&&t.waited>1.2;
  if(can('fasten')&&(near||dry||t.off&&s.ground?.contact&&t.depth<.3))return say('fasten');
- if(can('board')&&!t.lashed)return say('board');
+ if((gap(t.car,s)<REACH.step||walkable(t,s))&&!t.lashed)return say('board');
  return !t.line.on&&!t.lashed?say('line'):null;
 }
+// With the panel's help, the last thing that holds her stays on until she floats.
+const drops=(t,id)=>t.auto&&aground(t)&&(id==='free'||id==='strap'&&t.strap.on&&!t.lashed||id==='lashings'&&t.lashed&&!t.strap.on);
 function begun(t,s,id){
- const a=ACTS[id];if(!a)return;const why=a.why(t,s);
+ const a=ACTS[id];if(!a)return;const why=drops(t,id)?'shallow':a.why(t,s);
  if(why){t.notice=why;return;}
  if(a.time)t.work={id,left:a.time,whole:a.time};else a.done(t,s);
 }
 function work(s,t,ask,dt){
+ t.auto=!!ask.auto;
  const wish=ask.act?offer(s)?.id:ask.do;
  if(wish){if(!t.work)begun(t,s,wish);else if(wish!==t.work.id)t.queue=wish;}
  if(ask.start&&t.aboard&&(!t.started||t.line.on))begun(t,s,'start');
  // The winch, by hand: in, out or neither.
- if(ask.wind!=null){if(ask.wind)t.notice=!t.strap.on?'loose':t.lashed?'lashed':ask.wind>0&&span(winch(t),eye(t,s))<=reach(t)+.03?'home':null;t.strap.way=ask.wind;t.strap.lash=false;}
+ if(ask.wind!=null){
+  // Letting out waits until she floats, and takes the lashings off first. Hauling
+  // in, he leads her home and ties her.
+  if(ask.auto&&ask.wind<0&&aground(t)){t.notice='shallow';t.strap.way=0;t.strap.lash=false;}
+  else{
+  if(ask.auto&&ask.wind<0&&t.lashed&&t.strap.on)unlash(t);
+  if(ask.wind)t.notice=!t.strap.on?'loose':t.lashed?(ask.auto?null:'lashed'):ask.wind>0&&span(winch(t),eye(t,s))<=reach(t)+.03?'home':null;t.strap.way=ask.wind;t.strap.lash=!!ask.auto&&ask.wind>0;}}
  if(!t.work||(t.work.left-=dt)>0)return;
  const {id}=t.work,next=t.queue;t.work=t.queue=null;
  // It has moved out of reach meanwhile.
- const why=ACTS[id].why(t,s);if(why&&why!=='loose')t.notice=why;else if(!why)ACTS[id].done(t,s);
+ const why=drops(t,id)?'shallow':ACTS[id].why(t,s);if(why&&why!=='loose')t.notice=why;else if(!why)ACTS[id].done(t,s);
  if(next)begun(t,s,next);
 }
 
@@ -408,7 +444,7 @@ function step(s,c,ask,env,dt){
   q.vx=(q.x-o[0])/dt;q.vy=(q.y-o[1])/dt;q.heaveVelocity=(q.heave-o[2])/dt;q.omega=(q.theta-o[3])/dt;q.pitchRate=(q.pitch-o[4])/dt;q.heelRate=(q.heel-o[5])/dt;
  }
  for(let i=0;i<2;i++)p.roll[i]+=(p.vx*Math.cos(p.theta)+p.vy*Math.sin(p.theta)-(i?-1:1)*p.omega*T.track/2)*dt/T.tyre;
- reel(t,s,dt);
+ reel(t,s,dt);if(ask.auto)helper(t,s,dt);
  t.pull=0;t.load=0;t.touching=0;
  const stern=at(p,{x:T.tail+.35,y:0,z:0});t.depth=(place.u>-20?0:-1)-ground(stern.x,stern.y);
  if(t.lashed)seat(t,s);
@@ -555,5 +591,5 @@ function hold(t,s,c,push){
  const way=Math.hypot(s.vx,s.vy),fend=clamp(900*(way-.15),0,350)*smooth(3.6,2.6,length)/Math.max(way,.1);push(eye,-s.vx*fend,-s.vy*fend,0);
  t.line.pull=pull;push(eye,q.x/length*pull,q.y/length*pull,q.z/length*pull*.5);
 }
-g.SailingTow={CAR,TRAILERS,LOCK,SHARP,START,REACH,WINCH,ACTS,cleat,create,begin,step,settle,support,offer,coupling,astray,at,into,turn,ground,outside,fast};
+g.SailingTow={CAR,TRAILERS,LOCK,SHARP,START,REACH,WINCH,ACTS,cleat,create,begin,step,settle,support,offer,coupling,astray,at,into,turn,ground,outside,fast,aground};
 });

@@ -65,7 +65,7 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
       if (land.heightAt(x, y) < 0) post('beacon', x, y, half, base, one ? Math.max(base + 2.2, height) - 1 : Math.min(height, 5.6));
     }
     if (!one) {
-      const range = { 'lyo-havn': 15, 'avernako-havn': 24, 'korshavn-bro': 10, 'fjellebroen-havn': 20 }[port.id];
+      const range = { 'lyo-havn': 15, 'korshavn-bro': 10, 'fjellebroen-havn': 20 }[port.id];
       for (const { points } of land.ISLANDS) for (let i = 1; i < points.length; i++) {
         const a = points[i - 1], b = points[i], len = Math.hypot(b.x - a.x, b.y - a.y);
         if (len >= 1 && len <= range && [a, b].every(q => Math.hypot(port.x - q.x, port.y - q.y) <= range)) span('small quay', [a.x, a.y], [b.x, b.y], .575, -1.26, .84, { longer: .18 });
@@ -120,10 +120,12 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
   }
 
   // ---- The boats ---------------------------------------------------------
+  // The deck edge as drawn: a sheer stands higher at the ends than amidships.
+  const top = (c, x) => B.deckAt(c, x) ?? c.deckY;
   // Half the width of a hull at a place along her and a height, as drawn.
   function halfAt(c, x, y) {
     const wide = B.halfBeamAt(c, x);
-    if (wide <= 0 || y > c.deckY + .02) return -1;
+    if (wide <= 0 || y > top(c, x) + .02) return -1;
     if (B.hullBottom(c, x, 0) > y) return -1;
     if (B.hullBottom(c, x, wide * .999) <= y) return wide;
     let low = 0, high = wide;
@@ -136,7 +138,7 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
     const points = [], x0 = c.hullSections[0][0], x1 = c.hullSections.at(-1)[0], n = Math.ceil((x1 - x0) / .2);
     for (let i = 0; i <= n; i++) {
       const x = x0 + (x1 - x0) * i / n, keel = B.hullBottom(c, x, 0), wide = B.halfBeamAt(c, x);
-      for (let k = 0; k <= 5; k++) { const y = keel + (c.deckY - keel) * k / 5, half = Math.max(0, halfAt(c, x, y)); for (const z of half ? [-half, half] : [0]) for (const o of c.hullOffsets || [0]) points.push({ x, y, z: z + o, part: 'hull', half: wide }); }
+      for (let k = 0; k <= 5; k++) { const y = keel + (top(c, x) - keel) * k / 5, half = Math.max(0, halfAt(c, x, y)); for (const z of half ? [-half, half] : [0]) for (const o of c.hullOffsets || [0]) points.push({ x, y, z: z + o, part: 'hull', half: wide }); }
     }
     const w = c.waterBlades;
     if (w && !c.sailboard) for (const [blade, part, offsets] of [[w.board, 'keel', [0]], [w.rudder, 'rudder', c.rudderOffsets || [0]]]) for (const z of offsets) for (let k = 0; k <= 4; k++) for (const e of [-.5, .5]) points.push({ x: blade.x + e * blade.chord * (1 - k * .05), y: blade.root + (blade.tip - blade.root) * k / 4, z, part });
@@ -154,7 +156,7 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
   }
   // How far a point is inside a hull, from the nearest side.
   function inHull(c, f, x, y, z) {
-    const [u, up, v] = f.out(x, y, z); if (up > c.deckY || u < c.hullSections[0][0] || u > c.hullSections.at(-1)[0]) return 0;
+    const [u, up, v] = f.out(x, y, z); if (u < c.hullSections[0][0] || u > c.hullSections.at(-1)[0] || up > top(c, u)) return 0;
     let best = 0; for (const o of c.hullOffsets || [0]) { const half = halfAt(c, u, up); if (half > Math.abs(v - o)) best = Math.max(best, Math.min(half - Math.abs(v - o), u - c.hullSections[0][0], c.hullSections.at(-1)[0] - u)); }
     return best;
   }

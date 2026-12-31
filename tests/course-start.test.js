@@ -45,7 +45,7 @@ test('a press on the big map in the menu chooses where on the course to start',a
   expect(Math.hypot(leg.x-places.leg.x,leg.y-places.leg.y)).toBeLessThan(3);
   await page.waitForTimeout(600);expect((await read(page)).index).toBe(2);
   // A new race keeps the place until the normal start is chosen again.
-  await page.keyboard.press('KeyR');expect(await read(page)).toMatchObject({phase:'racing',index:2});
+  await page.evaluate(() => document.querySelector('#restartButton').click());expect(await read(page)).toMatchObject({phase:'racing',index:2});
   await page.click('#preferencesButton');await page.click('#startLocationButton');
   await page.selectOption('#startLeg','normal');await page.click('#startAtLocation');
   expect(await read(page)).toMatchObject({phase:'countdown',index:0,valid:true});
@@ -56,7 +56,7 @@ test('the nearest leg is found for every boat and course',async({page})=>{
   await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);
   const bad=await page.evaluate(()=>{
     const bad=[];
-    for(const boatId of ['laser','dinghy','yacht','ac75','ac72','ferry','rib','jetski','mahogni','windsurfer','skiff','longship','gummi','minijet','optimist','speedboat'])for(const type of ['gates','triangle'])for(const direction of [0,90,225]){
+    for(const boatId of SailingBoats.ALL.map(c=>c.id))for(const type of ['gates','triangle'])for(const direction of [0,90,225]){
       const c=new SailingCourse({...SAILING_GAME.env,boatId,courseType:type,direction},'course',type),s=c.model.spawn;
       if(c.legAt(s)!==0)bad.push([boatId,type,direction,'line']);
       const a=c.model.startLine.centre,b=c.route[0];

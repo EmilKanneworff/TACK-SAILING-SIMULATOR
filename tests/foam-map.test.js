@@ -217,3 +217,11 @@ test('a gale gathers the old foam in streaks along the wind, a fresh breeze does
   // New water has foam on it from the first moment, about as much as later on.
   expect(gale.atOnce).toBeGreaterThan(.4*gale.later);expect(gale.atOnce).toBeLessThan(2.5*gale.later);
 });
+test('a hull in the air wipes no foam off the water below her',async({page})=>{
+  await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.evaluate(drive);
+  const run=await page.evaluate(()=>ferryRun(4.3,{then:({s,step,read,map})=>{
+    const hull=map.uniforms&&map.shared.hullSize.value;step(2);const down=[hull.x,hull.y];
+    s.airborne=true;step(2);return {down,up:[hull.x,hull.y]};}}));
+  expect(run.down[1]).toBeGreaterThan(run.down[0]);
+  expect(run.up).toEqual([0,0]);
+});

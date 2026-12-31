@@ -13,10 +13,14 @@ const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);};
 // rig: wires for the wind to whistle in. halyard: lines that can tap the mast.
 // pitch: small sails flap high and quick, big ones low. strain: a sheet that
 // creaks when the load comes on. pawl: tone of the winch or the ratchet block, Hz.
+// A motor boat has no wires to sing in the wind: the register says which she is.
+const motorboat=id=>global.SailingBoats?.CONFIGS[id]?.kind==='motor';
 const RIGS={
  laser:{rig:.30,halyard:0,pitch:1.14,flap:.95,strain:0,pawl:3200},
  optimist:{rig:.24,halyard:0,pitch:1.30,flap:.80,strain:0,pawl:3600},
  skiff:{rig:.55,halyard:0,pitch:1.04,flap:1,strain:.3,pawl:3000},
+ folkboat:{rig:.62,halyard:.5,pitch:1.0,flap:.95,strain:.6,pawl:2800},
+ '29er':{rig:.50,halyard:0,pitch:1.12,flap:.95,strain:.28,pawl:3000},
  dinghy:{rig:.70,halyard:.5,pitch:.96,flap:1,strain:.8,pawl:2700},
  yacht:{rig:1,halyard:1,pitch:.86,flap:1.05,strain:1,pawl:2400},
  ac75:{rig:.55,halyard:0,pitch:.78,flap:1.15,strain:.9,pawl:0},
@@ -25,8 +29,9 @@ const RIGS={
  // nothing to tap, no winch; the big cloth flaps low and the sheets creak.
  longship:{rig:.25,halyard:0,pitch:.78,flap:1.1,strain:.8,pawl:0}
 };
+// A boat's card (simulation/boat-cards.js) may bring her own, under 'rig'.
+Object.assign(RIGS,global.SailingBoatCards?.table('rig'));
 // Motor boats have no stays to whistle in, and their wind is a deep buffeting.
-const MOTOR=['rib','gummi','jetski','mahogni','speedboat','minijet'];
 const FLAPS=['dug-1','dug-2','dug-3','dug-4','dug-5'],CRACKS=['smaeld-1','smaeld-2'];
 // A wire or a shackle against a hollow mast, worked out from the notes such
 // masts have in a harbour: about 560 and 1420 Hz.
@@ -116,7 +121,7 @@ function create(ctx,out,{noise,breeze=out}){
    const dt=clamp(t-at,0,.2);at=t;const aws=number(s.wind?.aws),r=RIGS[s.boatId],rig=s.rig,phase=number(rig?.flutterPhase);
    if(boat!==s.boatId){boat=s.boatId;main=sail(0);top=sail(0);jib=sail(1.9);light=sail(.7);sheet=s.sheet;teeth=0;gybe=9;strain=9;}
    const slow=calls++%4===0||boat!==heard;heard=boat;
-   if(slow){const open=MOTOR.includes(s.boatId);k.air.to((open?.17:.25)*Math.pow(clamp(aws/13,0,1.7),1.25),.18,t);k.tone.to(open?260+8*aws:300+24*aws,.3,t);
+   if(slow){const open=motorboat(s.boatId);k.air.to((open?.17:.25)*Math.pow(clamp(aws/13,0,1.7),1.25),.18,t);k.tone.to(open?260+8*aws:300+24*aws,.3,t);
    const pace=open?.72:clamp(.86+.018*aws,.86,1.16);
    wind.to((open?.4:.62)*smooth(2.5,16,aws),pace,.25,t);
    // Air that tears off a wire sings, and the note is the speed of the wind over

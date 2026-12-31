@@ -37,13 +37,17 @@ class SailingFilm{
         for(int i=0;i<12;i++){
           float k=(float(i)+.5)/12.,a=float(i)*2.3999632+turn;
           vec3 ray=vec3(cos(a)*sqrt(1.-k*k),sin(a)*sqrt(1.-k*k),k),side=normalize(cross(normal,abs(normal.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.)));
-          vec3 probe=here+normal*away*.0015+(side*ray.x+cross(normal,side)*ray.y+normal*ray.z)*reach*mix(.12,1.,k*k);
+          // Every other look reaches three times as far: the shade where two boats
+          // lie side by side or a jetty stands over the water, not only in a seam.
+          float wide=i%2==0?reach:min(reach*3.,3.5);
+          vec3 probe=here+normal*away*.0015+(side*ray.x+cross(normal,side)*ray.y+normal*ray.z)*wide*mix(.12,1.,k*k);
           vec4 q=project*vec4(probe,1.);vec2 p=q.xy/q.w*.5+.5;
           if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)continue;
           float front=seen(p).z-probe.z;
-          hidden+=step(.012+away*.0008,front)*smoothstep(1.,0.,front/(reach*1.6));
+          hidden+=step(.012+away*.0008,front)*smoothstep(1.,0.,front/(wide*1.6));
         }
-        gl_FragColor=vec4(vec3(mix(1.-hidden/12.*.95,1.,smoothstep(70.,120.,away))),1.);
+        // Deeper where much is hidden, and next to nothing along a bare edge.
+        gl_FragColor=vec4(vec3(mix(pow(max(0.,1.-hidden/12.*1.45),2.4),1.,smoothstep(70.,120.,away))),1.);
       }`);
     this.smoothCorners=pass({source:picture(),depth:picture(),near:{value:.1},far:{value:1000},step:{value:new T.Vector2()}},`
       uniform sampler2D source;uniform highp sampler2D depth;uniform float near,far;uniform vec2 step;
@@ -93,6 +97,16 @@ class SailingFilm{
         if(view==1)gl_FragColor=vec4(vec3(textureLod(corner,at,0.).x),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        // A northern grade on the finished picture: cool shade and water, warm
+        // sunlight, land that is not neon, whites with room left in them and
+        // no shadow entirely black.
+        if(view==0){
+          vec3 g=gl_FragColor.rgb;float light=dot(g,vec3(.2126,.7152,.0722));
+          g*=mix(vec3(.955,1.,1.045),vec3(1.035,1.005,.958),smoothstep(.22,.72,light));
+          float green=max(0.,g.g-max(g.r,g.b));g.g-=green*.22;g.r+=green*.06;
+          g=mix(g,.88+(g-.88)*.62,step(.88,g));
+          gl_FragColor.rgb=g*.978+vec3(.014,.017,.022);
+        }
       }`,true);
   }
   fit(){

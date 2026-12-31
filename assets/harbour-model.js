@@ -9,15 +9,20 @@
  // Wall tones: 0 yellow, 1 cream, 2 white, 3 pink, 4 brick, 5 red timber,
  // 6 dark timber, 7 grey, 8 black timber, 9 ochre, 10 green, 11 red-brown
  // slats, 12 beige, 13 half-timbering, 14 orange.
- const WALLS=['#d9b562','#e6d9b4','#eae7dc','#cf9d90','#a5604d','#87473c','#54443b','#a9aaa3','#3f3b38','#cfa368','#6f8465','#7a5142','#d8c6a0','#ece3cb','#c67a3c'];
+ const WALLS=['#d9b562','#e6d9b4','#eae7dc','#cf9d90','#a5604d','#87473c','#54443b','#a9aaa3','#3f3b38','#cfa368','#6f8465','#7a5142','#d8c6a0','#ece3cb','#c67a3c','#bfa47f'];
  const TIMBER=new Set([5,6,8,10,11,14]);
- // Roofs: 0 pantiles, 1 slate, 2 flat, 3 grey sheet, 4 thatch, 5 black seam.
- const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#8f8068','#3a3c3f'];
+ // Roofs: 0 pantiles, 1 slate, 2 flat, 3 grey sheet, 4 thatch, 5 black seam,
+ // 6 black glazed tiles, 7 brown tiles, 8 orange tiles. Ten more means a
+ // half-hipped roof, twenty more a roof hipped down to the eaves.
+ const ROOFS=['#bd6c4c','#4b4d50','#74746f','#8d9291','#6c6355','#3a3c3f','#35383b','#7d5c4b','#cf7a4c','#7f4a40'];
  const TILES=['#c07350','#ad6248','#99604a','#c97f58','#b26a4e','#a0664f','#c97450'];
  const CELL={plain:0,window:1,door:2,hatch:3,tiles:4,boards:5,slate:6,stone:7,brick:8,brickwindow:9,frame:10,framewindow:11,boardwindow:12,gate:13,thatch:14,deck:15,
   concrete:16,rubble:17,skylight:19,shop:20,twin:21,pair:22,seam:23,brickdoor:24,lantern:25,clad:26,painted:27};
  const COLS=8,ROWS=4,S=128;
  let shared;
+ // On High and Ultra stone and timber are dark and wet just above the water.
+ const soaked={value:0};
+ const wet=on=>{soaked.value=on?1:0;};
  // Texture cells. A second canvas marks where the wall colour applies, so
  // window frames, glass and doors keep their own colours.
  function atlas(T){
@@ -77,9 +82,11 @@
   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.anisotropy=4;map.needsUpdate=true;
   return map;
  }
+ const WALL_FILL=1.8;
  function atlasMaterial(T){
   const material=new T.MeshLambertMaterial({map:atlas(T),vertexColors:true});
   material.onBeforeCompile=shader=>{
+   shader.uniforms.soaked=soaked;
    // A boat that lies moored heaves and tips with the water the hulls move:
    // `moored` holds her middle in the scene and her length.
    const field=g.SailingHullWater?.field;
@@ -105,7 +112,31 @@
       }
      }`);
    }
-   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','diffuseColor=vec4(diffuseColor.rgb*mix(vec3(1.),vColor.rgb,sampledDiffuseColor.a),1.);');
+   // The mesh stands where it was built, so its own heights are heights above the
+   // sea. Moored boats keep their paint: their own vertices are marked.
+   // Upright walls on land take their fill light from streets and houses, not
+   // from the sea's blue-green: the same strength of light in a neutral tone.
+   shader.vertexShader='varying vec3 vSoak;varying float vLand;\n'+shader.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>
+     vSoak=(modelMatrix*vec4(transformed,1.)).xyz;
+     vLand=vSoak.y;
+     #ifdef USE_MOORED
+     if(moored.z>0.){vSoak.y=9.;vLand=0.;}
+     #endif`);
+   if(field)shader.vertexShader='#define USE_MOORED\n'+shader.vertexShader;
+   shader.fragmentShader='varying vec3 vSoak;varying float vLand;uniform float soaked;\n'+shader.fragmentShader.replace('#include <color_fragment>',`diffuseColor=vec4(diffuseColor.rgb*mix(vec3(1.),vColor.rgb,sampledDiffuseColor.a),1.);
+     // The line wanders, as the last waves have left it, with weed at the foot.
+     float tide=vSoak.y+.07*sin(vSoak.x*2.3+vSoak.z*1.7)+.05*sin(vSoak.x*7.1-vSoak.z*5.3);
+     float damp=soaked*(1.-smoothstep(.22,.55,tide)),weed=soaked*(1.-smoothstep(.04,.2,tide));
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.48,.47),damp);
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.75,.38),weed*.8);`)
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+     {
+      float upright=(1.-abs(dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))))*smoothstep(.6,1.6,vLand);
+      // How strong the fill light is, apart from the wall's own colour.
+      vec3 lum=vec3(.2126,.7152,.0722);
+      float fill=dot(reflectedLight.indirectDiffuse,lum)/max(dot(diffuseColor.rgb,lum),.001);
+      reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*fill*vec3(1.05,1.,.95)*${WALL_FILL.toFixed(2)},upright);
+     }`);
   };
   material.customProgramCacheKey=()=>'havne-atlas';
   return material;
@@ -189,7 +220,7 @@
    geometry.computeBoundingSphere();
    return result;
   }
-  return {face,skin,box,spar,solid,mesh,moor};
+  return {face,skin,box,spar,solid,mesh,moor,mark:()=>indices.length};
  }
 
  // Ridge height above ground in metres and special traits per building,
@@ -197,7 +228,7 @@
  const TRAITS={
   // Faaborg
   692533336:{ridge:9,window:CELL.pair,glazed:4,tight:2.6},287557308:{ridge:6,trim:1},287557307:{ridge:5.5,trim:1},
-  376425860:{ridge:11.2,window:CELL.shop,glazed:5},376425861:{ridge:11.2,window:CELL.shop,glazed:5},376425859:{ridge:7.5,window:CELL.shop},
+  376425860:{ridge:11.2,window:CELL.shop,glazed:5},376425861:{ridge:11.2,window:CELL.shop,glazed:5},376425859:{ridge:7.5},
   376425862:{ridge:10,window:CELL.shop},376425863:{ridge:10,window:CELL.shop},376425858:{ridge:5,window:CELL.shop},
   379780897:{ridge:9.8,chimneys:2},586255401:{tent:6.3},369928415:{ridge:5.6,trim:1},379780176:{ridge:6.4,trim:1,gates:1},379780195:{ridge:6,trim:1},
   379780177:{ridge:5.6,trim:1},379780196:{ridge:8.6,gates:1},544385969:{ridge:7.4,gates:1},544385970:{ridge:5.6,gates:1},586257918:{ridge:9.8,dormers:2,chimneys:2},
@@ -211,21 +242,38 @@
   197793752:{ridge:4,trim:1},379797132:{ridge:3.9,gates:1},379797135:{ridge:3.3},
   197777814:{ridge:8,dormers:2,chimneys:1,tone:'#cf7a4c'},197777818:{ridge:7.5,chimneys:2},197777812:{ridge:7.5,chimneys:1},1264103384:{ridge:7.2,chimneys:1},
   197777826:{ridge:7.5,chimneys:1},446068769:{ridge:7.8,dormers:2,chimneys:1,tone:'#c97048'},197777822:{ridge:7,chimneys:1},197777810:{ridge:7.4,chimneys:1},197777816:{ridge:7,chimneys:1},
+  // Svendborgvej: dormers as seen from the air.
+  495211037:{dormers:4},586254592:{dormers:1},586255638:{dormers:2},586255741:{dormers:2},586256926:{chimneys:1},
+  586258281:{dormers:1},586259600:{dormers:1},586256949:{dormers:1},173582024:{dormers:2},173589566:{dormers:1},173466777:{dormers:1},173467350:{dormers:3},
+  131251982:{dormers:0},
   // Bjørnø
   195733089:{ridge:7.8,dormers:1,chimneys:1},195733064:{ridge:7.6,dormers:2,chimneys:1},195733095:{ridge:7.4,chimneys:1},1155021568:{ridge:5.8}
  };
+ // The house factory's kinds of house: how the windows sit (`tight`, metres a
+ // bay), the roof's pitch where no ridge is known, chimneys, gates and trim.
+ // Each is fitted to the house's own outline, height and colours.
+ const KINDS={havneskur:{chimneys:0,dormers:0,trim:1,tight:3.2,pitch:.42},havnehus:{chimneys:0,dormers:0,trim:1,tight:3.2,pitch:.42},
+  moerkt:{chimneys:0,dormers:0,tight:4.5,pitch:.2},vaerftshal:{chimneys:0,dormers:0,gates:1,bare:1,floors:1,tight:5.5,pitch:.16},pladeskur:{chimneys:0,dormers:0,gates:1,tight:6,pitch:.16},
+  nyt:{chimneys:0,dormers:0,tight:4,pitch:.2},villa:{chimneys:2,cornice:1,tight:3.2,pitch:.4},koebstad:{chimneys:2,cornice:1,tight:3.2},
+  laenge:{chimneys:0,dormers:0,gates:1,tight:4},stuehus:{chimneys:1,dormers:0,tight:3.6,pitch:.46},bindingsvaerk:{chimneys:1,dormers:0,tight:3.3,pitch:.46},straatag:{chimneys:1,dormers:0,tight:3.6}};
+ // Windows, doors, roofs and hulls as they are drawn, noted down for the
+ // close detail (harbour-close.js). Null while nobody is taking notes.
+ let notes=null;
  // One wing with gables, or a flat roof for modern buildings. Main shapes go
  // to `out`, dormers and other small parts to `extra`.
- function wing(out,extra,x,y,w,d,angle,eaves,base,floor,wall,roof,seed,traits,main){
+ function wing(out,extra,x,y,w,d,angle,eaves,base,floor,wall,code,seed,traits,main){
+  const roof=code%10,hipped=code>=10,full=code>=20;
   // Ridges follow the long side; in the street fronts they follow the street.
   if(d>w&&!traits.street){[w,d]=[d,w];angle+=PI/2;}
   const c=Math.cos(angle),s=Math.sin(angle),at=(u,v,h)=>[x+u*c-v*s,h,-(y+u*s+v*c)];
-  const color=WALLS[wall],timber=TIMBER.has(wall),shade=.91+.16*hash(seed+1.7);
+  const color=traits.paint||WALLS[wall],timber=TIMBER.has(wall),shade=.91+.16*hash(seed+1.7);
   const kind=timber?[CELL.boards,CELL.boardwindow,CELL.gate]:wall===4?[CELL.brick,CELL.brickwindow,CELL.brickdoor]:wall===13?[CELL.frame,CELL.framewindow,CELL.door]:[CELL.plain,hash(seed+2)<.55?CELL.window:CELL.twin,CELL.door];
   const plain=kind[0],window=traits.window??kind[1],door=kind[2];
-  const top=floor+eaves,floors=Math.max(1,Math.round(eaves/2.95)),storey=eaves/floors;
+  const top=floor+eaves,floors=traits.floors||Math.max(1,Math.round(eaves/(traits.storey||2.95))),storey=eaves/floors;
   const bay=traits.tight||(timber?3.6:wall===13?2.5:2.45+.9*hash(seed+4));
   const side=(u0,v0,u1,v1,face)=>{
+   // Seen from far off a wall is one plain face.
+   if(traits.far){out.face([at(u0,v0,floor),at(u1,v1,floor),at(u1,v1,top),at(u0,v0,top)],color,plain,null,shade);return;}
    const length=Math.hypot(u1-u0,v1-v0),long=face%2===0,n=Math.max(1,Math.round(length/bay)),entry=long?Math.floor(hash(seed+face)*n):-1;
    out.face([at(u0,v0,base),at(u1,v1,base),at(u1,v1,floor),at(u0,v0,floor)],'#77736b',CELL.stone);
    const p=(t,h)=>at(u0+(u1-u0)*t,v0+(v1-v0)*t,h);
@@ -233,9 +281,11 @@
     // A side without openings is one quad per floor.
     if(length/n<1.5||storey<1.9||(!long&&d<5)){out.face([p(0,floor+k*storey),p(1,floor+k*storey),p(1,floor+(k+1)*storey),p(0,floor+(k+1)*storey)],color,plain,null,shade);continue;}
     for(let i=0;i<n;i++){
-     const a=i/n,b=(i+1)/n,open=long?!timber||window!==kind[1]||hash(seed+i*3+face)<.6:hash(seed+i*5+face)<.62;
-     const cell=k===0&&i===entry?door:traits.gates&&k===0&&i%2===0&&long?CELL.gate:traits.hatches&&i%3===1?CELL.hatch:open?window:plain;
-     out.face([p(a,floor+k*storey),p(b,floor+k*storey),p(b,floor+(k+1)*storey),p(a,floor+(k+1)*storey)],color,cell,null,shade);
+     const a=i/n,b=(i+1)/n,open=!traits.bare&&(long?!timber||window!==kind[1]||hash(seed+i*3+face)<.6:hash(seed+i*5+face)<.62);
+     const cell=k===0&&i===entry?door:traits.gates&&k===0&&(long?i%2===0:traits.bare&&i===(n>>1))?CELL.gate:traits.hatches&&i%3===1?CELL.hatch:open?window:plain;
+     const quad=[p(a,floor+k*storey),p(b,floor+k*storey),p(b,floor+(k+1)*storey),p(a,floor+(k+1)*storey)];
+     out.face(quad,color,cell,null,shade);
+     if(cell!==plain)notes?.openings.push({from:quad[0],to:quad[1],top:quad[2][1],cell});
     }
    }
   };
@@ -247,23 +297,37 @@
    for(const u of [-a,a])out.box(x+u*c,top-.1,-(y+u*s),.22,.42,d+.2,angle,'#d2d0c8');
    return;
   }
-  const pitch=roof===4?.5:roof===0?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34;
-  const rise=traits.ridge?(traits.ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
-  const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam][roof];
-  out.face([at(a,-b,top),at(a,b,top),at(a,0,top+rise)],color,plain,null,shade);
-  out.face([at(-a,b,top),at(-a,-b,top),at(-a,0,top+rise)],color,plain,null,shade);
+  const pitch=traits.pitch??(roof===4?.5:roof===0||roof>=6?.43+.1*hash(seed+6):roof===3||roof===5?.26:.34);
+  const ridge=traits.ridge||traits.high,rise=ridge?(ridge-eaves)*Math.min(1,d/main):Math.min(d*pitch,d>14?4.4:5.4),over=roof===4?.5:.3,drop=over*rise/b;
+  const tone=traits.tone||(roof?ROOFS[roof]:TILES[Math.floor(hash(seed)*TILES.length)]),skin=[CELL.tiles,CELL.slate,0,CELL.seam,CELL.thatch,CELL.seam,CELL.tiles,CELL.tiles,CELL.tiles,CELL.tiles][roof];
+  // A half-hipped roof cuts the top off each gable and slopes back from it.
+  const hip=hipped?full?Math.min(a*.95,b):Math.min(w*.22,b*.8):0,cut=full?b+over:b*.5,under=top+rise*.5;
+  if(!full)for(const e of [-1,1]){
+   if(!hip){out.face([at(e*a,-e*b,top),at(e*a,e*b,top),at(e*a,0,top+rise)],color,plain,null,shade);continue;}
+   out.face([at(e*a,-e*b,top),at(e*a,e*b,top),at(e*a,e*cut,under),at(e*a,-e*cut,under)],color,plain,null,shade);
+  }
   const n=Math.max(1,Math.round(w/4.5)),length=w+2*over,slope=.9+.2*hash(seed+9);
   // Points on the roof: along u, outward v, lifted off the surface.
   const roofAt=(u,v,lift=0)=>at(u,v,top+rise*(1-Math.abs(v)/b)+lift);
-  for(let i=0;i<n;i++){
+  if(hip){
+   const end=a+over,ridge=a-hip;
+   for(const e of [-1,1]){
+    // Hipped to the eaves, the two corners at the cut are the eaves corners.
+    const slant=[roofAt(-e*end,e*(b+over)),roofAt(-e*end,e*cut),roofAt(-e*ridge,0),roofAt(e*ridge,0),roofAt(e*end,e*cut),roofAt(e*end,e*(b+over))];
+    out.face(full?slant.filter((p,i)=>i!==1&&i!==4):slant,tone,skin,null,slope);
+    out.face([roofAt(e*end,-e*cut),roofAt(e*end,e*cut),roofAt(e*ridge,0)],tone,skin,null,slope*.94);
+   }
+  }else for(let i=0;i<n;i++){
    const u=-a-over+length*i/n,v=u+length/n;
    out.face([roofAt(u,-b-over),roofAt(v,-b-over),roofAt(v,0),roofAt(u,0)],tone,skin,null,slope);
    out.face([roofAt(v,b+over),roofAt(u,b+over),roofAt(u,0),roofAt(v,0)],tone,skin,null,slope);
   }
-  if(roof===4)out.box(x,top+rise-.18,-y,w+.5,.36,.7,angle,'#6f6350',CELL.thatch);
+  if(roof===4)out.box(x,top+rise-.18,-y,w-2*hip+.5,.36,.7,angle,'#6f6350',CELL.thatch);
+  notes?.roofs.push({x,y,at,w,d,angle,top,base,rise,over,drop,roof,tone,hip});
+  if(traits.far)return;
   const chimneys=traits.chimneys??(!timber&&w>7&&eaves>2.6?hash(seed+3)<.7?1:2:0);
   for(let i=0;i<chimneys;i++){
-   const u=chimneys===1?(hash(seed+3)-.5)*w*.6:(i?.36:-.36)*w,thick=.6+.3*hash(seed+i);
+   const u=(chimneys===1?(hash(seed+3)-.5)*w*.6:(i?.36:-.36)*w)*(hip?.7:1),thick=.6+.3*hash(seed+i);
    out.box(x+u*c,top+rise-.8,-(y+u*s),thick*1.2,1.75,thick,angle,['#8d4a38','#d8cfb9','#9a5a45','#6e4334'][Math.floor(hash(seed+i*7)*4)],CELL.brick);
   }
   if(traits.cornice)for(const v of [-1,1])out.box(x-v*(b+.1)*s,top-.32,-(y+v*(b+.1)*c),w,.3,.26,angle,'#ece8dc');
@@ -271,13 +335,13 @@
    const u=((i+.5)/traits.glazed-.5)*w*.92;
    for(const v of [-1,1]){const q=[roofAt(u-v*-.5,v*b*.86,.05),roofAt(u+v*-.5,v*b*.86,.05),roofAt(u+v*-.5,v*.4,.05),roofAt(u-v*-.5,v*.4,.05)];out.face(q,'#ffffff',CELL.skylight);}
   }
-  if(traits.trim||(timber&&main===d&&d>3.5))for(const u of [-a-over,a+over])for(const v of [-1,1])extra.spar(roofAt(u,v*(b+over),-.05),roofAt(u,0,-.05),.2,'#e9e6dc');
+  if(!hip&&(traits.trim||(timber&&main===d&&d>3.5)))for(const u of [-a-over,a+over])for(const v of [-1,1])extra.spar(roofAt(u,v*(b+over),-.05),roofAt(u,0,-.05),.2,'#e9e6dc');
   // Window in the gable for houses with an attic.
-  if(d>5.4&&rise>2.3&&!traits.window)for(const e of [-1,1]){
+  if(d>5.4&&rise>2.3&&!traits.window&&!hip)for(const e of [-1,1]){
    const u=e*(a+.03),t=.95;extra.face([at(u,-e*t,top+.25),at(u,e*t,top+.25),at(u,e*t,top+2.05),at(u,-e*t,top+2.05)],color,window,null,shade);
   }
   // Dormers with a white front, dark cheeks and a small gable or flat lid.
-  const dormers=traits.dormers??(roof===0&&!timber&&w>8&&rise>2.8&&hash(seed+11)<.45?1+Math.floor(hash(seed+12)*w/6):0);
+  const dormers=full?0:traits.dormers??(roof===0&&!timber&&w>8&&rise>2.8&&hash(seed+11)<.45?1+Math.floor(hash(seed+12)*w/6):0);
   for(let i=0;i<dormers;i++)for(const e of [-1,1]){
    const u=((i+.5)/dormers-.5)*w*.84,r=.72,front=b*.7,h=top+rise*.3,high=h+1.45,back=Math.max(0,b*(1-(high-top)/rise));
    const L=at(u+e*r,e*front,h),R=at(u-e*r,e*front,h),LT=at(u+e*r,e*front,high),RT=at(u-e*r,e*front,high),LB=at(u+e*r,e*back,high),RB=at(u-e*r,e*back,high);
@@ -286,13 +350,56 @@
    const cover=(p,q)=>at(u+p*e,e*q,high+.06);extra.face([cover(r+.12,front+.15),cover(-r-.12,front+.15),cover(-r-.12,back),cover(r+.12,back)],tone,skin,null,slope);
   }
   // Roof windows on some of the other tiled roofs.
-  if(!traits.ridge&&roof<2&&!dormers&&w>9&&hash(seed+13)<.5)for(const e of [-1,1]){
+  if(!traits.ridge&&(roof<2||roof>=6)&&!dormers&&w>9&&hash(seed+13)<.5)for(const e of [-1,1]){
    const u=(hash(seed+14+e)-.5)*w*.6,k=e*.4;extra.face([roofAt(u+k,e*b*.62,.05),roofAt(u-k,e*b*.62,.05),roofAt(u-k,e*b*.38,.05),roofAt(u+k,e*b*.38,.05)],'#ffffff',CELL.skylight);
   }
  }
- function building(out,extra,[id,wall,roof,eaves,angle,...parts],heightAt,cx,cy,town){
-  const traits=id<200?{...TRAITS[id],street:1}:TRAITS[id]||{};let main=0;
+ // Where a box of a house meets the ground: its floor, and the foot of its wall.
+ function level(heightAt,cx,cy,px,py,pw,pd,angle){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,q])=>heightAt(cx+px+p*pw/2*c-q*pd/2*s,cy+py+p*pw/2*s+q*pd/2*c));
+  const high=Math.max(...corners,.6),floor=Math.max(high-1.1,(corners[0]+corners[1]+corners[2]+corners[3])/4,.6)+.12,base=Math.max(-1,Math.min(...corners))-.5;
+  return {floor,base};
+ }
+ // A house with a description of its own (house-details.js). From afar it is
+ // the same walls, roof and openings without the small things, so that little
+ // changes when the close one takes its place; `list` notes how. On Low, which
+ // never shows the close one, it stays the cheap simple house (`lean`), and so
+ // do the slight ones until the player is near.
+ function described(T,solid,extra,house,heightAt,cx,cy,town,list,lean){
+  const [id,,,eaves,angle,...parts]=house,record=g.HouseDetails?.[id];
+  if(!record||!g.TackHouseParts){building(solid,extra,house,heightAt,cx,cy,town);return;}
+  const own=g.TackHouseParts.unpack(record),from=solid.mark(),boxes=Array.from({length:parts.length/4},(_,k)=>[cx+parts[k*4],cy+parts[k*4+1],parts[k*4+2],parts[k*4+3]]);
+  const draw=(out,far)=>g.TackHouseParts.house(out,CELL,own,boxes,angle,{eaves:eaves/10,ridge:g.HouseFactory?.[id]?.ridge,level:(x,y,w,d)=>level(heightAt,0,0,x,y,w,d,angle),far});
+  if(lean||g.TackHouseParts.slight(record,parts)){
+   const openings=notes?.openings.length,roofs=notes?.roofs.length;
+   building(solid,{face(){},spar(){},box(){},moor(){}},house,heightAt,cx,cy,town);
+   // The close detail along the quays must not frame windows that are replaced.
+   if(notes){notes.openings.length=openings;notes.roofs.length=roofs;}
+  }else draw(solid,true);
+  list.push({id,x:boxes[0][0],y:boxes[0][1],from,to:solid.mark(),built:null,make(){
+   const out=writer(T);draw(out);
+   return out.mesh(shared,'Hus '+id+' tæt på');
+  }});
+ }
+ // A round tank or silo: concrete wall and a low cone for a lid.
+ function tank(out,{across,eaves},x,y,heightAt){
+  const n=16,r=across/2,floor=heightAt(x,y),top=floor+eaves/10,ring=(q,h)=>Array.from({length:n},(_,i)=>[x+q*Math.cos(i*2*PI/n),h,-(y+q*Math.sin(i*2*PI/n))]);
+  const low=ring(r,floor-.5),high=ring(r,top),brim=ring(r+.12,top),tip=[x,top+Math.min(1.2,r*.18),-y];
+  low.forEach((p,i)=>{const j=(i+1)%n;out.face([p,low[j],high[j],high[i]],'#a5a398',CELL.concrete);out.face([brim[i],brim[j],tip],'#77766f',CELL.concrete);});
+ }
+ function building(out,extra,[id,wall,roof,eaves,angle,...parts],heightAt,cx,cy,town,far){
+  // The house factory gives the kind of house, the measured ridge and, when
+  // photographs have been read, the colours. `eaves` is the roof edge, so the
+  // roof is laid on top.
+  const made=g.HouseFactory?.[id],record=g.HouseDetails?.[id];let main=0;
+  // Kronborg's wings have tall storeys, steep roofs and no chimneys.
+  let traits=id>=900000&&id<900100?{storey:4.6,chimneys:0,ridge:eaves/10+7.5}:id<200?{...TRAITS[id],street:1}:made?{...KINDS[made.type],high:made.ridge,paint:made.wall,tone:made.roof,sections:made.sections,measured:1}:TRAITS[id]||{};
+  if(far)traits={...traits,far:1};
+  // A described house wears its own wall and roof colour, near and far.
+  if(record)traits={...traits,paint:record.v[0],tone:record.t[1]};
   for(let k=0;k<parts.length;k+=4)main=Math.max(main,Math.min(parts[k+2],parts[k+3]));
+  if(made?.type==='tank'){tank(out,made,cx+parts[0],cy+parts[1],heightAt);return;}
   if(traits.tent){
    // The octagonal pavilion.
    const [x,y,w]=parts,r=w/2,floor=heightAt(cx+x,cy+y)+.12,ring=(q,h)=>Array.from({length:8},(_,i)=>[cx+x+q*Math.cos(angle+(i+.5)*PI/4),h,-(cy+y+q*Math.sin(angle+(i+.5)*PI/4))]);
@@ -303,15 +410,63 @@
   for(let k=0;k<parts.length;k+=4){
    const [x,y,w,d]=parts.slice(k,k+4),long=w>=d,span=Math.max(w,d);
    // Terraces are drawn as separate fronts of about eleven metres.
-   const row=town&&!roof&&!traits.ridge&&eaves>50&&span>17,n=row?Math.round(span/10.5):1;
+   const row=town&&!roof&&!traits.ridge&&!traits.measured&&eaves>50&&span>17,n=row?Math.round(span/10.5):1;
    for(let i=0;i<n;i++){
     const shift=((i+.5)/n-.5)*span,a=angle+(long?0:PI/2),px=x+shift*Math.cos(a),py=y+shift*Math.sin(a);
-    const pw=long?w/n:w,pd=long?d:d/n,seed=id%9973+i*17+k,c=Math.cos(angle),s=Math.sin(angle);
-    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,q])=>heightAt(cx+px+p*pw/2*c-q*pd/2*s,cy+py+p*pw/2*s+q*pd/2*c));
-    const high=Math.max(...corners,.6),floor=Math.max(high-1.1,(corners[0]+corners[1]+corners[2]+corners[3])/4,.6)+.12,base=Math.max(-1,Math.min(...corners))-.5;
+    const pw=long?w/n:w,pd=long?d:d/n,seed=id%9973+i*17+k;
+    const {floor,base}=level(heightAt,cx,cy,px,py,pw,pd,angle);
+    // A row of small gables across one long footprint.
+    if(traits.sections){
+     const along=angle+(long?0:PI/2),length=Math.max(w,d),depth=Math.min(w,d),step=length/traits.sections;
+     for(let j=0;j<traits.sections;j++){const t=(j+.5)*step-length/2;wing(out,extra,cx+x+t*Math.cos(along),cy+y+t*Math.sin(along),depth,step*.94,along+PI/2,eaves/10,base,floor,wall,roof,seed+j,{...traits,street:1},step*.94);}
+     continue;
+    }
     const front=row?[0,1,2,9,3,1,4,12,2,0][Math.floor(hash(seed)*10)]:wall;
     wing(out,extra,cx+px,cy+py,pw,pd,angle,eaves/10+(row?(hash(seed+5)-.5)*1.5:0),base,floor,front,roof,seed,traits,main);
    }
+  }
+ }
+ // Kronborg's towers and stone gables on top of the four wings: sandstone below,
+ // green copper caps, lanterns and needle spires above.
+ function castle(out,{eaves,angle,towers,gables},heightAt,cx,cy){
+  const STONE=WALLS[15],TRIM='#d6c8a6',COPPER='#5f9283',DARK='#3f5f57';
+  const base=Math.min(...towers.map(t=>heightAt(cx+t[3],cy+t[4])));
+  for(const [kind,size,tall,u,v] of towers){
+   const x=cx+u,y=cy+v,n=kind<3?4:8,turn=angle+PI/n,r=size/2/(kind<3?Math.SQRT1_2:.92),top=base+tall;
+   const ring=(q,h,m=8)=>Array.from({length:m},(_,i)=>{const a=(m===n?turn:angle+PI/m)+i*2*PI/m;return [x+q*Math.cos(a),h,-(y+q*Math.sin(a))];});
+   const join=(low,high,color,cell=PAINT)=>low.forEach((p,i)=>{const j=(i+1)%low.length;out.face([p,low[j],high[j],high[i]],color,cell);});
+   const stage=(h,q0,dh,q1,color,cell)=>{join(ring(q0,h),ring(q1,h+dh),color,cell);return h+dh;};
+   const needle=(h,q,dh)=>{const tip=[x,h+dh,-y],low=ring(q,h);low.forEach((p,i)=>out.face([p,low[(i+1)%8],tip],COPPER,PAINT));out.box(x,h+dh-.3,-y,.18,2.2,.18,0,'#c9a54a');};
+   if(kind<5){
+    // The shaft, with a window band for every storey above the roofs.
+    join(ring(r,base-1,n),ring(r,top,n),STONE,CELL.plain);
+    for(let h=base+2;h<top-2.5;h+=4.6)join(ring(r+.04,h,n),ring(r+.04,h+2,n),STONE,CELL.window);
+    join(ring(r+.45,top-.5,n),ring(r+.45,top+.3,n),TRIM);
+   }
+   if(kind===0){
+    out.face(ring(r,top+.3,n),'#74746f',CELL.concrete);
+    join(ring(r,top+.3,n),ring(r,top+1.4,n),STONE,CELL.stone);continue;
+   }
+   const q=kind===5?size/2:size/2*1.05;
+   let h=kind===5?base+eaves+3:top+.3;
+   if(kind===5){h=stage(h,q,2,q,STONE,CELL.plain);h=stage(h,q*1.1,1.6,q*.75,COPPER);h=stage(h,q*.75,1.3,q*.25,COPPER);needle(h,q*.2,2.5);continue;}
+   // Cap, open lantern, second cap and the needle.
+   h=stage(h,q*1.12,1.8,q*.95,COPPER);h=stage(h,q*.95,2.2,q*.55,COPPER);
+   if(kind===4){h=stage(h,q*.4,2,q*.4,DARK);h=stage(h,q*.55,1.5,q*.2,COPPER);needle(h,q*.18,3);continue;}
+   const big=kind===1?1.5:1;
+   h=stage(h,q*.5,3.2*big,q*.5,DARK);h=stage(h,q*.7,1.4*big,q*.45,COPPER);h=stage(h,q*.45,1.2*big,q*.25,COPPER);
+   if(kind===1){h=stage(h,q*.32,3.5,q*.32,DARK);h=stage(h,q*.45,2,q*.2,COPPER);}
+   needle(h,q*.28,kind===1?13:kind===2?7:5);
+  }
+  for(const [u,v,turn] of gables){
+   const c=Math.cos(turn),s=Math.sin(turn),nx=s,ny=-c,h=base+eaves-.6;
+   const at=(along,out_,up)=>[cx+u+c*along+nx*out_,up,-(cy+v+s*along+ny*out_)];
+   for(const face of [.45,-.45]){
+    const side=(a,b,up0,up1,cell)=>out.face(face>0?[at(a,face,up0),at(b,face,up0),at(b,face,up1),at(a,face,up1)]:[at(b,face,up0),at(a,face,up0),at(a,face,up1),at(b,face,up1)],STONE,cell);
+    side(-3,3,h,h+4.6,CELL.window);
+    const tri=[at(-3.5,face,h+4.6),at(3.5,face,h+4.6),at(0,face,h+8.4)];out.face(face>0?tri:[tri[1],tri[0],tri[2]],TRIM,CELL.plain);
+   }
+   for(const e of [-3,3])out.face(e>0?[at(e,.45,h),at(e,-.45,h),at(e,-.45,h+4.6),at(e,.45,h+4.6)]:[at(e,-.45,h),at(e,.45,h),at(e,.45,h+4.6),at(e,-.45,h+4.6)],STONE,CELL.plain);
   }
  }
  // Faaborg Klokketårn, 31 m: yellow base, tiled skirt, white lantern, black spire.
@@ -362,6 +517,7 @@
   }
  }
  function hull(out,at,plan,length,B,deck,sheer,topside,bottom,stripe,floor){
+  notes?.hulls.push({at,plan,length,B,deck,sheer});
   // The quarters are rounded into the transom.
   const [[,stern,rise],...more]=fair(plan,length>15?14:9),line=[[-.5,stern*.84,rise],[-.492,stern*.965,rise],...more],rim=r=>deck+r*sheer;
   // Bottom, turn of the bilge, topside and, on some, a painted stripe.
@@ -513,6 +669,12 @@
    people:[[15.7,18.4,-1.2,2,.52],[2.8,15.4,-1.1,0],[4,14.7,-2.9,3],[28.78,33.72,-1.27,5,.49],[12.6,-2.7,.4,1]],
    bicycles:[[-5.6,17.4,.45,'#2c5a74']],coils:[[-11.2,-24,'#d9d2bd'],[10.4,-4.2,'#3d6f9b']],boxes:[[-6.6,9.3,.35,3],[-7.5,8.9,.4,2],[-17.9,-6.2,-1.1,2]]
   },
+  'avernako-havn':{
+   // Scrub behind the huts, the café's tables, the flag and the cars by the ramp.
+   flags:[[-22,-4,9]],tables:[[-11,-12,-.7],[-8,-15,-.7],[-13,-16,-.7]],benches:[[-2,4,-.7],[24,-28,.8]],bins:[[-40,10],[-41,8]],
+   bushes:[[-8,-27,2],[-4,-31,2.6],[2,-35,2.2],[-13,-31,1.8],[6,-41,2.4],[-6,-38,1.6],[11,-45,2],[1,-44,2.8],[-18,-24,1.5]],
+   parked:[[-44,6,115,3],[-40,-2,115,1],[-29,-16,100,5]],
+  },
   'bjorno-havn':{
    crane:[4.6,7,1.62],flags:[[-31,-52,10]],tables:[[-24,-46,.5],[-36,-66,.7],[-42,-76,.7]],planks:[[-5.6,-5.2,-18.4,-18]],bins:[[-9,-18],[-10.2,-19]],huts:[],
    bushes:[[-26,-76,2.4],[-34,-88,2.6],[-18,-92,2],[-52,-98,2.4]],trees:[[-36,-94,12],[-30,-100,13],[-44,-101,12],[-24,-84,11],[-20,-98,12],[-58,-102,9]],
@@ -641,15 +803,20 @@
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGround;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGround=vec3(position.x,position.z,0.);').replace('#include <project_vertex>','#include <project_vertex>\nvGround.z=-mvPosition.z;');
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGround;uniform sampler2D grain;').replace('#include <map_fragment>','#include <map_fragment>\nfloat close=1.-smoothstep(25.,110.,vGround.z);if(close>0.){vec3 fine=texture2D(grain,vGround.xy/3.1).rgb*texture2D(grain,vGround.yx/2.3).rgb;diffuseColor.rgb*=mix(vec3(1.),fine*1.06,close*.6);}');
   };
+  // Where the landscape's own ground lies at the same height, the harbour's
+  // picture is the one seen (`port.over`).
+  if(port.over)Object.assign(material,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
   const mesh=new T.Mesh(geometry,material);
   mesh.name='Havneplads';mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;return mesh;
  }
 
  // Rear to front: place, height of the body and half its width.
  const BODY=[[-2.12,.66,.72],[-2.02,.88,.8],[-1.3,.93,.86],[.2,.93,.86],[.95,.9,.85],[1.6,.8,.82],[1.98,.66,.76],[2.12,.5,.68]];
+ const carColour=seed=>pick(['#d9dadb','#d9dadb','#3b3e42','#22252a','#8c9298','#7d2523','#27466f','#b9bdbf','#4d5a50'],seed);
  function car(out,x,h,y,a,seed){
   stands(x,y,a,2.14,.9);
-  const colour=pick(['#d9dadb','#d9dadb','#3b3e42','#22252a','#8c9298','#7d2523','#27466f','#b9bdbf','#4d5a50'],seed),c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)];
+  notes?.cars?.push({x,h,y,a,seed});
+  const colour=carColour(seed),c=Math.cos(a),s=Math.sin(a),at=(u,v,z)=>[x+u*c-v*s,h+z,-(y+u*s+v*c)];
   loft(out,at,BODY.map(([u,z,w])=>[[u,-w*.95,.24],[u,-w,.52],[u,-w*.93,z],[u,w*.93,z],[u,w,.52],[u,w*.95,.24]]),()=>colour);
   for(const [u,z,w,k] of [[...BODY[0],-1],[...BODY.at(-1),1]])out.face([[-k,.24],[k,.24],[k,z],[-k,z]].map(([v,z])=>at(u,v*w*.95,z)),k<0?colour:'#26292c',PAINT);
   const disc=(u,v,r,color)=>out.face(Array.from({length:10},(_,i)=>{const t=i*PI/5*(v<0?1:-1);return at(u+r*Math.cos(t),v,.32+r*Math.sin(t));}),color,PAINT);
@@ -755,18 +922,54 @@
   const heightAt=(x,y)=>{const key=x*4096+y;let h=known.get(key);if(h===undefined)known.set(key,h=world.shownHeight(x,y));return h;};
   const owner=world.sample(cx,cy).island,island=world.ISLANDS.find(i=>i.id===owner);
   // At Faaborg the canal cuts the land in two, and both halves meet the harbour.
-  const lands=[island,...world.ISLANDS.filter(i=>i!==island&&(i.id==='fyn'||i.id==='faaborg-havnekvarter')&&i.points.some(p=>Math.hypot(p.x-cx,p.y-cy)<port.radius+12))];
+  // On another map every land that reaches into the harbour does.
+  const lands=[island,...world.ISLANDS.filter(i=>i!==island&&(g.TackRegion?.world||i.id==='fyn'||i.id==='faaborg-havnekvarter')&&i.points.some(p=>Math.hypot(p.x-cx,p.y-cy)<port.radius+12))];
   shared||=atlasMaterial(T);
   const solid=writer(T),fittings=[],near=make=>fittings.push(make),town=port.radius>200,F=FURNITURE[port.id]||{};
   // Small parts of the houses are recorded now and written later.
   const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a)),moor:(...a)=>near(o=>o.moor(...a))};
+  const drawnClose=notes={openings:[],roofs:[],hulls:[]},details=[];
+  // A roughly read house keeps the plain one in the harbour's solid at every
+  // level, so that it costs triangles only close by, where its own takes over.
+  const plainly=b=>detail===0||!!g.HouseDetails?.[b[0]]?.k;
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
    else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
-   else building(solid,later,b,heightAt,cx,cy,town);
+   else described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   }
-  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])building(solid,later,b,heightAt,cx,cy,town);
+  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
+  // A castle's walls, grass banks and moats, each along its line at its height above the sea.
+  for(const [kind,top,...line] of port.ramparts||[]){
+   const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
+   if(kind===2){for(const [a,b,c] of T.ShapeUtils.triangulateShape(p.slice(0,-1).map(q=>new T.Vector2(...q)),[]).map(f=>f.map(i=>p[i]))){
+     const turn=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+     solid.face((turn>0?[a,b,c]:[a,c,b]).map(([x,y])=>[x,heightAt(x,y)+.12,-y]),'#3f6170');}continue;}
+   for(let i=1;i<p.length;i++){
+    const [ax,ay]=p[i-1],[bx,by]=p[i],len=Math.hypot(bx-ax,by-ay);if(len<.2)continue;
+    const nx=-(by-ay)/len,ny=(bx-ax)/len,low=[heightAt(ax,ay)-.3,heightAt(bx,by)-.3],wide=kind?5:.7;
+    for(const side of [-1,1]){
+     const foot=(x,y,h)=>[x+side*nx*wide,h,-(y+side*ny*wide)],edge=(x,y,h)=>[x+side*nx*(kind?.6:.7),h,-(y+side*ny*(kind?.6:.7))];
+     const q=[foot(ax,ay,low[0]),foot(bx,by,low[1]),edge(bx,by,top),edge(ax,ay,top)];
+     solid.face(side<0?q:[q[1],q[0],q[3],q[2]],kind?'#6f8249':'#8d5a48',kind?PAINT:CELL.stone);
+    }
+    const t=(x,y,s)=>[x+s*nx*(kind?.6:.7),top,-(y+s*ny*(kind?.6:.7))];
+    solid.face([t(ax,ay,-1),t(bx,by,-1),t(bx,by,1),t(ax,ay,1)],kind?'#7b8d52':'#a59d92',PAINT);
+   }
+  }
+  if(port.castle)castle(solid,port.castle,heightAt,cx,cy);
+  // Road and foot bridges of another map: a deck with rails on piers.
+  for(const [wide,top,...line] of port.bridges||[]){
+   const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
+   for(let i=1;i<p.length;i++){
+    const [ax,ay]=p[i-1],[bx,by]=p[i],len=Math.hypot(bx-ax,by-ay),turn=Math.atan2(by-ay,bx-ax),x=(ax+bx)/2,y=(ay+by)/2,nx=-(by-ay)/len,ny=(bx-ax)/len;
+    solid.box(x,top-.35,-y,len+.3,.35,wide,turn,'#8d8f8c',CELL.concrete);
+    for(const side of [-1,1])solid.box(x+side*nx*wide/2,top+.95,-(y+side*ny*wide/2),len,.08,.08,turn,'#3f464a');
+    for(let u=0;u<=len;u+=3)for(const side of [-1,1])solid.box(ax+(bx-ax)*u/len+side*nx*wide/2,top,-(ay+(by-ay)*u/len+side*ny*wide/2),.08,1,.08,turn,'#3f464a');
+   }
+   for(const [x,y] of p)solid.box(x,-1.5,-y,.6,top+1.15,.6,0,'#77736b',CELL.concrete);
+  }
   g.TackCanal?.draw[port.id]?.({out:solid,extra:later,cx,cy,CELL,deck});
+  notes=null;
 
   // Vertical quay faces along exactly the edges used for collision.
   const landing=g.TackFerryLanding?.of(port);landing?.sides(face=>solid.face(face,'#a09b90',CELL.concrete),(x,y)=>lands.some(island=>inPolygon(island.points,x,y)));
@@ -813,13 +1016,15 @@
     if(stone){
      // A rubble mound whose waterline has the collision width.
      const p=(along,across,h)=>[x+along*c-across*s,h,-(y+along*s+across*c)],half=len/2,edge=width/2,n=Math.max(1,Math.round(len/3));
+     // Avernakø's moles are bare reddish granite, darker on the crest.
+     const [flank,crest]=port.id==='avernako-havn'?['#97786a','#82695e']:['#9d988c','#a5a196'];
      for(const side of [-1,1])for(let k=0;k<n;k++){
       const l=-half-.6+(len+1.2)*k/n,r=-half-.6+(len+1.2)*(k+1)/n,q=[p(l,side*(edge+1.8),-2),p(r,side*(edge+1.8),-2),p(r,side*.7,1.35),p(l,side*.7,1.35)];
-      solid.face(side<0?q:[q[1],q[0],q[3],q[2]],'#9d988c',CELL.rubble);
+      solid.face(side<0?q:[q[1],q[0],q[3],q[2]],flank,CELL.rubble);
      }
-     solid.face([p(-half-.6,-.7,1.35),p(half+.6,-.7,1.35),p(half+.6,.7,1.35),p(-half-.6,.7,1.35)],'#a5a196',CELL.rubble);
+     solid.face([p(-half-.6,-.7,1.35),p(half+.6,-.7,1.35),p(half+.6,.7,1.35),p(-half-.6,.7,1.35)],crest,CELL.rubble);
      for(const end of [-1,1]){
-      const q=[p(end*(half+.6),-end*(edge+1.8),-2),p(end*(half+.6),end*(edge+1.8),-2),p(end*(half+.6),end*.7,1.35),p(end*(half+.6),-end*.7,1.35)];solid.face(q,'#9d988c',CELL.rubble);
+      const q=[p(end*(half+.6),-end*(edge+1.8),-2),p(end*(half+.6),end*(edge+1.8),-2),p(end*(half+.6),end*.7,1.35),p(end*(half+.6),-end*.7,1.35)];solid.face(q,flank,CELL.rubble);
      }
      continue;
     }
@@ -838,7 +1043,7 @@
    solid.box(x,base-.2,-y,.7,h-base-.8,.7,0,tint);solid.box(x,h-1.05,-y,1.1,.16,1.1,0,'#e4e6dc');solid.box(x,h-.9,-y,.42,.7,.42,0,'#ffffde');solid.box(x,h-.2,-y,.62,.16,.62,0,tint);
   }
   // Trees stand on open ground, away from quays, streets and houses.
-  const count=town?120:port.radius>100?46:16,shore=port.id==='bjorno-havn'?11:town?26:11;
+  const count=port.id==='avernako-havn'?0:town?120:port.radius>100?46:16,shore=port.id==='bjorno-havn'?11:town?26:11;
   for(const [i,[x,y,size]] of (F.trees||[]).entries())tree(solid,cx+x,heightAt(cx+x,cy+y),-(cy+y),size,false,i+.4);
   const houses=[...port.buildings,...port.town].flatMap(b=>pairs(b.slice(5)).filter((_,k)=>k%2===0).map(([x,y],k)=>[x,y,Math.hypot(b[7+k*4],b[8+k*4])/2+2.5]));
   for(let i=0,n=0;i<count*9&&n<count;i++){
@@ -883,7 +1088,7 @@
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
    for(const [i,b] of port.boats.entries()){
     const at=[cx+b[0],-(cy+b[1]),b[3]];out.moor(at);later.moor(at);
-    boat(out,later,cx,cy,b,i+port.radius);
+    if(b[5])sleeper(out,cx,cy,b,i+port.radius);else boat(out,later,cx,cy,b,i+port.radius);
     out.moor(null);later.moor(null);
    }
    for(const [i,b] of (F.ashore||[]).entries())stands(cx+b[0],cy+b[1],b[2]*PI/180,b[3]/2,b[3]*.16),boat(out,later,cx,cy,b,i+3.5,heightAt(cx+b[0],cy+b[1])+.95);
@@ -893,18 +1098,78 @@
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);furnish(T,out,port,quays,heightAt);fittings.length=0;return out.mesh(shared,'Udstyr, kviste og biler');};
   const streets=()=>town&&g.TackTownStreets?g.TackTownStreets.build(T,port,g.SailingTown.height):null;
   const trees=planted;planted=[];
-  return {parts,middle,small,streets,trees};
+  // What the close detail is built from. The moored boats are drawn once more
+  // into nothing, only to note where their hulls lie.
+  const close=()=>{
+   const nothing={face(){},skin(){},box(){},spar(){},solid(){},moor(){}};
+   const boats=port.boats.map((b,i)=>{
+    if(b[5])return null;
+    const hulls=[];notes={openings:[],roofs:[],hulls};boat(nothing,nothing,cx,cy,b,i+port.radius);notes=null;
+    return hulls[0]&&{...hulls[0],kind:b[4],seed:i+port.radius,moored:[cx+b[0],-(cy+b[1]),b[3]]};
+   }).filter(Boolean);
+   // The parked cars are placed with the other small things. Draw those into
+   // nothing too, and leave the trees and bushes as they were.
+   const cars=[],grown=planted.length;
+   notes={openings:[],roofs:[],hulls:[],cars};furnish(T,nothing,port,quays,heightAt);notes=null;planted.length=grown;
+   return {openings:drawnClose.openings,roofs:drawnClose.roofs,boats,cars:cars.map(c=>({...c,colour:carColour(c.seed)})),quays,bollards:world.mooringsOf(port.id).filter(m=>m.what==='bollard'),
+    deck,cx,cy,town,tyres:port.id==='faaborg-havn',landing:g.TackFerryLanding?.of(port),rim:fair,writer:()=>writer(T),material:shared,CELL};
+  };
+  return {parts,middle,small,streets,trees,close,details,solid:parts[1]};
+ }
+ // The jetties, hedges and garden trees round a village, in the same mesh as
+ // its houses so that they cost no more draw calls.
+ function grounds(out,{hedges=[],trees=[],piers=[]},heightAt){
+  // Plank jetties on posts.
+  for(const [ax,ay,bx,by] of piers){
+   const length=Math.hypot(bx-ax,by-ay),angle=Math.atan2(by-ay,bx-ax),u=(bx-ax)/length,v=(by-ay)/length;
+   out.box((ax+bx)/2,.55,-(ay+by)/2,length,.14,1.7,angle,'#8b8172',CELL.concrete,true);
+   for(let t=2;t<=length;t+=3.5)for(const side of [-.7,.7])out.box(ax+u*t-v*side,-2,-(ay+v*t+u*side),.2,2.95,.2,angle,'#5f564a');
+  }
+  for(const line of hedges)for(let k=2;k<line.length;k+=2){
+   const [ax,ay,bx,by]=line.slice(k-2,k+2),x=(ax+bx)/2,y=(ay+by)/2;
+   out.box(x,heightAt(x,y)-.25,-y,Math.hypot(bx-ax,by-ay)+.3,1.45+.5*hash(ax+ay),.9,Math.atan2(by-ay,bx-ax),hash(ax*3+by)<.5?'#3f5530':'#49602f');
+  }
+  for(const [x,y,r] of trees){
+   const ground=heightAt(x,y),mid=ground+1+r*.85,turn=hash(x*7+y)*PI,leaf=['#47602c','#52692f','#3d5529','#5b7336'][Math.floor(hash(x+y*3)*4)];
+   // Two rings of six, so the crown is round from any side.
+   const ring=(k,q,h)=>Array.from({length:6},(_,i)=>{const a=turn+(i+k)*PI/3,o=r*q*(.86+.28*hash(x+i*3+k));return [x+o*Math.cos(a),mid+r*h,-(y+o*Math.sin(a))];});
+   const low=ring(0,.95,-.3),high=ring(.5,.8,.4),top=[x,mid+r*.9,-y],foot=[x,mid-r*.8,-y];
+   const round=p=>{const d=[p[0]-x,p[1]-mid,p[2]+y],n=Math.hypot(...d)||1;return d.map(v=>v/n);};
+   const leafy=(points,shade)=>out.face(points,leaf,0,points.map(round),shade);
+   for(let i=0;i<6;i++){const j=(i+1)%6;leafy([low[j],low[i],foot],.7);leafy([low[i],low[j],high[i]],.92);leafy([low[j],high[j],high[i]],.92);leafy([high[i],high[j],top],1.1);}
+   out.box(x,ground-.2,-y,.28,1.5+r*.3,.28,turn,'#5a4a38');
+  }
  }
  // A town behind a small harbour: its mapped houses in one mesh, and their
  // small parts in another that is made when first needed.
- function village(T,town){
+ function village(T,town,far,lean){
   shared||=atlasMaterial(T);
   const solid=writer(T),fittings=[],heightAt=(x,y)=>g.SailingWorld.shownHeight(x,y);
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
-  for(const house of town.houses)building(solid,later,house,heightAt,0,0,false);
+  const details=[];
+  for(const house of town.houses)if(far)building(solid,later,house,heightAt,0,0,false,far);else described(T,solid,later,house,heightAt,0,0,false,details,lean);
+  // The streets and parking places, and the hedges and trees off them.
+  const laid=g.TackRoads.of(town);
+  g.TackRoads.lay(T,solid,laid,town.houses,heightAt,lean||!!far);
+  grounds(solid,g.TackRoads.clear(town,laid),heightAt);
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
-  return {solid:solid.mesh(shared,'Huse i '+town.id),small};
+  return {solid:solid.mesh(shared,'Huse i '+town.id),small,details};
  }
- g.TackHarbourModel={build,village,FURNITURE,
+ // A boat of the game asleep (sleepers.js), in the same mesh as the others.
+ function sleeper(out,cx,cy,[x,y,bearing,,,id],seed){
+  const a=bearing*PI/180,c=Math.cos(a),s=Math.sin(a);
+  g.TackSleepers.draw(out,(u,v,h)=>[cx+x+u*c-v*s,h,-(cy+y+u*s+v*c)],id,seed);
+ }
+ // The sleepers of a harbour that has no mesh of its own, as one.
+ function sleeping(T,port){
+  if(!(port.boats||[]).some(b=>b[5]))return null;
+  shared||=atlasMaterial(T);
+  const out=writer(T),{cx=0,cy=0}=port;
+  for(const [i,b] of port.boats.entries())if(b[5]){
+   out.moor([cx+b[0],-(cy+b[1]),b[3]]);sleeper(out,cx,cy,b,i+1);out.moor(null);
+  }
+  return out.mesh(shared,'Sovende både');
+ }
+ g.TackHarbourModel={wet,build,village,sleeping,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);

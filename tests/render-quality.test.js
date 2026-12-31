@@ -261,9 +261,17 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     window.spend = ms => { time += ms; };
   });
   await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME && window.tickGame);
+  await page.evaluate(() => { window.tickGame(16); TackLoader.done(); });
   await page.click('#startButton');
+  // One frame puts the loading screen up, and the test ends it.
+  await page.evaluate(() => { window.tickGame(16); TackLoader.done(); });
   const result = await page.evaluate(() => {
     const { scene } = SAILING_GAME, update = scene.update, timedDraw = scene.timedDraw;
+    // A level is shown only when its drawing programs are built, which takes
+    // real time between pictures. These pictures follow each other at once.
+    const has = scene.renderer.extensions.has;
+    scene.renderer.extensions.has = name => name !== 'KHR_parallel_shader_compile' && has(name);
     let cpuCost = 0;
     scene.update = () => window.spend(cpuCost);
     scene.timedDraw = callback => callback();
@@ -286,18 +294,21 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
       const cpu = step(66, 40, 2, 24);
       const cpuTriangles = scene.water.geometry.index.count / 3;
       const recovered = step(740, 16, 2);
-      const gpu = step(70, 40, 16);
+      const ratio = scene.renderer.getPixelRatio();
+      const small = step(70, 40, 16), smallRatio = scene.renderer.getPixelRatio();
+      const gpu = step(60, 40, 16);
       const gpuTriangles = scene.water.geometry.index.count / 3;
       setQuality('3');
       const manual = step(80, 40, 16);
       setQuality('0');
+      step(60, 40, null); // a smaller picture first
       const noTimer = step(60, 40, null);
       const stale = step(60, 40, 2, 0, 2000);
       const minimumTriangles = scene.water.geometry.index.count / 3;
       const sustained = step(125, 40, null, 24);
       setQuality('1');
       const fixed = step(60, 40, null);
-      return { start, cpu, recovered, gpu, manual, noTimer, stale, sustained, fixed,
+      return { start, cpu, recovered, small, ratio, smallRatio, gpu, manual, noTimer, stale, sustained, fixed,
         cpuTriangles, gpuTriangles, minimumTriangles, far: scene.camera.far };
     } finally { scene.update = update; scene.timedDraw = timedDraw; }
   });
@@ -305,6 +316,7 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     start: { tier: 'balanced', cpuDetail: 0 },
     cpu: { tier: 'balanced', cpuDetail: 1, load: 'scene' },
     recovered: { cpuDetail: 0 },
+    small: { tier: 'balanced', cpuDetail: 0, load: 'gpu' },
     gpu: { tier: 'low', cpuDetail: 0, load: 'gpu' },
     manual: { tier: 'high', cpuDetail: 0 }, far: 8000,
     noTimer: { tier: 'low', load: 'unmeasured' },
@@ -312,10 +324,29 @@ test('auto lowers resolution for GPU load and keeps it for CPU load', async ({ p
     sustained: { tier: 'minimum', cpuDetail: 2 },
     fixed: { tier: 'low', cpuDetail: 0 }
   });
+  expect(result.smallRatio).toBeCloseTo(result.ratio * .8, 2);
   expect(result.gpuTriangles).toBeLessThan(result.cpuTriangles);
   expect(result.minimumTriangles).toBeLessThan(result.gpuTriangles);
 });
 
+
+test('a new level is shown only when its drawing programs are built', async ({ page }) => {
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME && !document.querySelector('#startButton').hasAttribute('aria-disabled'));
+  const choose = value => page.locator('#quality').evaluate((select, value) => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }, value);
+  const shown = () => page.evaluate(() => SAILING_GAME.scene.graphicsProfile.id);
+  await choose('2');
+  await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > .1 && !TackLoader.busy && SAILING_GAME.scene.graphicsProfile.id === 'balanced');
+  await choose('3');
+  await page.waitForFunction(() => TackShaderAhead.waiting);
+  expect(await shown()).toBe('balanced');
+  await expect.poll(shown, { timeout: 60000 }).toBe('high');
+  expect(await page.evaluate(() => TackShaderAhead.waiting)).toBe(false);
+});
 
 test('slow frames retain the fixed-step time and give the same physical result across graphics tiers', async ({ browser }) => {
   async function sail(quality, cadence) {
@@ -333,7 +364,10 @@ test('slow frames retain the fixed-step time and give the same physical result a
         };
       }, quality);
       await page.goto(game);
+      await page.waitForFunction(() => window.SAILING_GAME && window.tickGame);
+      await page.evaluate(() => { tickGame(1); TackLoader.done(); });
       await page.click('#startButton');
+      await page.evaluate(() => { tickGame(1); TackLoader.done(); });
       return await page.evaluate(cadence => {
         const {scene, state} = SAILING_GAME;
         scene.update = () => {};
@@ -411,16 +445,20 @@ test('the people on the quays are drawn with the small things of the harbour, an
       const small = shown.find(o => o.name === 'Udstyr, kviste og biler');
       // A jacket stands about 1.2 m over the deck of the quay where the first of them is placed.
       const at = ([x, y]) => { if (!small) return 0; const p = small.geometry.attributes.position; let n = 0; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - port.cx - x, p.getZ(i) + port.cy + y) < .45 && p.getY(i) > 1.6 && p.getY(i) < 3.4) n++; return n; };
-      out[quality] = { meshes: shown.length, there: people.map(at) };
+      const squares = shown.filter(o => o.name === 'Nærdetaljer').length;
+      out[quality] = { meshes: shown.length - squares, squares, there: people.map(at), names: shown.map(o => o.name) };
     }
     return out;
   });
   for (const level of ['minimum', 'low']) expect(seen[level].there.every(n => n === 0)).toBe(true);
   for (const level of ['balanced', 'high']) {
     expect(seen[level].there.every(n => n > 200), JSON.stringify(seen)).toBe(true);
-    // Trees, ground, streets, buildings, moored boats and one mesh with everything small.
-    expect(seen[level].meshes).toBe(6);
+    // Trees, ground, streets, buildings, moored boats, one mesh with everything small and one with the close houses.
+    expect(seen[level].meshes, JSON.stringify(seen[level].names)).toBe(7);
   }
+  // Only High adds the close detail, square by square.
+  expect(seen.balanced.squares).toBe(0);
+  expect(seen.high.squares).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 
@@ -497,6 +535,7 @@ test('the frame limit holds, the meter is optional, and Auto starts where it end
   expect(await page.evaluate(() => SAILING_GAME.performanceBudget)).toMatchObject({ tier: 'low', cpuDetail: 1 });
   await expect(page.locator('#performanceMeter')).toBeHidden();
   await page.click('#startButton');
+  await page.waitForFunction(() => SAILING_GAME.state.time > 0);
   const pictures = limit => page.evaluate(async limit => {
     const choose = (id, value) => { const field = document.getElementById(id); field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); };
     choose('fpsLimit', limit); choose('meterSetting', limit === '30' ? 'on' : 'off');
@@ -519,4 +558,90 @@ test('the frame limit holds, the meter is optional, and Auto starts where it end
   await expect(page.locator('#performanceMeter')).toBeHidden();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fri-vind.settings.v3')).personal);
   expect(saved).toMatchObject({ fpsLimit: 0, meter: false });
+});
+
+test('the small things on the crew and the ferry are drawn on High and left off on Low', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  const seen = await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+    const { scene, env } = SAILING_GAME, out = {};
+    for (const boatId of ['dinghy', 'ferry']) {
+      const s = SailPhysics.createState({ boatId, x: 4, y: -150 }, env);
+      scene.buildBoat(boatId);
+      for (const quality of ['high', 'low', 'high']) {
+        for (let i = 0; i < 4; i++) { s.time += 1 / 30; scene.update(s, env, { marks: [] }, 1 / 30, { quality, cameraMode: 0, windArrows: false }); }
+        let crew = 0, ferry = 0;
+        scene.scene.traverse(o => { if (o.visible && o.name.startsWith('crew-close')) crew += o.count; if (o.visible && o.name === 'ferry-close') ferry++; });
+        (out[boatId] ||= []).push({ crew, ferry });
+      }
+    }
+    return out;
+  });
+  expect(seen.dinghy[0].crew, JSON.stringify(seen)).toBeGreaterThan(10);
+  expect(seen.dinghy[1]).toEqual({ crew: 0, ferry: 0 });
+  expect(seen.dinghy[2].crew).toBe(seen.dinghy[0].crew);
+  expect(seen.ferry.map(v => v.ferry)).toEqual([1, 0, 1]);
+  expect(errors).toEqual([]);
+});
+
+test('roughly read houses add no triangles on Low, also after a finer level', async ({ page }) => {
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  await page.click('#startButton');
+  const counted = await page.evaluate(() => {
+    const {scene} = SAILING_GAME, triangles = mesh => mesh.geometry.index.count / 3;
+    return IslandTowns.filter(t => t.houses.some(h => HouseDetails[h[0]]?.k)).map(town => {
+      const build = () => [false, true].map(far => triangles(TackHarbourModel.village(scene.T, town, far, true).solid));
+      const read = build(), kept = {};
+      for (const [id] of town.houses) if (HouseDetails[id]?.k) { kept[id] = HouseDetails[id]; delete HouseDetails[id]; }
+      const unread = build();
+      Object.assign(HouseDetails, kept);
+      return {town: town.id, read, unread};
+    });
+  });
+  expect(counted.length).toBeGreaterThan(2);
+  for (const {town, read, unread} of counted) read.forEach((n, i) => expect(n, town).toBeLessThanOrEqual(unread[i]));
+
+  // In a harbour the plain house stays in the solid at every level: what was
+  // built on High costs nothing more on Low.
+  const harbour = await page.evaluate(() => {
+    const port = SeaChart.ports.find(p => p.id === 'faaborg-havn'), T = SAILING_GAME.scene.T;
+    const build = detail => TackHarbourModel.build(T, port, detail).solid.geometry.index.count / 3;
+    const read = [build(0), build(2)], kept = {};
+    for (const [id] of [...port.buildings, ...port.town]) if (HouseDetails[id]?.k) { kept[id] = HouseDetails[id]; delete HouseDetails[id]; }
+    const unread = [build(0), build(2)];
+    Object.assign(HouseDetails, kept);
+    return {houses: Object.keys(kept).length, read, unread};
+  });
+  expect(harbour.houses).toBeGreaterThan(20);
+  harbour.read.forEach((n, i) => expect(n).toBeLessThanOrEqual(harbour.unread[i]));
+
+  // Sail to a village on High, then turn down: it is built again, plain.
+  const id = counted[0].town;
+  const town = () => page.evaluate(id => {
+    const group = SAILING_GAME.scene.coast.getObjectByName(id);
+    const mesh = group.children.find(m => m.name === 'Huse i ' + id && m.visible);
+    return {mesh: mesh.uuid, triangles: mesh.geometry.index.count / 3};
+  }, id);
+  const set = value => page.locator('#quality').evaluate((s, v) => {
+    s.value = v;
+    s.dispatchEvent(new Event('change', {bubbles: true}));
+  }, value);
+  await set('3');
+  await page.evaluate(id => {
+    const t = IslandTowns.find(t => t.id === id), h = t.houses[0];
+    setInterval(() => Object.assign(SAILING_GAME.state, {x: h[5] + 40, y: h[6] + 40, vx: 0, vy: 0}), 50);
+  }, id);
+  await page.waitForFunction(id => SAILING_GAME.scene.coast.getObjectByName('Huse i ' + id), id);
+  const fine = await town();
+  await set('1');
+  const plain = await page.evaluate(id => {
+    const t = IslandTowns.find(t => t.id === id);
+    return TackHarbourModel.village(SAILING_GAME.scene.T, t, false, true).solid.geometry.index.count / 3;
+  }, id);
+  await expect.poll(async () => (await town()).mesh).not.toBe(fine.mesh);
+  expect((await town()).triangles).toBe(plain);
 });

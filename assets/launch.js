@@ -5,18 +5,19 @@
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);};
   const DEG=Math.PI/180,VIEWS=['Følg bilen','Oppefra','Bakkamera','Fra broen'];
-  const has=id=>!!global.SailingTow?.TRAILERS[id],Drive=()=>global.TackTownDrive;
+  // The ramp and the town are Faaborg's: on another map no boat begins ashore.
+  const has=id=>!global.TackRegion?.world&&!!global.SailingTow?.TRAILERS[id],Drive=()=>global.TackTownDrive;
   const metres=x=>(Math.max(0,x)).toFixed(1).replace('.',',')+' m';
   // What the one key does right now, and what is written while it is done.
   const OFFER={free:'Frigør båden',fasten:'Spænd fast',board:'Gå om bord',leave:'Gå til bilen',line:'Hent med line',hitch:'Kobl på',rescue:'Træk bilen op'};
   const DOING={free:'Løsner …',fasten:'Spænder fast …',lashings:'Surringer …',strap:'Stroppen …',line:'Linen …',hitch:'Traileren …'};
   // Why something out of reach did not happen.
-  const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Trækstangen rører bilen. Kør frem og ret op',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. 1 surrer den fast',lashed:'Surringerne holder båden. 1 løsner dem',loose:'Båden er allerede fri',
+  const WHY={held:'Håndbremsen er trukket. Mellemrum slipper den',jackknife:'Trækstangen rører bilen. Kør frem og ret op',bump:'Du ramte noget. Kør den anden vej',cast:'Linen er kastet los',fast:'Båden er spændt fast',home:'Båden er trukket helt op. H og 4 surrer den fast',lashed:'Surringerne holder båden. H og 4 løsner dem',floats:'Båden flyder fri, og krogen er af',shallow:'Båden flyder ikke endnu. Bak længere ud',loose:'Båden er allerede fri',
     strap:'Stroppen når ikke. Bak traileren hen til båden',place:'Båden ligger ikke på plads. Brug spillet',adrift:'Båden er for langt væk til en line',ball:'Bak trækkrogen hen til traileren',far:'For langt væk. Kom tættere på',dry:'Bilen er allerede oppe',stalled:'Der er vand i motoren. Træk bilen op først'};
   // Everything that can be used at any time: name, what it says when on and off, and its key.
-  const GEAR=[['lashings','Surringer','På','Af',1],['strap','Strop','På','Af',2],['in','Spil ind','Kører','Hold',3],['out','Spil ud','Kører','Hold',4],['line','Line','På','Af',5],['engines','Motorer','Oppe','Nede',6],['hitch','Trailer','Koblet','Koblet fra',7],['brake','Håndbremse','Trukket','Sluppet','␣']];
+  const GEAR=[['lashings','Surringer','På','Af',''],['strap','Strop','På','Af',''],['in','Spil ind','Kører','Hold',''],['out','Slæk spil','Kører','Hold',''],['line','Line','På','Af',''],['engines','Motorer','Oppe','Nede',''],['hitch','Trailer','Koblet','Koblet fra',''],['brake','Håndbremse','Trukket','Sluppet','␣']];
   // Why a dial is dim, in place of its state.
-  const FAR={place:'Skæv',strap:'For langt',adrift:'For langt',ball:'For langt',lashed:'Surret',none:'Kan ikke'};
+  const FAR={place:'Skæv',strap:'For langt',adrift:'For langt',ball:'For langt',lashed:'Surret',home:'Hjemme',shallow:'Flyder ikke',none:'Kan ikke'};
   // Drawn as the boats' dials are: 24 by 24, a line and a filled part.
   const DRUM='<rect x="3" y="7.5" width="7.5" height="10" rx="1.6"/><path d="M5.5 7.5v10M8 7.5v10M10.5 12.5H21"/>';
   const ICON={
@@ -32,10 +33,13 @@
     swap:'<path d="M4 8.5h13M4 15.5h13" transform="translate(1.5 0)"/><path class="fill" d="M18 5l4 3.500-4 3.5zM6 12l-4 3.500 4 3.5z"/>'
   };
   const ARC='M14.4 45.6A22 22 0 1 1 45.6 45.6',RING='<svg viewBox="0 0 60 60" aria-hidden="true"><path class="track" pathLength="100" d="'+ARC+'"/><path class="arc" pathLength="100" d="'+ARC+'"/></svg>';
-  const button=(attr,icon,name,key)=>`<button type="button" ${attr}><span class="dial-ring">${RING}<span class="dial-face"><svg class="dial-icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg></span></span><span class="dial-under"><span class="dial-name">${name}</span><kbd aria-hidden="true">${key}</kbd></span><em></em></button>`;
-  const dial=([id,name,,,key])=>button(`class="gear-dial" data-gear="${id}"`,id,name,key);
-  // The one key and the change of seat stand first in the two rows, before what they act on.
-  const DIALS=[button('class="gear-dial launch-act"','act','Handling','E'),...GEAR.slice(0,4).map(dial),button('class="gear-dial launch-swap" data-do="swap"','swap','Til båden','B'),...GEAR.slice(4).map(dial)].join('');
+  const button=(attr,icon,name,key)=>`<button type="button" ${attr}><span class="dial-ring">${RING}<span class="dial-face"><svg class="dial-icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg></span></span><span class="dial-under"><span class="dial-name">${name}</span>${key?`<kbd aria-hidden="true">${key}</kbd>`:''}</span><em></em></button>`;
+  // The one key stands first, and is there when nothing else does its work.
+  // The rest of the gear has no keys of its own: it is in the group on H.
+  const gearOf=id=>GEAR.find(g=>g[0]===id),dial=id=>{const [,name,,,key]=gearOf(id);return button(`class="gear-dial" data-gear="${id}"`,id,name,key);};
+  const DIALS=[button('class="gear-dial launch-act"','act','Handling','E'),...['out','in','hitch','brake'].map(dial),button('class="gear-dial launch-swap" data-do="swap"','swap','Til båden','B'),dial('line')].join('');
+  // What is seldom wanted waits under Mere.
+  const SELDOM=['lashings','strap','line','engines'].map(id=>{const [,name]=gearOf(id);return `<button type="button" data-gear="${id}">${name} <em></em></button>`;}).join('');
   const PANEL=`
 <div class="launch-row">
   <div class="launch-read">
@@ -64,9 +68,9 @@
     <button type="button" class="keycap hold-control key-right" data-hold="ArrowRight" aria-label="Styr til højre. Hold nede" title="Hold for at styre til højre (→)">→<span class="touch-action">Drej</span></button>
   </div>
   </div>
-  <div class="launch-gear gear-dials" role="group" aria-label="Udstyr" data-rows="2"><div class="dial-row" style="--across:5">${DIALS}</div></div>
+  <div class="launch-gear gear-dials" role="group" aria-label="Udstyr"><div class="dial-row">${DIALS}</div></div>
 </div>
-<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="brake">Håndbremse</button><details class="launch-more"><summary>Mere</summary><div><button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="again">Start forfra <kbd>R</kbd></button><button type="button" data-do="skip">Direkte i vandet</button></div></details></div>`;
+<div class="launch-foot"><button type="button" data-do="view"><span></span> <kbd>C</kbd></button><button type="button" data-do="park">Parkér bilen <kbd>P</kbd></button><button type="button" data-do="brake">Håndbremse</button><button type="button" class="launch-board" data-do="swap">Til båden <kbd>B</kbd></button><details class="launch-more"><summary>Mere</summary><div>${SELDOM}<button type="button" data-do="lines">Hjælpelinjer</button><button type="button" data-do="tips">Tip</button><button type="button" data-do="again">Start forfra</button><button type="button" data-do="skip">Direkte i vandet</button></div></details></div>`;
   // What the reversing camera shows on top of the picture.
   const GUIDE=`<svg><path class="far"/><path class="mid"/><path class="close"/><path class="marks"/></svg><p><b>Bakkamera</b><span class="bend"></span><span class="depth"></span></p>`;
 
@@ -78,7 +82,7 @@
       const q=s=>box.querySelector(s);this.el={act:q('.launch-act'),actText:q('.launch-act .dial-name'),ring:q('.launch-act .dial-ring'),swap:q('.launch-swap'),swapText:q('.launch-swap .dial-name'),swapWhy:q('.launch-swap em'),tip:q('.launch-tip'),
         car:q('.car'),trailer:q('.trailer'),boat:q('.boat'),slip:q('.slip'),town:q('.town'),way:q('.launch-way'),turn:q('.launch-plan .turn'),plan:q('.launch-plan'),depth:q('.launch-depth'),level:q('.launch-depth i'),load:q('.launch-depth span'),view:q('[data-do=view] span'),lines:q('[data-do=lines]'),tips:q('[data-do=tips]'),park:q('[data-do=park]'),stop:q('[data-do=brake]'),
         gear:q('.gear b'),speed:q('.launch-dash output'),lamp:q('.lamps .park'),four:q('.lamps .four'),bend:q('.lamps .bend')};
-      this.gear=GEAR.map(([id,,on,off])=>{const b=q(`[data-gear=${id}]`);return {id,on,off,button:b,word:b.querySelector('em')};});
+      this.gear=[...box.querySelectorAll('[data-gear]')].map(b=>{const [id,,on,off]=gearOf(b.dataset.gear);return {id,on,off,button:b,word:b.querySelector('em')};});
       const guide=this.guides=document.createElement('div');guide.id='launchGuide';guide.hidden=true;guide.innerHTML=GUIDE;document.getElementById('hud').prepend(guide);
       this.lines={svg:guide.querySelector('svg'),far:guide.querySelector('.far'),mid:guide.querySelector('.mid'),close:guide.querySelector('.close'),marks:guide.querySelector('.marks'),bend:guide.querySelector('.bend'),depth:guide.querySelector('.depth')};
       this.holds=[...box.querySelectorAll('[data-hold]')];for(const b of this.holds)api.holdKey(b,b.dataset.hold);
@@ -87,7 +91,7 @@
       // The fold-out shuts when something else is pressed, and never keeps the keys.
       more.firstElementChild.onclick=()=>setTimeout(api.focusSea);global.addEventListener?.('pointerdown',e=>{if(more.open&&!more.contains(e.target))more.open=false;});
       for(const {id,button} of this.gear){
-        if(id!=='in'&&id!=='out'){button.onclick=()=>{this.use(id);api.focusSea();};continue;}
+        if(id!=='in'&&id!=='out'){button.onclick=()=>{this.use(id);q('.launch-more').open=false;api.focusSea();};continue;}
         // The winch runs while the button is held.
         const way=id==='in'?1:-1;button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);this.turnWinch(way);};
         button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>{this.turnWinch(0);api.focusSea();};
@@ -98,7 +102,6 @@
       global.addEventListener?.('keyup',e=>{
         const at=this.down[e.code];delete this.down[e.code];if(at==null)return;
         if(e.code==='KeyE'&&this.near&&performance.now()-at<260)this.act();
-        if(/3$|4$/.test(e.code))this.turnWinch(0);
       });
       global.addEventListener?.('blur',()=>{this.down={};this.turnWinch(0);});
       this.choice();this.drawSlip();
@@ -114,13 +117,13 @@
     }
     syncChoice(boat,value){
       this.row.hidden=!has(boat);if(this.select.value!==value)this.select.value=value;
-      this.api.setText(this.help,value==='town'?'Kør ned gennem Faaborg med båden på traileren, og sæt den i vandet fra rampen.':value==='land'?'Båden står på traileren bag bilen i Faaborg. Bak ned ad rampen, tryk E, og sejl. Eller leg med det hele.':'Båden ligger klar på vandet.');
+      this.api.setText(this.help,value==='town'?'Kør ned gennem Faaborg med båden på traileren, og sæt den i vandet fra rampen.':value==='land'?'Båden står på traileren bag bilen i Faaborg. Bak ned ad rampen, slæk spillet, og sejl. Eller leg med det hele.':'Båden ligger klar på vandet.');
     }
     get state(){return this.api.state();}
     // The keys drive the car.
     get on(){const t=this.state?.tow;return !!t&&!t.aboard;}
-    // Aboard, but still so close to the slipway that the car matters.
-    get near(){const s=this.state,t=s?.tow;return !!t&&t.aboard&&Math.min(Math.hypot(s.x-t.car.x,s.y-t.car.y),Math.hypot(s.x-t.trailer.x,s.y-t.trailer.y))<80;}
+    // Aboard, and he can still go back to the car: the car's button and keys are there.
+    get near(){const s=this.state,t=s?.tow;return !!t&&t.aboard&&!global.SailingTow.ACTS.leave.why(t,s);}
     begin(state,difficulty){
       const start=has(state.boatId)&&(this.api.wanted()||this.fetched===state.boatId)&&!this.past;this.past=false;this.blend=this.facing=this.ahead=this.calm=0;this.ask={};this.aboard=false;this.stale=false;this.tip={id:null,since:0,until:0};
       if(!start)return false;
@@ -146,10 +149,12 @@
       if(!held)this.down[code]=performance.now();
       if(code==='KeyB'){if(!held)this.swap();return true;}
       if(code==='KeyP'){if(!held)this.do('park');return true;}
-      // At the helm E also turns her on the spot while it is held down.
-      if(near){if(number==='5'){if(!held)this.do('line');return true;}return false;}
+      // At the helm E also turns her on the spot while it is held down. There 1, 2
+      // and 3 move the weight, and the line is in the harbour group on H.
+      if(near)return false;
       if(code==='KeyE'){delete this.down.KeyE;if(!held)this.act();return true;}
-      if(number){if(held)return true;if(number==='3'||number==='4')this.turnWinch(number==='3'?1:-1);else this.use(GEAR[number-1][0]);return true;}
+      // The car's gear is in the group on H. Down here there is no weight to move.
+      if(number)return true;
       if(code==='Space'){if(!held)this.use('brake');}else if(code==='KeyC'){if(!held)this.turnView();}
       else return /^(Digit|Numpad)[089]$/.test(code)||['KeyQ','KeyX','KeyZ','KeyN','KeyM','KeyL','KeyO','KeyT','KeyF','KeyY','KeyU','KeyI','KeyJ','KeyK'].includes(code);
       return true;
@@ -167,7 +172,7 @@
     control(drive,steer){
       const t=this.state?.tow;if(!t)return undefined;
       if(this.turns>0&&!--this.turns&&this.ending){this.ending=false;this.wind=0;}
-      const ask=this.ask;this.ask={};if(this.wind!==t.strap.way&&(t.strap.on&&this.wind||!this.wind&&this.wound))ask.wind=this.wind;this.wound=!!this.wind;
+      const ask=this.ask;this.ask={};ask.auto=true;if(this.wind!==t.strap.way&&(t.strap.on&&this.wind||!this.wind&&this.wound))ask.wind=this.wind;this.wound=!!this.wind;
       if(!t.aboard)return this.stale?ask:{drive,steer,...ask};
       // Any use of the engine starts it.
       const twist=this.down.KeyQ!=null||this.down.KeyE!=null&&performance.now()-this.down.KeyE>260;
@@ -190,23 +195,23 @@
       const s=this.state,t=s.tow,car=t.car,W=global.SailingTow,offer=W.offer(s)?.id,u=global.SailingSlipway.local(t.trailer.x,t.trailer.y).u,tied=W.fast(t),still=Math.abs(car.speed)<.05;
       if(t.aboard){
         if(offer==='fasten')return ['home','E spænder båden fast, og spillet trækker den på plads.'];
-        if(!t.started)return ['engine','↑ og ↓ starter motoren. Den sænker sig selv.'];
+        if(!t.started)return ['engine',t.tilted?'U sænker motoren. ↑ og ↓ starter den.':'↑ og ↓ starter motoren.'];
         return t.homeward&&!t.parked&&this.near?['return','Vil du op igen? Sejl stævnen ind mellem trailerens ruller.']:null;
       }
       if(t.rescue)return null;
       if(car.stalled)return ['drowned','E trækker bilen op ad rampen.'];
       if(offer==='rescue'&&!t.hitched)return ['lost','Traileren er rullet ud. E trækker den op til bilen.'];
-      if(!t.hitched)return t.parted?['ball','Bak trækkrogen hen til traileren. E kobler den på.']:['apart','Traileren står selv nu. Kør væk, eller tryk 7 igen.'];
+      if(!t.hitched)return t.parted?['ball','Bak trækkrogen hen til traileren. E kobler den på.']:['apart','Traileren står selv nu. Kør væk, eller kobl på igen under H.'];
       if(Drive().out(t))return Drive().hint(t);
       if(car.flood>.05||W.at(car,{x:0,y:0,z:0}).z<-.45)return ['deep','Her når vandet dørene. Kør frem, før bilen flyder.'];
       if(!tied){
-        if(t.off&&s.ground?.contact&&t.depth<=0)return ['stranded','Båden ligger på land. Bak hen til den, så trækker E den op med spillet.'];
+        if(t.off&&s.ground?.contact&&t.depth<=0)return ['stranded','Båden ligger på land. Bak hen til den, og hal den op med spillet (3).'];
         if(!t.off&&t.share>.6&&still&&t.waited>2)return u>0?['sticks','Rul lidt ned og brems, så glider båden af.']:['loose','Kør frem med et ryk, og båden glider af. Eller bak ned ad rampen.'];
         return offer==='board'&&t.off?['aboard','B skifter mellem bil og båd. Husk håndbremsen, eller lad være.']:null;
       }
-      if(t.strap.way>0)return null;
-      if(t.deep)return ['floats','Her er dybt nok. E frigør båden.'];
-      if(u>1)return car.speed<-.4?['ramp','E frigør båden, også i fart. Brems, så glider den af.']:null;
+      if(t.strap.way)return null;
+      if(t.deep)return ['floats','Her er dybt nok. Hold Slæk spil (4), så flyder båden fri.'];
+      if(u>1)return car.speed<-.4?['ramp','Bak videre, til der er dybt nok til båden.']:null;
       return car.park&&still?['start','Mellemrum slipper håndbremsen. ↓ bakker mod vandet.']:['back',this.api.easy()?'Traileren holder sig næsten selv lige.':'Traileren svinger modsat rattet, når du bakker.'];
     }
     showHint(){
@@ -222,6 +227,8 @@
       const set=this.api.setText,e=this.el,W=global.SailingTow,offer=W.offer(s),reach=!W.ACTS[on?'board':'leave'].why(t,s),flag=(b,name,v)=>b.classList.toggle(name,!!v);
       flag(this.box,'aboard',!on);this.showHint();
       // Nothing moves: what cannot be used now is dim where it always stands.
+      // On land the winch, the trailer and B do its work, all but the pulling up.
+      const spare=on&&offer?.id!=='rescue'&&t.work?.id!=='rescue';if(e.act.hidden!==spare)e.act.hidden=spare;
       flag(e.act,'far',!offer&&!t.work);flag(e.act,'ready',offer&&!t.work);
       set(e.actText,t.work?DOING[t.work.id]||'':offer?offer.id==='rescue'&&!t.car.stalled&&!t.hitched?'Træk trailer op':offer.id==='free'&&t.strap.lash?'Slip båden igen':OFFER[offer.id]:'Handling');
       e.ring.style.setProperty('--arc',t.work?String(Math.round(100*(1-t.work.left/t.work.whole))):'0');
@@ -232,8 +239,16 @@
       const states={lashings:t.lashed,strap:t.strap.on,in:t.strap.way>0,out:t.strap.way<0,line:t.line.on,engines:t.tilted,hitch:t.hitched,brake:t.car.park};
       // The winch needs a strap on her, or her near enough to hook it on, and no lashings.
       const winch=t.lashed?'lashed':t.strap.on?null:W.ACTS.strap.why(t,s);
+      // Lashed down, letting out takes the lashings off first, and there is nothing to haul in.
+      // The winch does not let out before she floats. Aboard, the line is at hand.
       for(const g of this.gear){const v=states[g.id],b=g.button;if(b.getAttribute('aria-pressed')!==String(v))b.setAttribute('aria-pressed',String(v));
-        const why=g.id==='in'||g.id==='out'?winch:W.ACTS[g.id]?.why(t,s);set(g.word,why?FAR[why]||'':g.id==='engines'&&!v&&t.started?'Kører':v?g.on:g.off);flag(b,'far',why);}
+        if(g.id==='line'&&b.parentNode.classList.contains('dial-row')&&b.hidden!==on)b.hidden=on;
+        const way=g.id==='in'?1:g.id==='out'?-1:0;
+        const why=way<0&&W.aground(t)?'shallow':way?(t.lashed?way>0?'home':null:winch):W.ACTS[g.id]?.why(t,s);
+        set(g.word,why?FAR[why]||'':way?t.strap.way===way?'Kører':'Hold':g.id==='engines'&&!v&&t.started?'Kører':v?g.on:g.off);flag(b,'far',why);}
+      // Out in the streets the panel is the map's, but not from the helm.
+      const street=on&&Drive().out(t);flag(this.box,'driving',street);
+      if(e.way.hidden===street)e.way.hidden=!street;
       if(!on)return;
       const car=t.car,bend=Math.round(Math.abs(angle(t))/DEG),S=global.SailingSlipway;
       set(e.gear,car.park?'P':car.gear<0?'R':car.gear>0?'D':'N');set(e.speed,String(Math.round(Math.abs(car.speed)*3.6)));
@@ -242,7 +257,7 @@
       set(e.load,t.depth<=0?'På land':'Vand '+metres(t.depth));
       const put=(node,p)=>{const at=S.local(p.x,p.y),turn=(p.theta-S.heading)/DEG;node.setAttribute('transform',`translate(${at.v.toFixed(2)} ${(-at.u).toFixed(2)}) rotate(${(180-turn).toFixed(1)})`);};
       put(e.car,t.car);put(e.trailer,t.trailer);put(e.boat,s);flag(e.boat,'small',t.id==='jetski');
-      const c=S.local(car.x,car.y),p=S.local(t.trailer.x,t.trailer.y),middle=t.hitched?p:{u:c.u+4,v:clamp(c.v,-28,28)};const street=Drive().out(t),w=Drive().span;flag(e.plan,'street',street);flag(this.box,'driving',street);if(e.way.hidden===street)e.way.hidden=!street;
+      const c=S.local(car.x,car.y),p=S.local(t.trailer.x,t.trailer.y),middle=t.hitched?p:{u:c.u+4,v:clamp(c.v,-28,28)};const w=Drive().span;flag(e.plan,'street',street);
       // Out in the streets the map turns with the car, so left is left.
       const swing=street?`rotate(${((t.car.theta-S.heading)/DEG-180).toFixed(1)} ${c.v.toFixed(1)} ${(-c.u).toFixed(1)})`:'';if(e.turn.getAttribute('transform')!==swing)e.turn.setAttribute('transform',swing);
       if(street){const [turn,left]=this.advice();set(e.way.firstChild,turn);set(e.way.lastChild,left);}

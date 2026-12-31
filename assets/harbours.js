@@ -99,7 +99,7 @@
    }
    const list=[],details=[];
    // Raised quay faces follow the same shore vertices used for grounding.
-   const quayRadius={'lyo-havn':15,'avernako-havn':24,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
+   const quayRadius={'lyo-havn':15,'korshavn-bro':10,'fjellebroen-havn':20}[port.id];
    for(const island of g.ArchipelagoData.lands){
     const pts=island.points;
     for(let i=1;i<pts.length;i++){
@@ -113,6 +113,16 @@
       details.push(['#383f42',px,.42,pz,.31,1.18,1.34,yaw],['#302f2b',px,1.08,pz,.42,.3,.36,yaw]);
      }
     }
+   }
+   // The car ferry's berth: a concrete way out along the pier, an apron at the
+   // head with its ramp plate, and two fender piles to lie against.
+   const berth=port.carBerth,ways=g.TackFerryPeople?.CAR_QUAYS?.[port.id];
+   if(berth&&ways){
+    const fx=Math.cos(berth.heading),fy=Math.sin(berth.heading),at=(back,off)=>[berth.quayX-fx*back+fy*off,berth.quayY-fy*back-fx*off];
+    const slab=(a,b,width,top,tint)=>list.push([tint,(a[0]+b[0])/2,top-.55,-(a[1]+b[1])/2,Math.hypot(b[0]-a[0],b[1]-a[1])+width*.4,1.1,width,Math.atan2(b[1]-a[1],b[0]-a[0])]);
+    ways.road.forEach((p,i)=>{if(i)slab(ways.road[i-1],p,3.2,.965-.002*(i%2),'#8f8d85');});
+    slab(at(3.4,0),at(0,0),7,.975,'#a39f95');slab(at(.5,0),at(-.5,0),5,1.0,'#4d565a');
+    for(const side of [-1,1]){const [x,y]=at(-.25,side*3.3);list.push(['#383f42',x,-.3,-y,.5,3.2,.5,0],['#d4a92c',x,1.36,-y,.56,.14,.56,0]);}
    }
    for(const [id,x,y,color,height] of port.beacons){
     const h=Math.min(height,5.6),tint=color==='green'?'#05934e':'#d43c2b';
@@ -161,6 +171,7 @@
    const main=batch(group,unit,list.length,'Havnekant og bygninger');
    for(const args of list)put(main,...args);
    main.computeBoundingSphere();
+   const asleep=g.TackHarbourModel.sleeping(T,port);if(asleep)group.add(asleep);
    const trim=batch(group,unit,Math.min(460,details.length),'Pæle, vinduer og fortøjede både');
    trim.instanceMatrix.setUsage(T.DynamicDrawUsage);
    const nearby=[];
@@ -190,7 +201,7 @@
    const group=new T.Group();group.name=town.id;group.visible=false;scene.coast.add(group);
    const spots=town.houses.map(h=>[h[5],h[6]]),xs=spots.map(p=>p[0]),ys=spots.map(p=>p[1]);
    const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
-   return {town,group,x,y,radius:Math.max(...spots.map(p=>Math.hypot(p[0]-x,p[1]-y))),built:null};
+   return {town,group,x,y,radius:Math.max(...spots.map(p=>Math.hypot(p[0]-x,p[1]-y))),built:null,plain:town.houses.some(h=>g.HouseFactory?.[h[0]]||g.HouseDetails?.[h[0]])};
   });
   // Beacons ashore stand still: black posts with their topmarks.
   if(shoreMarks.length){
@@ -212,12 +223,12 @@
    mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   }
   const near=[],axis=new T.Vector3(),q=new T.Quaternion(),tilt=new T.Euler();
-  let time=-Infinity,lastX=Infinity,lastY=Infinity,low=null;
+  let time=-Infinity,lastX=Infinity,lastY=Infinity,low=null,level=null;
   function update(s,env){
    const simple=scene.quality==='low'||scene.cpuDetail>0;
    const moved=(s.x-lastX)**2+(s.y-lastY)**2>64;
-   if(moved||simple!==low||s.time<time){
-    low=simple;lastX=s.x;lastY=s.y;near.length=0;
+   if(moved||simple!==low||scene.quality!==level||s.time<time){
+    low=simple;level=scene.quality;lastX=s.x;lastY=s.y;near.length=0;
     for(const {group,parts,port,select} of landmarks){
      if(port.scale===1){
       // Built on the first approach, then only switched on and off. Boats and
@@ -228,6 +239,12 @@
       const add=mesh=>{group.add(mesh);return mesh;},built=parts[0]||=g.TackHarbourModel.build(T,port,scene.quality==='low'?0:scene.quality==='high'?2:1);
       if(built.trees.length)scene.plantHarbour(group,built.trees.splice(0));
       if(built.parts){built.parts.forEach(add);built.parts=null;}
+      // Close detail on High and Ultra, square by square around the player.
+      const detailed=scene.quality==='high'&&away<60;
+      if(detailed&&g.TackHarbourClose)built.near||=g.TackHarbourClose.plan(built.close());
+      built.near?.show(group,s.x,s.y,detailed);
+      // Houses with a description of their own, near the player only.
+      if(g.TackHouseParts)g.TackHouseParts.near(built.details,built.solid,group,s.x,s.y,!simple);
       // The driver of the car sees what stands in his way at any quality.
       const driven=!!s.tow&&!s.tow.aboard,wanted={middle:away<(simple?70:240),small:(!simple||driven)&&away<60};
       if((driven||!simple)&&away<20&&built.streetMesh===undefined){built.streetMesh=built.streets();if(built.streetMesh)add(built.streetMesh);}
@@ -251,10 +268,24 @@
      const away=Math.hypot(village.x-s.x,village.y-s.y)-village.radius,{group}=village;
      group.visible=away<(simple?520:900);
      if(!group.visible)continue;
-     if(!village.built){village.built=g.TackHarbourModel.village(T,village.town);group.add(village.built.solid);}
+     // The factory's villages have a plainer model for when they are far off.
+     const far=village.plain&&away>(simple?160:260),which=far?'far':'built';
+     // Built for Low or for the rest: houses kept from a finer level would
+     // stay as heavy on Low, and the plain ones as plain after it.
+     const lean=scene.quality==='low';
+     if(village.lean!==lean){
+      const {built,detail}=village;
+      for(const mesh of [detail,built?.solid,village.far?.solid,built?.details.mesh])if(mesh){group.remove(mesh);mesh.geometry.dispose();}
+      for(const house of built?.details||[])house.built?.geometry.dispose();
+      village.built=village.far=village.detail=null;village.lean=lean;
+     }
+     if(!village[which]){village[which]=g.TackHarbourModel.village(T,village.town,far,lean);group.add(village[which].solid);}
+     if(village.built)village.built.solid.visible=!far;
+     if(village.far)village.far.solid.visible=far;
      const close=!simple&&away<90;
      if(close&&!village.detail)group.add(village.detail=village.built.small());
      if(village.detail)village.detail.visible=close;
+     if(village.built&&g.TackHouseParts)g.TackHouseParts.near(village.built.details,village.built.solid,group,s.x,s.y,!simple&&!far);
     }
     for(const m of marks){
      const d=(s.x-m[1])**2+(s.y-m[2])**2;

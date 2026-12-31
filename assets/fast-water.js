@@ -11,25 +11,25 @@
   // throws its water higher beside the rider. On shafts the race stays down under
   // the stern and shows as two thin lines, and a shallow V throws its sheets flat
   // and far out from amidships, so smooth dark water lies between them and her.
-  const PROPELLERS={slip:4.8,core:q=>null,torn:.8,white:1.15,old:1,swell:1,crests:1,sheet:1,trace:.42,sides:1,rise:1.05,along:0,edge:170,wall:360,lift:0,cloud:760,plume:[1.6,.27,1.3,.19],quarter:150},
-    SHAFTS={...PROPELLERS,core:(q,turn)=>({half:.08+.05*q.drive+.09*Math.pow(q.age,.7)+.30*turn,last:.45+.03*q.V}),torn:.6,white:.85,old:.6,swell:.35,crests:.45,sheet:1.05,trace:.55,sides:.92,rise:.95,along:.10,edge:520,wall:420,cloud:90,plume:[.7,.09,.6,.07],quarter:40,meet:.25,gap:.27,fan:.19,hem:.72,throw:2.7,climb:.80,chine:true,arms:true},
-    JET={slip:0,core:(q,turn)=>({half:.30+.05*q.drive+.10*Math.pow(q.age,.7)+.30*turn,last:3.2+.09*q.V}),torn:.10,white:1.1,old:2.2,swell:.42,crests:0,sheet:.62,trace:.80,sides:.42,rise:2.2,along:.26,edge:520,wall:1500,lift:2.2,cloud:620,plume:[.9,.115,.7,.09],quarter:260};
+  const PROPELLERS={slip:4.8,core:q=>null,torn:.8,white:1.15,old:1,swell:1,crests:1,sheet:1,trace:.42,sides:1,rise:1.05,along:0,edge:170,wall:360,lift:0,cloud:760,plume:[1.2,.09,1,.07],quarter:150,kick:.06},
+    SHAFTS={...PROPELLERS,core:(q,turn)=>({half:.08+.05*q.drive+.09*Math.pow(q.age,.7)+.30*turn,last:.45+.03*q.V}),torn:.6,white:.85,old:.6,swell:.35,crests:.45,sheet:1.05,trace:.55,sides:.92,rise:.95,along:.10,edge:520,wall:420,cloud:90,plume:[.7,.09,.6,.07],kick:.15,quarter:40,meet:.25,gap:.27,fan:.19,hem:.72,throw:2.4,climb:.55,chine:true,arms:true},
+    JET={slip:0,core:(q,turn)=>({half:.30+.05*q.drive+.10*Math.pow(q.age,.7)+.30*turn,last:3.2+.09*q.V}),torn:.10,white:1.1,old:2.2,swell:.42,crests:0,sheet:.62,trace:.80,sides:.42,rise:2.2,along:.26,edge:520,wall:1500,lift:2.2,kick:.15,cloud:620,plume:[.9,.115,.7,.09],quarter:260};
   // A board weighs a tenth of the others. Her fin leaves one thin white line, and
   // low, short sheets come out from under the rails. `full` is the wetted area at
   // which she gives all she has, and `near` keeps the foam close to her.
-  const BOARD={...PROPELLERS,slip:0,core:(q,turn)=>({half:.05+.05*Math.pow(q.age,.7)+.16*turn,last:.55+.055*q.V}),torn:.55,white:.95,old:.5,swell:.22,crests:0,sheet:.34,trace:.34,sides:.55,rise:.75,along:.22,edge:300,wall:420,lift:0,cloud:170,plume:[.30,.055,.25,.035],quarter:70,chine:true,throw:.75,climb:.55,hem:.9,full:.55,near:.42};
+  const BOARD={...PROPELLERS,slip:0,core:(q,turn)=>({half:.05+.05*Math.pow(q.age,.7)+.16*turn,last:.55+.055*q.V}),torn:.55,white:.95,old:.5,swell:.22,crests:0,sheet:.34,trace:.34,sides:.55,rise:.75,along:.22,edge:300,wall:420,lift:0,cloud:170,plume:[.30,.055,.25,.035],kick:.15,quarter:70,chine:true,throw:.75,climb:.55,hem:.9,full:.55,near:.42};
   // A small inflatable on one 20 hp outboard. Its propeller beats a narrow white
   // band that spreads and fades within a few lengths; the light, short hull
   // throws low sheets close beside the tubes, and the crests that run out from
   // behind her break only a little. `short` puts her drops on her own short hull.
-  const TENDER={...PROPELLERS,core:(q,turn)=>({half:.16+.06*q.drive+.30*Math.pow(q.age,.6)+.30*turn,last:.9+.08*q.V}),torn:.75,white:1.1,old:.65,swell:.6,crests:.45,sheet:.65,trace:.34,sides:.75,rise:.8,edge:120,wall:160,cloud:180,plume:[.7,.10,.55,.08],quarter:45,near:.65,hem:.6,short:true};
+  const TENDER={...PROPELLERS,core:(q,turn)=>({half:.16+.06*q.drive+.30*Math.pow(q.age,.6)+.30*turn,last:.9+.08*q.V}),torn:.75,white:1.1,old:.65,swell:.6,crests:.45,sheet:.65,trace:.34,sides:.75,rise:.8,edge:120,wall:160,cloud:180,plume:[.7,.10,.55,.08],kick:.15,quarter:45,near:.65,hem:.6,short:true};
   // The half angle of the wake behind a hull of waterline L at speed V, as its
   // tangent. Up to Froude .5 it is Kelvin's 19.5°; faster, the longest waves the
   // hull can raise fall ever further inside it: about 1/(2 sqrt(2 pi) Fr)
   // (Rabaud and Moisy, Phys. Rev. Lett. 110, 2013).
   const wakeSlope=(V,L)=>Math.min(Math.tan(Math.asin(1/3)),Math.sqrt(9.81*L)/(2*Math.sqrt(2*Math.PI)*Math.max(.1,Math.abs(V))));
   class FastWater{
-    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:scene.model.id==='gummi'?TENDER:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
+    constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:global.SailingBoatCards.form(scene.model).tender?TENDER:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
     // How hard she is turning, in g: over nought to starboard. The water she
     // leans on is thrown the other way.
     pull(s){return clamp(-(s.omega||0)*Math.hypot(s.vx,s.vy)/9.81,-1,1);}
@@ -54,6 +54,7 @@
       const P=scene.P,a=P.axes(s.theta),V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
       const list=this.streams(s);
       if(scene.model.sailboard)this.splash(scene,s,a,env);this.throwDrops(scene,s,a,V,dt,list,env);
+      if(!scene.isRemoteActor)this.plume(scene,s,a,V,dt,list,env);
     }
     // The sailor and the rig hit the water each at their own moment and place.
     // How much they throw up depends on how hard they come down: slung over the
@@ -81,6 +82,9 @@
     edges(scene,s,env,V,lanes){
       const P=scene.P,L=global.PowerboatLines.LINES[scene.model.id],a=P.axes(s.theta),wind=s.wind||{vx:0,vy:0},sway=(s.vx-(s.waterX||0))*a.rx+(s.vy-(s.waterY||0))*a.ry,pull=this.pull(s);
       const age=clamp(s.time-(this.edged??s.time),0,.1),come=scene.spraySheet.along(s),out=[[],[]],stern=L.transom+.3,front=clamp(L.transom+(s.motor?.wetLength||0)+.35,stern+.8,3.9);let led=null;
+      // The lines are one hull's. A catamaran throws from the outer side of each
+      // of hers: nothing leaves the empty air of the tunnel.
+      const off=Math.max(0,...(scene.model.hullOffsets||[0]).map(Math.abs));
       for(let i=0;i<=lanes;i++){
         const x=mix(front,stern,i/lanes),k=L.keel(x),c=L.chineY(x),w=L.chineZ(x),hit=P.waterContact(s,{x,y:k,z:0},env);
         // How fast this part of the bottom comes down on the water. The water is
@@ -102,7 +106,7 @@
           // The tube of a RIB lies above it and sends a burst out from its own side.
           // The tubes of a small inflatable lie in the water along the whole floor, so all
           // that leaves her leaves from outside them.
-          const wet=this.look.chine?1:Math.min(1,deep/Math.max(.05,c-k)*1.4),rim=w*wet+.03,z=side*(L.tube?.openAft?Math.max(rim,scene.halfBeamAt(x))+.02:L.tube?mix(rim,Math.max(rim,scene.halfBeamAt(x)),smooth(.1,.5,held.burst)):rim),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z}),level=P.waveHeightAt(at.x,at.y,s.time,env);
+          const wet=this.look.chine?1:Math.min(1,deep/Math.max(.05,c-k)*1.4),rim=w*wet+.03,z=side*(L.tube?.openAft?Math.max(rim,scene.halfBeamAt(x))+.02:L.tube?mix(rim,Math.max(rim,scene.halfBeamAt(x)),smooth(.1,.5,held.burst)):rim),at=P.bodyPoint(s,{x,y:mix(k,c,wet),z:z+side*off}),level=P.waveHeightAt(at.x,at.y,s.time,env);
           const burst=held.burst,push=Math.max((.12+.115*V)*share*(.35+.65*lead)*(this.look.throw||1),held.out),rise=(.35+.062*V)*share*(.30+.70*lead)*(this.look.climb||1);
           out[n].push({x:at.x,y:at.y,h:Math.max(level,at.z)+.02,vx:s.vx*.16+a.rx*side*push,vy:s.vy*.16+a.ry*side*push,vh:Math.max(rise,held.up),jump:held.up,ax:wind.vx*.1,ay:wind.vy*.1,
             u:come*.9+x*.4,v:x*.9+side*4,strength:clamp(smooth(3.5,11,V)*(this.look.chine?1.15*smooth(.38,.80,lead):.30+.75*lead)*share+burst,0,1),burst,far:held.out*.8,torn:1.7*burst,open:true});
@@ -112,14 +116,19 @@
     }
     // Torn water that leaves the bottom, the transom and the propellers.
     throwDrops(scene,s,a,V,dt,list,env){
+      // Past 66 knots a sheet is drawn out into thin straight lines over the
+      // wake: the water is torn to drops instead.
+      const held=1-smooth(34,37,V),thinned=threads=>held<1?threads.map(p=>p&&{...p,strength:p.strength*held}):threads;
       if(!scene.foamPoints?.visible)return;
       const low=scene.quality==='low',own=!scene.isRemoteActor;
       if(own&&V>3.2){const sides=this.edges(scene,s,env,V,low?6:12);this.last=sides;
-        sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,threads,{interval:.036,life:.62}));}
+        if(this.look!==TENDER)sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,thinned(threads),{interval:.036,life:.62}));}
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
-      const elapsed=Math.min(.12,this.shed),wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
+      const elapsed=Math.min(.12,this.shed);
+      if(own)this.lipSpray(scene,s,elapsed,env,low);
+      const wet=clamp((s.motor?.wetArea??2)/(this.look.full??2.2),0,1),fast=smooth(5,17,V)*wet;this.shed=0;
       const wind=s.wind||{vx:0,vy:0},stern=scene.model.hullSections[0][0],half=scene.halfBeamAt(stern),many=scene.isRemoteActor?.4:1;
-      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.jump<p.vh?p.vh*this.look.rise:p.vh},((low?52:this.look.edge)*p.strength+(low?90:420)*p.burst)*elapsed,.45,elapsed);
+      if(own&&V>3.2)for(const threads of this.last)for(const p of threads)if(p?.strength>.06)scene.shedDrops(s,{...p,drops:!this.look.arms,vx:p.vx+s.vx*this.look.along,vy:p.vy+s.vy*this.look.along,vh:p.jump<p.vh?p.vh*this.look.rise:p.vh},((low?52:this.look.edge)*p.strength+(low?90:420)*p.burst)*elapsed,.45,elapsed);
       if(fast<.03&&!list.some(q=>q.load>.1))return;
       for(const q of list){
         const power=Math.max(q.power*fast,.42*(q.load||0)*smooth(1.8,4.5,V)*Math.sqrt(wet));if(power<.03)continue;
@@ -132,16 +141,186 @@
         const cloud=power*(.35+1.3*smooth(13,26,V));
         const [r0,r1,s0,s1]=this.look.plume;
         for(const [rise,aside,share] of [[r0+r1*V,0,.6],[s0+s1*V,.9,.25],[s0+s1*V,-.9,.25]])
-          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.15,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15)},(low?90:this.look.cloud)*many*cloud*share*elapsed,.6,elapsed);
+          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:a.fx*V*.10+a.rx*aside*(1+.04*V),vy:a.fy*V*.10+a.ry*aside*(1+.04*V),vh:rise,ax:wind.vx*.12,ay:wind.vy*.12,strength:Math.min(1,power*1.15),drops:true},(low?90:this.look.cloud)*many*cloud*share*elapsed,.6,elapsed);
       }
+      // Loose drops round the rooster tail. Its white body is drawn by plume().
+      if(own&&this.arches(list).length<2)for(const [i,e] of list.entries()){const q=this.tail(s,V,i);if(!q||q.strength<.04)continue;
+        const at=scene.P.bodyPoint(s,{x:e.x-.35,y:0,z:e.z}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),aside=(this.random()-.5)*(.4+1.4*q.up),grow=this.grow(V);
+        scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.5+a.rx*aside,vy:s.vy*.5+a.ry*aside,vh:q.vh*Math.sqrt(grow)*(.6+.5*this.random()),ax:wind.vx*.12,ay:wind.vy*.12,strength:clamp(q.strength,0,1),drops:true,life:1.4},(low?90:320)*grow*many*q.strength*elapsed,.5,elapsed);}
       // In a turn a wall of white water leaves her outer quarter.
       const pull=this.pull(s),hard=smooth(.15,.6,Math.abs(pull))*smooth(2.5,6,V)*wet;
       if(hard>.03){const side=-Math.sign(pull);
         for(const x of this.look===JET||this.look.short?[stern+.1,stern+.6,stern+1.1]:[stern+.2,stern+1.3,stern+2.4]){const at=scene.P.bodyPoint(s,{x,y:0,z:side*half*.95}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env),out=2.2+.22*V;
-          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.25+a.rx*side*out,vy:s.vy*.25+a.ry*side*out,vh:1.6+.10*V+this.look.lift,ax:wind.vx*.12,ay:wind.vy*.12,strength:hard},(low?50:this.look.wall)*many*hard*elapsed,1,elapsed);}}
+          scene.shedDrops(s,{x:at.x,y:at.y,h:h+.05,vx:s.vx*.25+a.rx*side*out,vy:s.vy*.25+a.ry*side*out,vh:1.6+.10*V+this.look.lift,ax:wind.vx*.12,ay:wind.vy*.12,strength:hard,drops:true},(low?50:this.look.wall)*many*hard*elapsed,1,elapsed);}}
       for(const side of [-1,1]){
         const at=scene.P.bodyPoint(s,{x:stern+.1,y:0,z:side*half*.70}),h=scene.P.waveHeightAt(at.x,at.y,s.time,env);
-        scene.shedDrops(s,{x:at.x,y:at.y,h,vx:a.fx*V*.12+a.rx*side*1.2,vy:a.fy*V*.12+a.ry*side*1.2,vh:.9+.15*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:.7*fast},(low?20:this.look.quarter)*many*fast*(.3+smooth(13,26,V))*elapsed,.7,elapsed);
+        scene.shedDrops(s,{x:at.x,y:at.y,h,vx:a.fx*V*.12+a.rx*side*1.2,vy:a.fy*V*.12+a.ry*side*1.2,vh:.9+this.look.kick*V,ax:wind.vx*.12,ay:wind.vy*.12,strength:.7*fast,drops:true},(low?20:this.look.quarter)*many*fast*(.3+smooth(13,26,V))*elapsed,.7,elapsed);
+      }
+    }
+    // A surf wave throws white water up along its lip: drops, and puffs of the
+    // air and water they break into.
+    lipSpray(scene,s,elapsed,env,low){
+      const wave=global.SailingHullWater?.surf.of({main:s})[0];if(!wave)return;
+      const [ax,az,cos,sin]=wave.at,[half,high,,side]=wave.size,tall=clamp(high/1.4,0,1);if(tall<.15)return;
+      const wind=s.wind||{vx:0,vy:0};
+      for(const one of side?[side]:[-1,1])for(let n=(low?8:24)*tall*elapsed*12;scene.sprayRandom()<n;n--){
+        const d=1.3+8.5*scene.sprayRandom()**1.6,lat=one*(.85*half+.29*d+.05+.3*scene.sprayRandom()),x=ax-d*cos-lat*sin,y=-az+d*sin-lat*cos;
+        // Starboard of her way through the water.
+        const rx=-sin*one,ry=-cos*one,h=scene.P.waveHeightAt(x,y,s.time,env)+global.SailingHullWater.surf.shape(wave,s.time,x,-y);
+        const p={x,y,h,vx:s.vx*.55+rx*(.3+scene.sprayRandom()),vy:s.vy*.55+ry*(.3+scene.sprayRandom()),vh:(1.4+2.4*scene.sprayRandom())*tall,ax:wind.vx*.12,ay:wind.vy*.12,strength:.55*tall,heft:.6};
+        scene.shedDrops(s,{...p,drops:true},9,.35,elapsed);
+        scene.shedDrops(s,p,4,.35,elapsed);
+      }
+    }
+    // The rooster tail. Trimmed out, the propeller runs near the surface and
+    // points its wash up astern, so the water it takes rises behind her; trimmed
+    // in, it stays flat and low. A propeller on shafts cannot be trimmed, and
+    // one that is out of the water, or slow, throws nothing.
+    tail(s,V,i){
+      const c=this.scene.model,t=c.propulsion.trim,e=s.motor?.engines?.[i];
+      if(c.shafts||c.sailboard||!e||!(t?.out>1)||(e.gear||0)<=0)return null;
+      const up=smooth(1,t.out,(s.motor.trim||0)*180/Math.PI),power=smooth(1800,4200,Math.abs(e.rpm||0))*smooth(.05,.45,e.under??e.wet??1)*smooth(6,15,V);
+      // Metres a second upwards: 5 carries the top of the tail some 1.2 m high.
+      return {up,power,vh:.5+.04*V+5*up*smooth(6,16,V),strength:power*(.25+.75*up)};
+    }
+    // Far past 60 knots a big engine throws a tail many times longer and higher,
+    // and leaves a longer white trail. 1 for everything slower or smaller.
+    grow(V){this.kW??=global.TackExhaust?.power(this.scene.model)||0;return 1+1.8*smooth(34,50,V)*smooth(150,370,this.kW);}
+    // Length and height of the tail in metres. One motor throws less than two.
+    tailSize(V,up,strength,engines){const size=.72+.28*clamp(engines-1,0,1),grow=this.grow(V);
+      return {length:(4+13*up)*size*grow,height:(.3+2.25*up*smooth(6,16,V))*(.5+.5*strength)*size*grow,spread:Math.sqrt(grow)};}
+    // Which motors share an arch. Close together their water meets in one tail;
+    // further apart than one tail is broad, each throws its own.
+    arches(list){
+      const z=list.map(e=>e.z),apart=list.length>1&&Math.max(...z)-Math.min(...z)>2*(.28+.5);
+      return apart?list.map((e,i)=>[i]):[list.map((e,i)=>i)];
+    }
+    // The body of the rooster tail: an arch of torn water from the motors and
+    // aft. Puffs did the same with dozens of clear layers over each other; the
+    // arch lays at most two on a point of the picture. All arches are one mesh.
+    plume(scene,s,a,V,dt,list,env){
+      const groups=this.arches(list),split=groups.length>1;
+      const f=this.fan??={arches:[]};
+      for(const [n,group] of groups.entries()){
+        let strength=0,up=0,across=0,aft=0,z=0,count=0;
+        for(const i of group){const e=list[i],q=this.tail(s,V,i);if(!q||q.strength<.04)continue;strength+=q.strength;up+=q.up;aft+=e.x;z+=e.z;count++;across=Math.max(across,Math.abs(e.z));}
+        strength=count?strength/count:0;up=count?up/count:0;
+        // It grows out from the motors and sinks back, it does not switch on.
+        const h=f.arches[n]??={strength:0,up:0,aft:0,z:0,across:0};
+        const rise=1-Math.exp(-dt/(strength>h.strength?.45:.25));h.strength+=(strength-h.strength)*rise;h.up+=(up-h.up)*rise;
+        if(count){h.aft=aft/count;h.z=z/count;h.across=split?0:across-Math.abs(z/count);}
+      }
+      f.arches.length=groups.length;
+      const strongest=Math.max(0,...f.arches.map(h=>h.strength));
+      const show=strongest>.03&&!!scene.foamPoints?.visible;
+      if(!show){if(f.mesh)f.mesh.visible=false;return;}
+      // Hidden when she slowed or stopped, it comes back as she gets going again.
+      if(f.mesh)f.mesh.visible=true;
+      const T=scene.T,NU=26,NV=12,EACH=(NU+1)*(NV+1);
+      if(!f.mesh){
+        const g=new T.BufferGeometry(),uv=new Float32Array(EACH*groups.length*2),index=[];
+        g.setAttribute('position',new T.BufferAttribute(new Float32Array(EACH*groups.length*3),3).setUsage(T.DynamicDrawUsage));
+        for(let n=0;n<groups.length;n++)for(let i=0;i<=NU;i++)for(let j=0;j<=NV;j++){const k=n*EACH+i*(NV+1)+j;uv.set([i/NU,j/NV],k*2);if(i<NU&&j<NV)index.push(k,k+NV+1,k+1,k+1,k+NV+1,k+NV+2);}
+        g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(index);
+        const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+          uniforms:{foamPattern:{value:scene.hullWater.texture},flow:{value:0},amount:{value:0},light:{value:1},length:{value:8},thin:{value:split?1:0}},
+          vertexShader:`varying vec2 at;varying vec3 away,facing;void main(){at=uv;vec4 world=modelViewMatrix*vec4(position,1.);away=-world.xyz;facing=normalMatrix*normal;gl_Position=projectionMatrix*world;}`,
+          fragmentShader:`uniform sampler2D foamPattern;uniform float flow,amount,light,length,thin;varying vec2 at;varying vec3 away,facing;
+            void main(){
+              // The pattern streams aft, fast enough to be seen as water flung.
+              vec2 run=vec2(at.x*length*.20-flow,at.y*1.6);
+              vec3 broad=texture2D(foamPattern,run*vec2(.55,.8)).rgb,fine=texture2D(foamPattern,run*vec2(1.7,2.6)+broad.rg*.35).rgb,
+                puffs=texture2D(foamPattern,vec2(at.x*length*.09-flow*.47,at.y*.9+.37)).rgb;
+              float grain=broad.r*.35+broad.g*.2+puffs.r*.25+puffs.g*.2,speck=fine.r*.5+fine.g*.5;
+              float top=1.-abs(at.y*2.-1.);
+              // Dense by the motors; thinner and torn towards the crest and far aft.
+              float body=1.17-.85*at.x*at.x-.75*top*top+(grain-.55)*(1.3+1.1*at.x+2.1*top);
+              // Seen along its skin it fades out, so it has no edge to see.
+              float soft=smoothstep(.02,.46,abs(dot(normalize(facing),normalize(away))));
+              // A narrow tail seen from dead astern is all skin edge: its drops
+              // still show, or it would vanish for the one who follows it.
+              soft=mix(soft,.66+.34*soft,thin);
+              float ends=smoothstep(0.,.04,at.x)*(1.-smoothstep(.55,1.,at.x));
+              float alpha=smoothstep(.05,1.15,body)*(.72+.56*speck)*soft*ends*amount;
+              // Loose drops where it has torn open.
+              alpha=max(alpha,step(.74,speck)*smoothstep(-.45,.25,body)*(.35+.65*soft)*ends*amount*.75);
+              // A motor's own narrow tail is no skin but torn water: whole in
+              // its root, full of holes and in lumps towards the top and the end.
+              // Right in front of the eye it is mist, never a wall.
+              if(thin>.5){
+                float lumps=texture2D(foamPattern,vec2(at.x*length*.55-flow*2.6,at.y*3.5)+broad.rg*.25).r*.55+
+                  texture2D(foamPattern,vec2(at.x*length*1.4-flow*6.3,at.y*9.)+fine.rg*.15).g*.45;
+                // A thin mist holds it together; the white is in the lumps.
+                float cut=.39+.13*at.x+.14*top*top,water=smoothstep(cut-.08,cut+.2,lumps*.7+speck*.3);
+                alpha=(water*.8+.2*(1.-top*top)*(1.-at.x))*(.25+.75*soft)*smoothstep(0.,.05,at.x)*(1.-smoothstep(.55,1.,at.x))*amount*smoothstep(2.,8.,sqrt(dot(away,away)));
+                // Looked at along its length, as from a boat that follows, there is
+                // far more water on the way of the eye than across it.
+                // The pattern is averaged away when seen so slantwise: the column
+                // keeps its own white then, in clots.
+                float across=1.-smoothstep(.12,.6,abs(dot(normalize(facing),normalize(away))));
+                alpha=min(.93,max(alpha*(1.+.9*across*(1.-smoothstep(.3,.75,at.x))),across*(1.-.75*top*top*top)*(.25+.5*smoothstep(.3,.65,puffs.r*.6+broad.g*.4))*
+                  smoothstep(0.,.05,at.x)*(1.-smoothstep(.3,.75,at.x))*amount*smoothstep(2.,8.,sqrt(dot(away,away)))));
+
+              }
+              if(alpha<.015)discard;
+              gl_FragColor=vec4(mix(vec3(.66,.77,.81),vec3(1.,1.,.985),clamp(.45+.5*top+(grain-.5)*1.6,0.,1.))*light,alpha);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }`});
+        f.mesh=new T.Mesh(g,material);f.mesh.frustumCulled=false;f.mesh.renderOrder=4;f.mesh.name='Rooster tail';scene.scene.add(f.mesh);
+      }
+      const g=f.mesh.geometry,position=g.attributes.position;
+      let longest=0;
+      for(const [n,h] of f.arches.entries()){
+        const {length,height,spread}=this.tailSize(V,h.up,h.strength,list.length),from=scene.P.bodyPoint(s,{x:h.aft-.3,y:0,z:h.z});
+        const level=[0,.5,1].map(u=>scene.P.waveHeightAt(from.x-a.fx*u*length,from.y-a.fy*u*length,s.time,env));
+        // A motor that throws nothing keeps its arch folded away at the motor.
+        const fold=split&&h.strength<=.03?0:1;
+        longest=Math.max(longest,length);
+        for(let i=0,k=n*EACH;i<=NU;i++){
+          const u=i/NU,d=u*length*fold,sea=u<.5?mix(level[0],level[1],u*2):mix(level[1],level[2],u*2-1);
+          // Its own tail climbs more slowly and stays narrow.
+          const crest=height*1.55*(1-Math.exp(-u*6))*Math.pow(1-u*u,.8)*fold,half=(split?.14+.5*u*(.5+.5*h.up)*spread:.28+h.across*(1-.6*u)+1.0*u*(.5+.5*h.up)*spread)*fold;
+          for(let j=0;j<=NV;j++,k++){
+            const turn=Math.PI*j/NV,arch=Math.pow(Math.sin(turn),.85),run=d*1.3-s.time*13+n*2.4;
+            // The crest heaves slowly and the heaps travel aft. The fine rags
+            // are the pattern's work, for so few corners would show as peaks.
+            const rag=1+(.13*Math.sin(run+j*.7)+.09*Math.sin(run*1.9-j*1.3))*smooth(0,.2,u);
+            const side=Math.cos(turn)*half*(.9+.1*rag);
+            // A narrow tail has no ruled edge: its crest is heaped and broken.
+            const heap=split?1+.2*Math.sin(run*1.3+j*.9)*Math.sin(run*.6-j*1.7)*smooth(.02,.15,u):1;
+            position.setXYZ(k,from.x-a.fx*d+a.rx*side,sea+.02+crest*arch*rag*heap,-(from.y-a.fy*d+a.ry*side));
+          }
+        }
+      }
+      position.needsUpdate=true;g.computeVertexNormals();
+      const u=f.mesh.material.uniforms;u.flow.value=(s.time*2.3)%64;u.amount.value=clamp(strongest*1.25,0,1)*.95;u.length.value=longest;
+      u.light.value=clamp(.70+scene.waterUniforms.sunStrength.value*.27,.65,1);
+      if(split&&scene.shedDrops)this.crown(scene,s,a,V,dt,list,env,groups);
+    }
+    // Drops and lumps all along a narrow tail, thickest towards its top and end
+    // where the water comes apart. They are born on the arch and fall from it.
+    crown(scene,s,a,V,dt,list,env,groups){
+      this.lumps=(this.lumps||0)+dt;if(this.lumps<.03)return;
+      const elapsed=Math.min(.1,this.lumps),low=scene.quality==='low',wind=s.wind||{vx:0,vy:0},random=()=>scene.sprayRandom();this.lumps=0;
+      for(const [n,h] of this.fan.arches.entries()){
+        if(h.strength<=.03)continue;
+        const {length,height,spread}=this.tailSize(V,h.up,h.strength,list.length),from=scene.P.bodyPoint(s,{x:h.aft-.3,y:0,z:h.z});
+        for(let i=Math.round((low?180:850)*h.strength*elapsed);i>0;i--){
+          const u=.04+.96*random(),d=u*length,x=from.x-a.fx*d,y=from.y-a.fy*d,half=.14+.5*u*(.5+.5*h.up)*spread;
+          const turn=Math.PI*random(),top=height*1.55*(1-Math.exp(-u*6))*Math.pow(1-u*u,.8),side=Math.cos(turn)*half*1.15,aside=(random()-.5)*2.4;
+          const born=scene.spray.length;
+          scene.shedDrops(s,{x:x+a.rx*side,y:y+a.ry*side,h:scene.P.waveHeightAt(x,y,s.time,env)+top*Math.pow(Math.sin(turn),.85)*(.75+.55*random()),
+            vx:s.vx*.45+a.rx*aside,vy:s.vy*.45+a.ry*aside,vh:(random()-.25)*7,ax:wind.vx*.12,ay:wind.vy*.12,strength:1,drops:true,life:.3+.4*random()},2,.8,elapsed);
+          // Single heavy drops, handfuls that fly together and, between them,
+          // the water dust that gives the column its body from any side.
+          for(let k=born;k<scene.spray.length;k++){
+            const q=scene.spray[k],kind=random(),one=kind<.35,dust=kind>.78;
+            q.size=one?.05+.05*random():dust?.55+.45*random():.3+.35*random()*(.4+u);
+            q.grow=one?0:dust?.9:.35;q.alpha=dust?.45+.25*random():.75+.25*random();
+            q.seed=one||dust?Math.abs(q.seed):-Math.abs(q.seed)-.1;
+          }
+        }
       }
     }
     // Metres the sheet has run out from her side.
@@ -179,7 +358,7 @@
           const core=q=>this.look.core(q,turn(q));
           for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-(this.look.meet??.62)*smooth(0,.45,q.age)),q=>core(q)?.half??.15+.09*q.drive+(.46*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane)+q.load*(.10+.16*Math.sqrt(q.age)),q=>{
             const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));// It holds its white longer the faster she goes and the harder she turns.
-            const last=(core(q)?.last??.75+.05*q.V+3*Math.abs(q.pull)+turn(q))+1.1*q.load;return [this.look.white*p*Math.exp(-q.age/last),(.26+.72*fast+.5*q.load)*this.look.old*p,.95*this.look.swell*p*Math.exp(-q.age/2.4),0];},this.look.torn);
+            const last=(core(q)?.last??.75+.05*q.V+3*Math.abs(q.pull)+turn(q))*this.grow(q.V)+1.1*q.load;return [this.look.white*p*Math.exp(-q.age/last),(.26+.72*fast+.5*q.load)*this.look.old*p,.95*this.look.swell*p*Math.exp(-q.age/2.4),0];},this.look.torn);
           // Where the hollow behind the transom closes, two crests run out from
           // the middle and break as they go. They leave little: what lies between
           // them and the band is dark water.
@@ -195,7 +374,7 @@
             const lit=q=>q.wet*(.42*smooth(2.2,5.5,q.V)+.45*smooth(6,14,q.V))*clamp(1+side*q.sway*.17,.4,1.7)*beat(q,side+3);
             for(const [out,wide,share] of [[0,1,1],[1.1,2.1,.42]])
               strip(q=>side*(arm(behind(q),q.V)+out*half(q)),q=>wide*half(q),q=>{
-                const p=share*lit(q),b=this.look.sides;return [.85*b*p*Math.exp(-q.age/this.look.trace),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.6);
+                const p=share*lit(q),b=this.look.sides;return [.85*b*p*Math.exp(-q.age/(this.look.trace*this.grow(q.V))),.10*b*p*Math.exp(-q.age/.7),.60*b*p*Math.exp(-q.age/.7),0];},1.6);
           }else for(const side of [-1,1]){
             const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
             strip(q=>side*(w(stern)*.80+(.42+.026*q.V*share(q)+.55*q.age)*near+(gap+.5*fan)*run*smooth(4,11,q.V)*share(q)),q=>(.28+.013*q.V+.14*Math.sqrt(q.age))*near+.5*fan*run*smooth(4,11,q.V),q=>{
@@ -217,7 +396,7 @@
         }
       }
     }
-    dispose(){this.path.length=0;}
+    dispose(){this.path.length=0;const m=this.fan?.mesh;if(m){m.removeFromParent();m.geometry.dispose();m.material.dispose();this.fan=null;}}
   }
   FastWater.wakeSlope=wakeSlope;
   global.TackFastWater=FastWater;

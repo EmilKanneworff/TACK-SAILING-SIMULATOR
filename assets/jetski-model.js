@@ -4,7 +4,7 @@
    nozzle, the bucket and the rider follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const {soft,pipe,bend,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
   const WHITE='#eef0ec',ORANGE='#e2661c',DARK='#0d0f10',GEL='#121517',RUBBER='#17191a',MAT='#1c1f20',RIB='#2a2e30',VINYL='#1b1d1e',STEEL='#cfd5d6',ALLOY='#8f979a',CARBON='#ffffff';
   const range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n)),lines=()=>global.PowerboatLines.LINES.jetski,fair=points=>global.PowerboatLines.line(points);
   const straight=points=>x=>{let i=1;while(i<points.length-1&&x>points[i][0])i++;const [a,b]=[points[i-1],points[i]];return mix(a[1],b[1],clamp((x-a[0])/(b[0]-a[0]),0,1));};
@@ -30,11 +30,11 @@
     const tip=rail(1.86)-.17,lift=x=>tip*smooth(1.2,1.86,x);
     for(const [name,list] of Object.entries(DECK)){
       // The coloured band is cut in flat facets; the rest is moulded.
-      const y=(name==='shoulder'||name==='edge'?straight:fair)(list.map(q=>[q[0],q[1]])),z=fair(list.map(q=>[q[0],q[2]]));out[name]=x=>[x,y(x)+lift(x),z(x)];}
+      const cut=name==='shoulder'||name==='edge',raw=(cut?straight:fair)(list.map(q=>[q[0],q[1]])),y=cut?x=>(raw(x-.05)+2*raw(x)+raw(x+.05))/4:raw,z=fair(list.map(q=>[q[0],q[2]]));out[name]=x=>[x,y(x)+lift(x),z(x)];}
     out.section=x=>{const h=half(x),r=rail(x);return [[x,r-.016,Math.max(.004,h-.020)],[x,r-.016,h],[x,r+.012,h+.003],out.shoulder(x),out.edge(x),out.floor(x),out.foot(x),out.side(x),out.crown(x)];};
     return out;
   }
-  const DECK_ROUND=[0,.006,.008,.016,.014,.022,.022,.030,0];
+  const DECK_ROUND=[0,.006,.012,.034,.028,.030,.034,.045,0];
 
   /* A skin over a row of sections. Each section is a list of corners from the
      outside in, and each corner is rounded off by its own radius. Between two
@@ -100,6 +100,13 @@
   const wall=(kit,a,b,color)=>a.forEach((p,i)=>{const k=(i+1)%a.length;kit.quad(p,a[k],b[k],b[i],color);});
   const across=(side,points)=>{const q=points.map(p=>[p[0],p[1],p[2]*side]);return side>0?q:q.reverse();};
 
+  function sweep(kit,rows,color,flip){
+    const T=kit.T,n=rows[0].length,position=rows.flat(2),index=[],tri=(a,b,c)=>index.push(a,flip?c:b,flip?b:c);
+    for(let i=0;i<rows.length-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j,b=a+n;tri(a,b,a+1);tri(a+1,b,b+1);}
+    for(let j=1;j<n-1;j++){tri(0,j,j+1);const e=(rows.length-1)*n;tri(e,e+j+1,e+j);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
+  }
+
   // The bottom as the simulation reads it, with two spray rails on each side.
   function shell(scene){
     const T=scene.T,L=lines(),D=deckLines(),kit=new global.SailingBoatDetails.Kit(T),tuck=x=>D.rail(x)-.014;let end=L.stem;while(L.keel(end)>tuck(end)-.004)end-=.005;
@@ -161,8 +168,8 @@
     [.82,[[.345,.628,.066],[.340,.641,.052],[.338,.646,0]]],
     [1,  [[.292,.562,.042],[.280,.566,.030],[.262,.560,0]]]];
   function hood(T,gloss,carbon){
-    let skin=new Skin(T,through(TANK,20),[0,.016,.022,0]);for(const j of [0,1,2])skin.strip(gloss,j,ORANGE,{aft:true});
-    skin=new Skin(T,facets(CHEEK),[0,.005,.006,0]);for(const j of [0,1,2])skin.strip(gloss,j,ORANGE,{aft:true});
+    let skin=new Skin(T,through(TANK,20),[0,.034,.040,0]);for(const j of [0,1,2])skin.strip(gloss,j,ORANGE,{aft:true});
+    skin=new Skin(T,facets(CHEEK,.022),[0,.022,.024,0]);for(const j of [0,1,2])skin.strip(gloss,j,ORANGE,{aft:true});
     // The end of the wedge, turned towards the knee.
     const [,c,b,a]=CHEEK.at(-1),[p,q,r]=[[.650,.700,.110],[.690,.520,.190],[.700,.420,.200]];
     for(const side of [-1,1])for(const face of [[a,b,q,p],[b,c,r,q]])gloss.quad(...across(side,face),ORANGE);
@@ -194,10 +201,15 @@
   // Height of the deck at a place on it.
   const crown=(D,x,z)=>{const s=D.section(Math.max(-1.80,x)),i=z>=s[3][2]?2:z>=s[4][2]?3:z>=s[5][2]?4:z>=s[6][2]?5:z>=s[7][2]?6:7,t=clamp((z-s[i+1][2])/Math.max(.001,s[i][2]-s[i+1][2]),0,1);return mix(s[i+1][1],s[i][1],t);};
   function seat(T,D,kit,gloss,carbon){
-    const skin=new Skin(T,through(SEAT,40),[0,.012,.010,.030,0]);skin.strip(kit,0,VINYL);skin.strip(gloss,1,WHITE);skin.strip(kit,2,VINYL);skin.strip(kit,3,VINYL);
-    // A pale seam where the top is sewn to the side.
-    const seam=through(SEAT,46).map(s=>s[3]);for(const side of [-1,1])pipe(kit,seam.map(p=>[p[0],p[1]+.0015,(p[2]+.004)*side]),.0016,'#c4c7c5',{sides:4,round:.01,caps:false});
-    const tail=new Skin(T,facets(TAIL),[0,.006,.005,0]);for(const j of [0,1,2])tail.strip(gloss,j,ORANGE,{aft:true});
+    // The top is domed, and sewn in panels.
+    const domed=rows=>rows.map(q=>{const e=q[3],c=q[4];return [...q.slice(0,4),[e[0],mix(e[1],c[1],.7)+.011,e[2]*.55],c];});
+    const skin=new Skin(T,domed(through(SEAT,30)),[0,.030,.026,.050,.060,0]);skin.strip(kit,0,VINYL);skin.strip(gloss,1,WHITE);skin.strip(kit,2,VINYL);skin.strip(kit,3,'#25282a');skin.strip(kit,4,'#25282a');
+    // A pale seam where the top is sewn to the side, and one along the foot.
+    const seam=domed(through(SEAT,30));for(const side of [-1,1])for(const [j,r,color] of [[3,.0026,'#c4c7c5'],[1,.0022,'#8f9496']])pipe(kit,seam.map(q=>[q[j][0],q[j][1]+.003,(q[j][2]+.004)*side]),r,color,{sides:4,steps:0,caps:false});
+    // Three places: a welt across the saddle where each begins.
+    for(const at of [.13,.46,.72]){const q=seam[Math.round(at*30)],half=[q[2],q[3],q[4],q[5]].map((p,i)=>[p[0],p[1]+(i?.0015:0),p[2]+(i?0:.004)]);
+      pipe(kit,[...half.map(p=>[p[0],p[1],-p[2]]),...half.slice(0,-1).reverse()],.0042,'#0c0d0e',{sides:5,steps:0,caps:false});}
+    const tail=new Skin(T,facets(TAIL,.018),[0,.018,.015,0]);for(const j of [0,1,2])tail.strip(gloss,j,ORANGE,{aft:true});
     // Under the tail: dark facets that run in to the body, and the hold.
     const under=TAIL.map(s=>s[0]).slice(1),inside=(p,k)=>[p[0]+.055*(1-k),p[1]-.020*(1-k),p[2]*k];
     for(const side of [-1,1])for(let i=0;i<under.length-1;i++){const a=under[i],b=under[i+1];for(const [k,j,color] of [[1,.62,DARK],[.62,0,'#191c1e']])gloss.quad(...across(side,[inside(a,k),inside(b,k),inside(b,j),inside(a,j)]),color);}
@@ -223,7 +235,7 @@
     overlay(kit,well,range(-.06,.90,18),x=>.94-.84*ramp(-.06,.14)(x),()=>.90,MAT,ribbed);
     // Beside the body aft, and on the platform.
     overlay(kit,well,range(-1.20,-.92,6),()=>.12,()=>.88,MAT,ribbed);
-    overlay(kit,between(D,7),range(-1.64,-1.48,4),zero,one,MAT,{...ribbed,steps:4});overlay(kit,between(D,6),range(-1.64,-1.48,4),()=>.55,one,MAT,{...ribbed,steps:2});
+    overlay(kit,between(D,7),range(-1.76,-1.46,6),zero,one,MAT,{...ribbed,steps:7});overlay(kit,between(D,6),range(-1.76,-1.46,6),()=>.30,one,MAT,{...ribbed,steps:3});
     // The seam of the hatch the seat stands on, and two dark flashes aft.
     const flank=between(D,6),high=(x,y)=>{const a=flank(x,0)[1],b=flank(x,1)[1];return clamp((y-a)/(b-a),0,1);};
     overlay(kit,flank,range(0,.30,6),x=>high(x,mix(.250,.384,x/.30))-.010,x=>high(x,mix(.250,.384,x/.30))+.010,'#6f7778',{raise:.0025,steps:1});
@@ -234,8 +246,8 @@
     const inner=overlay(carbon,between(D,3),sill,zero,x=>.60*Math.min(ramp(.05,.21)(x),ramp(.80,.66)(x)),CARBON,{raise:.006,steps:1});
     for(let i=0;i<sill.length-1;i++)for(const side of [-1,1])carbon.quad(...across(side,[outer[i].at(-1).p,outer[i+1].at(-1).p,inner[i+1][0].p,inner[i][0].p]),CARBON);
     // The rail across the stern, on two struts.
-    const rail=range(-1,1,16).map(t=>({x:-1.365+.115*t*t,y:.352-.006*t*t,z:.375*t,w:.030*(1-.35*Math.abs(t))})),ring=p=>[[-1,.010],[1,.014],[1.05,-.008],[-1.05,-.012]].map(([a,b])=>[p.x+a*p.w,p.y+b,p.z]);
-    for(let i=0;i<rail.length-1;i++)wall(carbon,ring(rail[i]),ring(rail[i+1]),CARBON);
+    pipe(kit,range(-1,1,16).map(t=>[-1.365+.115*t*t,.352-.006*t*t,.375*t]),.021,GEL,{sides:8,steps:0});
+    pipe(kit,range(-.55,.55,8).map(t=>[-1.365+.115*t*t,.352-.006*t*t,.375*t]),.0245,RUBBER,{sides:8,steps:0});
     for(const side of [-1,1]){
       const strut=z=>[[-1.43,.226,z-.022],[-1.37,.236,z-.022],[-1.34,.345,z+.006],[-1.39,.345,z+.006]],back=strut(.112).map(p=>[p[0],p[1],p[2]*side]);slab(kit,across(side,strut(.142)),side>0?back:back.reverse(),DARK);
       soft(kit,-1.30,.312,side*.300,.09,.035,.10,DARK,{r:.012});
@@ -252,21 +264,43 @@
       const drop=p=>[p[0]+.012,y-.075,p[2]];for(let j=0;j<5;j++)face_(drop(lid[0][j]),drop(lid[0][j+1]),lid[0][j+1],lid[0][j]);
       for(let i=0;i<2;i++)face_(drop(lid[i][5]),[lid[i+1][5][0],y-.030-.02*i,lid[i+1][5][2]],lid[i+1][5],lid[i][5]);
       for(const z of [.418,.492]){const x=-1.822,h=y-.040,q=side*z;
-        metal.place(new T.CylinderGeometry(.035,.035,.070,22,1,true),STEEL,x,h,q,0,0,Math.PI/2);kit.place(new T.CylinderGeometry(.031,.031,.068,22,1,true).scale(-1,1,1),'#0b0c0d',x,h,q,0,0,Math.PI/2);
-        metal.place(new T.TorusGeometry(.033,.0032,6,24),'#eef2f3',x-.035,h,q,0,Math.PI/2,0);kit.place(new T.CylinderGeometry(.032,.032,.004,18),'#050606',x+.022,h,q,0,0,Math.PI/2);}
-      // The fin that hangs outside the chine aft, held by four bolts, and its lead.
-      const out=x=>side_(x,.06)+.030,flat=(list,z)=>list.map(([x,h])=>[x,h,out(x)+z]).reverse(),fin=[[-.90,.086],[-1.43,.084],[-1.575,-.118],[-1.42,-.128],[-1.02,-.058]],lead=[[-.74,.082],[-.902,.084],[-1.018,-.052],[-.95,-.030]];
-      plate(kit,flat(fin,0),flat(fin,-.012),'#2b3134');plate(carbon,flat(lead,-.006),flat(lead,-.022),CARBON);
-      for(const x of [-1.02,-1.14,-1.26,-1.38])metal.ball(x,.032,side*(out(x)+.001),.012,.012,.006,STEEL,8);
+        metal.place(new T.CylinderGeometry(.035,.035,.070,16,1,true),STEEL,x,h,q,0,0,Math.PI/2);kit.place(new T.CylinderGeometry(.031,.031,.068,16,1,true).scale(-1,1,1),'#0b0c0d',x,h,q,0,0,Math.PI/2);
+        metal.place(new T.TorusGeometry(.033,.0042,6,16),'#eef2f3',x-.035,h,q,0,Math.PI/2,0);kit.place(new T.CylinderGeometry(.032,.032,.004,18),'#050606',x+.022,h,q,0,0,Math.PI/2);}
+      // The sponson outside the chine aft: a rounded blade held by four bolts.
+      const out=x=>side_(x,.06)+.030,upper=straight([[-1.575,-.075],[-1.43,.084],[-.90,.086]]),lower=straight([[-1.575,-.122],[-1.42,-.130],[-1.02,-.062],[-.90,.078]]);
+      sweep(kit,range(-1.575,-.90,14).map((x,i)=>{const h=upper(x),l=lower(x),m=(h+l)/2,z=out(x),k=i===0||i===14?.35:1;
+        return [[x,h,z-.014],[x,h-.006,z+.022*k],[x,mix(m,h,.25),z+.034*k],[x,mix(m,l,.25),z+.034*k],[x,l+.006,z+.022*k],[x,l,z-.014]].map(p=>[p[0],p[1],p[2]*side]);}),'#2b3134',side<0);
+      pipe(kit,[[-.74,.074],[-.90,.078],[-1.02,-.056],[-1.20,-.092],[-1.42,-.124]].map(([x,h])=>[x,h,side*(out(x)+.018)]),.009,RUBBER,{sides:6,steps:3,round:.05});
+      for(const x of [-1.02,-1.14,-1.26,-1.38])metal.ball(x,.032,side*(out(x)+.033),.011,.011,.006,STEEL,6);
       // An eye for a line, and the drain.
-      metal.place(new T.TorusGeometry(.017,.0045,6,14),STEEL,-1.772,.040,side*.27);kit.place(new T.CylinderGeometry(.014,.016,.016,10),'#2b2f31',-.62,.085,side*(side_(-.62,.085)+.004),Math.PI/2);
+      soft(kit,-1.806,.040,side*.27,.014,.050,.062,DARK,{r:.006,seg:3});metal.place(new T.TorusGeometry(.019,.0055,6,12),STEEL,-1.822,.034,side*.27);kit.place(new T.CylinderGeometry(.014,.016,.016,10),'#2b2f31',-.62,.085,side*(side_(-.62,.085)+.004),Math.PI/2);
     }
-    metal.place(new T.TorusGeometry(.020,.0055,7,16),STEEL,1.70,mix(L.keel(1.70),L.chineY(1.70),.55),0,0,0,0,1.2,1,1);
+    const eye=mix(L.keel(1.70),L.chineY(1.70),.55);soft(kit,1.694,eye,0,.030,.062,.052,DARK,{r:.012,seg:3});metal.place(new T.TorusGeometry(.022,.0062,7,14),STEEL,1.713,eye,0,0,0,0,1.2,1,1);
+    // The boarding step, folded down on its two hinges under the stern.
+    for(const z of [-.215,-.065]){soft(kit,-1.812,.085,z,.032,.040,.030,DARK,{r:.008,seg:3});metal.ball(-1.830,.085,z,.006,.009,.009,STEEL,6);}
+    pipe(metal,[[-1.822,.085,-.215],[-1.868,.000,-.215],[-1.868,.000,-.065],[-1.822,.085,-.065]],.010,ALLOY,{sides:7,round:.035,steps:3,caps:false});
+    soft(kit,-1.868,.004,-.140,.052,.022,.130,RUBBER,{r:.009,seg:3});for(const z of [-.18,-.14,-.10])soft(kit,-1.868,.017,z,.044,.006,.012,RIB,{r:.003,seg:3});
+    // The rubber strip where the deck meets the hull, round the stern too.
+    const bond=[-1.80,...range(-1.60,1.20,16),...range(1.30,1.86,7)].map(x=>D.section(x)[2]);
+    for(const side of [-1,1])pipe(kit,bond.map(p=>[p[0],p[1]-.004,(p[2]+.002)*side]),.0125,RUBBER,{sides:6,steps:0});
+    pipe(kit,[-1,1].map(side=>{const p=bond[0];return [p[0]-.002,p[1]-.004,p[2]*side];}),.0125,RUBBER,{sides:6,caps:false});
     // Inlet with its grate, ride plate, and the end of the pump.
-    const inlet=L.keel(-1.05);kit.box(-1.05,inlet+.012,0,.42,.012,.150,'#060707');for(let i=-3;i<=3;i++)metal.box(-1.05,inlet+.002,i*.020,.42,.010,.006,ALLOY);
+    const inlet=L.keel(-1.05);kit.box(-1.05,inlet+.012,0,.42,.012,.150,'#060707');for(let i=-3;i<=3;i++)pipe(metal,[[-1.26,inlet+.008,i*.020],[-1.20,inlet-.002,i*.020],[-.90,inlet-.002,i*.020],[-.84,inlet+.008,i*.020]],.0045,ALLOY,{sides:5,steps:0,caps:false});for(const x of [-1.27,-.83])soft(kit,x,inlet+.006,0,.040,.014,.170,'#2a2e30',{r:.006,seg:3});
     soft(kit,-1.555,-.262,0,.46,.014,.300,'#2a2e30',{r:.006});for(const side of [-1,1]){kit.box(-1.555,-.236,side*.146,.44,.045,.010,'#1c1f20');for(const x of [-1.36,-1.56,-1.74])metal.drum(x,-.2705,side*.115,.007,.003,STEEL);}
     kit.place(new T.CylinderGeometry(.088,.098,.10,24),'#3a4043',-1.775,-.13,0,0,0,Math.PI/2);metal.place(new T.CylinderGeometry(.072,.086,.07,24,1,true),'#aab1b3',-1.80,-.13,0,0,0,Math.PI/2);
     for(let i=0;i<6;i++){const a=i*Math.PI/3;metal.ball(-1.826,-.13+.082*Math.sin(a),.082*Math.cos(a),.007,.007,.007,STEEL,6);}
+  }
+
+  // A mirror on each side of the hood, on a short stalk.
+  function mirrors(T,kit,gloss,metal){
+    for(const side of [-1,1]){
+      pipe(kit,[[.93,.625,side*.155],[.890,.682,side*.225],[.868,.706,side*.285]],.019,DARK,{sides:7,round:.04,steps:3,caps:false});
+      // A rounded wing of a housing, its glass facing aft and a little in.
+      const m=new T.Matrix4().makeRotationY(-side*.30).setPosition(.864,.718,side*.335),put=(k,g,color)=>k.add(g,color,m);
+      put(gloss,new T.SphereGeometry(1,16,10,0,Math.PI*2,0,Math.PI).rotateZ(-Math.PI/2).scale(.052,.043,.098),DARK);
+      put(kit,new T.TorusGeometry(1,.09,4,20).rotateY(Math.PI/2).scale(.010,.033,.080).translate(-.044,0,0),RUBBER);
+      put(metal,new T.CircleGeometry(1,20).rotateY(-Math.PI/2).scale(1,.033,.080).translate(-.0525,0,0),'#aebcc4');
+    }
   }
 
   // The gauge behind the windscreen: across, up its face, and out to the rider.
@@ -292,23 +326,24 @@
      on the post it turns about. */
   function bars(scene,T,mats){
     const Kit=global.SailingBoatDetails.Kit,kit=new Kit(T),carbon=new Kit(T),{x,y,z}=HELM.grip,inner=[x+.022,y-.006,.232],outer=[x-.022,y+.006,.392];
-    kit.rod([.625,.735,0],[.582,.832,0],.030,DARK,14,.024);soft(kit,.590,.806,0,.070,.070,.086,DARK,{r:.016,rz:HELM.post.lean});
+    kit.rod([.625,.735,0],[.582,.832,0],.030,DARK,14,.024);soft(kit,.590,.806,0,.096,.074,.130,DARK,{r:.032,rz:HELM.post.lean});
     for(const s of [-1,1])kit.rod([.612,.752,s*.034],[.578,.838,s*.046],.010,DARK,8);
     // The hooded screen in the middle: across, up its face, and out to the rider.
-    const at=(a,b,w)=>[.560+.785*b-.620*w,.866+.620*b+.785*w,a],ring=(kx,ky,w)=>[[-.112,-.020],[-.080,-.052],[.080,-.052],[.112,-.020],[.112,.020],[.074,.056],[-.074,.056],[-.112,.020]].map(([a,b])=>at(a*kx,b*ky,w));
-    const base=ring(.80,.70,-.050),low=ring(1.03,1.03,-.012),rim=ring(1,1,.012),lip=ring(.90,.86,.013),well=ring(.66,.62,-.012);
-    wall(kit,base,low,DARK);wall(carbon,low,rim,CARBON);wall(carbon,rim,lip,CARBON);wall(carbon,lip,well,CARBON);kit.quad(base[0],base[7],base[4],base[3],DARK);kit.quad(base[0],base[3],base[2],base[1],DARK);kit.quad(base[7],base[6],base[5],base[4],DARK);
+    const at=(a,b,w)=>[.560+.785*b-.620*w,.866+.620*b+.785*w,a],bezel=[[-.096,-.030],[-.078,-.046],[.078,-.046],[.096,-.030],[.096,.022],[.062,.047],[-.062,.047],[-.096,.022],[-.096,-.030]];
+    soft(kit,...at(0,0,-.040),.056,.112,.232,DARK,{r:.028,rz:-Math.atan2(.785,.620)});
+    pipe(carbon,bezel.map(([a,b])=>at(a,b,-.006)),.012,CARBON,{sides:8,round:.022,steps:3,caps:false});
+    const axis=new T.Vector3(0,1,0);
     for(const s of [-1,1]){
-      const S=p=>[p[0],p[1],p[2]*s],I=S(inner),O=S(outer),along=t=>I.map((v,k)=>mix(v,O[k],t));
-      // Flat arms from the screen out to the switches.
-      const a=[[.592,.878,.100],[.536,.842,.100],[.540,.822,.100],[.598,.856,.100]],b=[[.538,.906,.222],[.500,.892,.222],[.504,.876,.222],[.542,.888,.222]];
-      a.forEach((p,i)=>{const k=(i+1)%4;carbon.quad(...across(s,[p,a[k],b[k],b[i]]),CARBON);});
-      // Grip with its rubber rings and a weight at the end.
-      kit.rod(I,O,.0165,RUBBER,14);for(let i=1;i<12;i++)kit.rod(along(i/12),along(i/12+.018),.0182,'#0f1111',12);kit.rod(O,along(1.075),.0195,'#26292b',14);
+      const S=p=>[p[0],p[1],p[2]*s],I=S(inner),O=S(outer),run=new T.Vector3(...O).sub(new T.Vector3(...I)),long=run.length();
+      // Padded arms from the screen out to the switches.
+      pipe(kit,[[.590,.840,s*.040],[.556,.868,s*.130],I],.0175,'#1f2325',{sides:9,round:.06,caps:false});
+      // A rubber grip with a flange, a waist for the palm, ribs and an end weight.
+      const shape=[[0,0],[.027,0],[.027,.012],[.019,.020],[.021,.045],[.0185,.058],[.0205,.072],[.018,.085],[.0205,.099],[.0185,.112],[.021,.128],[.019,.152],[.022,.162],[.022,.170],[.017,.180],[0,.182]].map(([r,v])=>new T.Vector2(r,v*long/.170));
+      kit.add(new T.LatheGeometry(shape,12),RUBBER,new T.Matrix4().compose(new T.Vector3(...I),new T.Quaternion().setFromUnitVectors(axis,run.normalize()),new T.Vector3(1,1,1)));
       // Switch housing, button, the lever ahead of the grip and its cable.
-      soft(kit,.522,.894,s*.226,.050,.040,.046,'#1f2325',{r:.010,ry:s*.27,rz:.5});soft(kit,.506,.914,s*.226,.022,.010,.026,ORANGE,{r:.004,ry:s*.27,rz:.62});
-      pipe(kit,[[.545,.896,s*.220],[.566,.890,s*.250],[.548,.892,s*.300],[.530,.896,s*.352]],.0052,'#2b2f31',{round:.03,sides:6});kit.ball(.530,.896,s*.352,.008,.008,.008,'#2b2f31',8);
-      pipe(kit,[[.530,.878,s*.214],[.570,.850,s*.170],[.590,.830,s*.080]],.0045,RUBBER,{round:.05,sides:6,caps:false});
+      soft(kit,.522,.894,s*.222,.062,.052,.050,'#1f2325',{r:.022,ry:s*.27,rz:.5});soft(kit,.505,.920,s*.222,.024,.012,.028,s<0?'#c8281f':ORANGE,{r:.006,ry:s*.27,rz:.62,seg:3});
+      pipe(kit,[[.545,.896,s*.220],[.566,.890,s*.250],[.548,.892,s*.300],[.530,.896,s*.352]],.0058,'#2b2f31',{round:.03,sides:6,steps:3});kit.ball(.530,.896,s*.352,.009,.009,.009,'#2b2f31',8);
+      pipe(kit,[[.530,.878,s*.214],[.570,.850,s*.170],[.590,.830,s*.080]],.0045,RUBBER,{round:.05,sides:5,steps:3,caps:false});
     }
     const group=new T.Group(),turn=new T.Group();group.position.set(HELM.post.x,HELM.post.y,0);group.rotation.z=HELM.post.lean;group.updateMatrix();group.add(turn);const back=group.matrix.clone().invert();
     const screen=new T.Mesh(face(T,[at(-.070,-.030,-.010),at(.070,-.030,-.010),at(.070,.030,-.010),at(-.070,.030,-.010)],0,.5),mats.screen);
@@ -332,9 +367,14 @@
     wall(kit,ring(.030,.082),ring(-.030,.078),'#4a5154');wall(kit,ring(-.030,.078),ring(-.270,.054),'#4a5154');wall(kit,ring(-.270,.054),ring(-.270,.044),ALLOY);wall(kit,ring(-.270,.044),ring(.020,.066),'#0a0b0c');
     for(const s of [-1,1]){kit.place(new T.CylinderGeometry(.013,.013,.022,12),ALLOY,0,s*.084,0);soft(kit,-.030,0,s*.084,.070,.034,.014,'#33393b',{r:.005});}
     kit.rod([.05,.03,.110],[-.05,.02,.092],.006,ALLOY,6);
-    // A hood on two arms, folded in flat facets, longer than it is wide.
+    kit.place(new T.TorusGeometry(.049,.007,6,18),STEEL,-.270,0,0,0,Math.PI/2,0);
+    soft(kit,.000,.010,.098,.040,.030,.022,'#33393b',{r:.008,seg:3});
+    for(const s of [-1,1])kit.ball(0,0,s*.098,.009,.009,.006,STEEL,6);
+    // A hood on two arms, its folds rounded off, longer than it is wide.
     const fold=[[-.030,.108],[-.168,.122],[-.274,.092],[-.314,.030],[-.302,-.040],[-.246,-.092]],row=(k,z,drop)=>fold.map(([x,y])=>[x*k,y*k-drop,z]),cut=[row(.80,-.128,.024),row(1,-.084,0),row(1,0,0),row(1,.084,0),row(.80,.128,.024)];
-    for(let i=0;i<cut.length-1;i++)for(let j=0;j<fold.length-1;j++)wrap.quad(cut[i+1][j],cut[i][j],cut[i][j+1],cut[i+1][j+1],CARBON);
+    const curved=cut.map(q=>bend(q,.045,3)),across_=curved[0].length,skin=new T.BufferGeometry(),index=[];
+    for(let i=0;i<curved.length-1;i++)for(let j=0;j<across_-1;j++){const a=i*across_+j,b=a+across_;index.push(b,a,a+1,b,a+1,b+1);}
+    skin.setAttribute('position',new T.Float32BufferAttribute(curved.flat(2),3));skin.setIndex(index);skin.computeVertexNormals();wrap.add(skin,CARBON);
     for(const s of [-1,1]){const edge=[[.026,-.026,.112],[.026,.020,.112],...cut.at(-1)],back=edge.map(q=>[q[0],q[1],(q[2]-.010)*s]);slab(shell,across(s,edge.slice().reverse()),s>0?back.reverse():back,DARK);shell.place(new T.CylinderGeometry(.015,.015,.022,12),ALLOY,.004,0,s*.116,Math.PI/2);}
     bucket.add(shell.build(mats.shell),weave(T,wrap.build(mats.hood)));steer.add(kit.build(mats.paint),bucket);scene.hull.add(trim);return {trim,steer,bucket};
   }
@@ -510,12 +550,15 @@
     const L=lines(),h=D.rail(-1.80)-.056,x=-1.30,c=L.chineY(x),w=L.chineZ(x),r=D.rail(x)-.012;
     return {pipes:[-.455,.455].map(z=>({x:-1.86,y:h,z})),tell:{x,y:.13,z:-mix(w,D.half(x)-.018,clamp((.13-c)/(r-c),-.35,1))-.012}};
   }
+  // The pump and engine under the seat buzz through hull and bars.
+  function shake(scene,s,f){f.bars.turn.rotation.x=global.TackShake.hull('jetski',scene,s,Math.abs(s.motor?.engines?.[0]?.rpm||0)).roll*1.4;}
   function update(scene,s,env){
     const f=scene.craft,m=s.motor||{},c=scene.model;
     scene.boatRoot.position.set(s.x,s.heave,-s.y);scene.heading.rotation.y=s.theta;scene.hull.rotation.set(s.heel,0,s.pitch||0,'ZXY');
     const dt=f.time!=null&&s.time>f.time&&s.time-f.time<.5?s.time-f.time:0;f.time=s.time;const ease=(now,to,tau)=>dt&&now!=null?now+(to-now)*(1-Math.exp(-dt/tau)):to;
     f.helm=ease(f.helm,(s.rudder||0)/c.rudderMax,.05);f.trim=ease(f.trim,m.trim||0,.12);f.bucket=ease(f.bucket,m.bucket??1,.06);
     f.bars.turn.rotation.y=-f.helm*HELM.turn;f.jet.steer.rotation.y=s.rudder||0;f.jet.trim.rotation.z=-f.trim;
+    shake(scene,s,f);
     // The bucket is up over the nozzle, half way, or right down across it.
     f.jet.bucket.rotation.z=.10-1.36*clamp((f.bucket+1)/2,0,1);
     for(const lamp of f.lamps)lamp.visible=!!m.lights;
@@ -533,10 +576,11 @@
   }
   // Fixed gear: matt parts and metal go into the shared kits.
   function fittings(kit,metal,scene){
-    const T=scene.T,{D,gloss,carbon,mats}=scene.craft.loose;seat(T,D,kit,gloss,carbon);trim(T,D,kit,metal,carbon);dash(T,kit,gloss,carbon);windscreen(scene,T,kit);
+    const T=scene.T,{D,gloss,carbon,mats}=scene.craft.loose;seat(T,D,kit,gloss,carbon);trim(T,D,kit,metal,carbon);dash(T,kit,gloss,carbon);mirrors(T,kit,gloss,metal);windscreen(scene,T,kit);
     const paint=gloss.build(mats.gloss),cover=weave(T,carbon.build(mats.carbon));paint.name='jetski-paint';cover.name='jetski-weave';scene.hull.add(paint,cover);
     // Hull and paint both darken where the sea wets them.
     scene.laserHullSurfaces.push(paint);scene.craft.loose=null;return {vane:false,vaneAt:[1,.40,0],vaneSize:.01};
   }
   global.TackJetski={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{jetski:global.TackJetski});
 })(globalThis);

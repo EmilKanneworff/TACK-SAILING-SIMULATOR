@@ -189,7 +189,7 @@ test('the cached heave search returns the same equilibrium as full water samplin
 
 test('the release depth and terrain grids preserve every computed sample', async () => {
   const { packed, loader } = bakeFields();
-  const modules = [require('../assets/archipelago'), require('../assets/sea-chart'), require('../assets/sea-depth-data'), require('../assets/archipelago-relief'),
+  const modules = [require('../assets/archipelago'), require('../assets/sea-chart'), require('../assets/sea-depth-data'), require('../assets/archipelago-relief'), require('../assets/outer-map-data'), require('../assets/outer-map'),
     require('../assets/simulation/terrain'), require('../assets/water-depth'), require('../assets/land-cover-data'),
     require('../assets/land-cover'), require('../assets/wind-field')];
   const world = { URL, DecompressionStream, Response, performance, self: { location: { href: 'http://localhost/assets/live-worker.js' } },
@@ -439,6 +439,18 @@ test('an opposing wave at the blade does not reverse helm input until the hull b
   for (let i = 0; i < 45; i++) P.updateHelm(state, right, field, fixedDt);
   assert.equal(state.helmFlowSign, -1);
   assert.ok(state.rudder < -.2);
+});
+
+test('the cruiser\'s wheel keeps the rudder on its side going astern, while a tiller dinghy turns the bow the way of the key', () => {
+  const { physics: P, createBoat, fixedDt } = createSimulation();
+  const right = { steer: 1 };
+  for (const [id, sign] of [['yacht', 1], ['laser', -1]]) {
+    const field = { boatId: id, speed: 0, direction: 0, gusts: 0, shelter: false, difficulty: 'hard' };
+    const state = createBoat(id, { theta: 0, vx: -1, vy: 0 }, field);
+    for (let i = 0; i < 90; i++) P.updateHelm(state, right, field, fixedDt);
+    assert.equal(state.helmFlowSign, sign, id);
+    assert.ok(state.rudder * sign > .2, `${id}: rudder ${state.rudder}`);
+  }
 });
 
 test('a reefed Laser can bear away in strong wind with independent rudder and sheet input', () => {

@@ -12,17 +12,22 @@
     boat:'M0-44C13-26 16-8 15 14L11 38H-11L-15 14C-16-8-13-26 0-44Z',
     cat:'M-21-42C-16-30-15-8-16 36H-26C-27-8-26-30-21-42ZM21-42C26-30 27-8 26 36H16C15-8 16-30 21-42ZM-16-14H16V-9H-16ZM-16 22H16V27H-16Z',
     ferry:'M-9-44H9C15-38 17-28 17-14V32C17 36 14 38 11 38H-11C-14 38-17 36-17 32V-14C-17-28-15-38-9-44ZM-10 4H10V28H-10Z',
+    faaborg3:'M-6-46H6L13-30L16-14V40H-16V-14L-13-30ZM-10-12H10V14H-10Z',
     rib:'M0-46C9-42 14-30 14-16V34C14 38 7 38 7 34H-7C-7 38-14 38-14 34V-16C-14-30-9-42 0-46ZM0-36C6-32 8-24 8-14V30H-8V-14C-8-24-6-32 0-36Z',
     gummi:'M0-44C9-36 15-24 15-10V34C15 38 9 38 9 34V-8C9-18 5-28 0-33C-5-28-9-18-9-8V34C-9 38-15 38-15 34V-10C-15-24-9-36 0-44Z',
     speedboat:'M0-46C9-37 14-26 15-10C15 8 14 24 11 38Q0 41-11 38C-14 24-15 8-15-10C-14-26-9-37 0-46ZM-10-14Q0-20 10-14V8H-10ZM-9 13H9V32H-9ZM0 13V32',
+    wakeboard:'M0-44C9-38 16-28 16-12V36H-16V-12C-16-28-9-38 0-44ZM-10-22Q0-30 10-22V-12H-10ZM-9 18H9V32H-9ZM-16 6H16',
+    racerkat:'M-16 40V-28Q-12-46-9-46Q-6-38-6-22Q0-28 6-22Q6-38 9-46Q12-46 16-28V40ZM-8 8H8V30H-8Z',
+    sportsfisker:'M0-46C10-36 17-22 17-6V40H-17V-6C-17-22-10-36 0-46ZM-11-14Q0-22 11-14V14H-11ZM-13 22H13V36H-13Z',
     minijet:'M0-40C10-38 16-30 16-16V36H-16V-16C-16-30-10-38 0-40ZM-10-6H10V24H-10Z',
     jetski:'M0-42C7-34 12-20 12-6V24L10 34H-10L-12 24V-6C-12-20-7-34 0-42ZM0-20C5-16 6-10 6-4V20C6 25-6 25-6 20V-4C-6-10-5-16 0-20ZM-11-8H11',
     mahogni:'M0-46C9-37 14-26 15-10C15 8 14 24 11 38Q0 41-11 38C-14 24-15 8-15-10C-14-26-9-37 0-46ZM-10-14Q0-20 10-14V8H-10ZM-9 13H9V32H-9ZM0 13V32',
     skiff:'M0-46C6-36 12-24 14-10H22Q25-10 25-7V29Q25 32 22 32H13L12 38H-12L-13 32H-22Q-25 32-25 29V-7Q-25-10-22-10H-14C-12-24-6-36 0-46ZM-9-4H9V38H-9Z',
+    '29er':'M0-46C7-34 13-22 16-6L20 4V32Q20 36 16 36H-16Q-20 36-20 32V4L-16-6C-13-22-7-34 0-46ZM-10-4H10V36H-10Z',
     windsurfer:'M0-44C8-41 14-30 16-14C18 6 16 26 11 38Q0 41-11 38C-16 26-18 6-16-14C-14-30-8-41 0-44Z'
   };
   // How far apart the rudders or the engines stand, and how far aft.
-  const HELMS={cat:[21,36],rib:[5,37],jetski:[0,34],gummi:[0,36],minijet:[0,36],speedboat:[5,36],mahogni:[5,35],windsurfer:[0,33],skiff:[0,38]};
+  const HELMS={cat:[21,36],rib:[5,37],jetski:[0,34],gummi:[0,36],minijet:[0,36],speedboat:[5,36],racerkat:[11,37],wakeboard:[0,37],mahogni:[5,35],sportsfisker:[7,37],windsurfer:[0,33],skiff:[0,38],'29er':[0,36]};
   const SVG=`<svg viewBox="-62 -62 ${VIEW} ${VIEW}" aria-hidden="true">
     <g class="hv-windarm"><path class="hv-wind" d="M0-46l-7.5-15h15z"/></g><path class="hv-hull"/>
     <path class="hv-good"/>
@@ -33,7 +38,9 @@
     <path class="hv-push"/><path class="hv-bow"/></svg>`;
   // Heeled further than this she sails better with a looser sheet, whatever the
   // sails alone would like. The foilers balance their heel in the air.
-  const UPRIGHT={laser:20/DEG,optimist:20/DEG,dinghy:28/DEG,yacht:28/DEG,skiff:9/DEG};
+  const UPRIGHT={laser:20/DEG,optimist:20/DEG,dinghy:28/DEG,yacht:28/DEG,folkboat:28/DEG,skiff:9/DEG,'29er':9/DEG};
+  // A boat's card may bring her own, under 'upright', in degrees.
+  for(const [id,deg] of Object.entries(global.SailingBoatCards?.table('upright')||{}))UPRIGHT[id]=deg/DEG;
 
   class HelmView{
     constructor(P,setText){
@@ -76,7 +83,7 @@
     /* `line` is the chosen sheet, `hands` whether the player hauls or eases it,
        and `reason` why it cannot be trimmed now.
        `shaft` is given under engine, and nothing about the sails is shown then. */
-    update(state,env,{line,trim,reason,hands,shaft=null,bow=0,board=null}){
+    update(state,env,{line,trim,reason,hands,shaft=null,bow=0,board=null,fresh=false}){
       const engine=shaft!=null,{setText}=this,words=board?'sail':engine;this.state=state;this.line=engine||reason!=null?null:line;
       if(this.engine!==words){
         this.engine=words;this.guide.clear();
@@ -86,9 +93,11 @@
           key.lastElementChild.textContent=word;key.setAttribute('aria-label',label);key.title=hold;
         });
       }
-      const range=this.line?this.range(state,env,line):null,say=range?this.advice(range,trim):null;
+      const range=this.line?this.range(state,env,line):null,advised=range?this.advice(range,trim):null;
+      // At the start the card does not say "Slæk": the sheet is as she was given it.
+      const hush=fresh&&advised<0,say=hush?null:advised;
       if(this.say!==say||this.card.dataset.trim==null){this.say=say;this.card.dataset.trim=say==null?'':say>0?'haul':say<0?'ease':'good';}
-      if(!engine)setText(this.word,reason??(say==null?'Fald af, så sejlet fylder':say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
+      if(!engine)setText(this.word,reason??(hush?'Skøde':say==null?(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05?'Hold roret, båden drejer':'Fald af, så sejlet fylder'):say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
       // The hint stays until the player has moved a sheet.
       if(hands&&this.line)this.touched=true;
       if(!this.touched&&this.line)setText(this.hint,'Træk i '+(line!=='main'?'sejlet':this.P.configFor(state).rigidWing?'vingen':'bommen'));

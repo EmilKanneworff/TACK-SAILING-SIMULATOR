@@ -19,8 +19,7 @@ async function board(page) {
     // The bollards of the harbours stand where the map has a quay, so this berth brings its own two.
     const near = SailingWorld.mooringsNear;
     SailingWorld.mooringsNear = (x, y) => Math.hypot(x, y + 13000) < 30 ? [-1, 1].map(ferry => ({ x: -3.8 + Math.sin(-1) * ferry * 3.4, y: -12994 - Math.cos(-1) * ferry * 3.4, height: 1.64, ferry })) : near(x, y);
-    const pick = document.getElementById('introBoat');
-    pick.value = 'ferry'; pick.onchange();
+    document.querySelector('#boatPicker [data-boat="ferry"]').click();
   });
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.motor?.moored);
@@ -35,9 +34,9 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
   await expect(page.locator('#gearDials [data-dial=ramp]')).toBeVisible();
   await expect(page.locator('#sheetControl')).toBeHidden();
   await expect.poll(async () => (await motor(page)).passengers, { timeout: 15000 }).toBeGreaterThan(1);
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyF'); await page.keyboard.press('Digit4');
   await expect.poll(async () => (await motor(page)).ramp, { timeout: 25000 }).toBe(0);
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('Digit5');
   await expect.poll(async () => (await motor(page)).moored).toBe(null);
   await page.locator('#haulKey').hover();
   await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up();
@@ -52,24 +51,33 @@ test('the ferry starts at the quay and leaves on the bridge controls', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('power ahead lets go the lines, raises the ramp and takes her out against the wind', async ({ page }) => {
+test('power ahead at the quay only says what to do first; the player casts off, then she goes out', async ({ page }) => {
   await board(page);
   const from = await page.evaluate(() => [SAILING_GAME.state.x, SAILING_GAME.state.y]);
   // Her two lines are ropes like those of the other boats, and hang from her to the quay.
   const lines = () => page.evaluate(() => { let n = 0; SAILING_GAME.scene.scene.traverse(o => { if (o.name === 'mooring-line' && o.visible) n++; }); return n; });
   expect(await lines()).toBe(2);
+  // The lever alone never casts off or raises the ramp (owner, 29 Dec): it says how.
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowUp');
-  await expect.poll(async () => (await motor(page)).moored).toBe(null);
-  await expect(page.locator('[data-toggle="moor"]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#toast')).toContainText(/først \(F [45]\)/);
+  await page.waitForTimeout(1000);
+  expect((await motor(page)).moored).not.toBe(null);
+  expect(await lines()).toBe(2);
+  await page.keyboard.press('KeyN');
+  // Ramp up and lines in by hand, and then she goes.
+  await page.keyboard.press('KeyF'); await page.keyboard.press('Digit4');
   await expect.poll(async () => (await motor(page)).ramp, { timeout: 25000 }).toBe(0);
-  const way = await page.evaluate(([x, y]) => Math.hypot(SAILING_GAME.state.x - x, SAILING_GAME.state.y - y), from);
-  expect(way).toBeGreaterThan(4);
+  await page.keyboard.press('Digit5');
+  await expect.poll(async () => (await motor(page)).moored).toBe(null);
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowUp');
+  await expect.poll(async () => page.evaluate(([x, y]) => Math.hypot(SAILING_GAME.state.x - x, SAILING_GAME.state.y - y), from), { timeout: 25000 }).toBeGreaterThan(4);
   expect(await lines()).toBe(0);
 });
 
 test('the lever stops at neutral, and sailing boats keep their own dock', async ({ page }) => {
   await board(page);
-  await page.keyboard.press('KeyF'); await page.keyboard.press('KeyM');
+  for (const key of ['KeyF', 'Digit4', 'Digit5', 'Escape']) await page.keyboard.press(key);
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(700); await page.keyboard.up('ArrowUp');
   await page.keyboard.down('ArrowDown');
   await expect(page.locator('#bridgeOrder')).toContainText('Neutral');
@@ -87,7 +95,7 @@ test('the lever stops at neutral, and sailing boats keep their own dock', async 
 test('the lever runs smoothly in per cent, and the brake brings her to rest by herself', async ({ page }) => {
   test.setTimeout(120000);
   await board(page);
-  await page.keyboard.press('KeyF'); await page.keyboard.press('KeyM');
+  for (const key of ['KeyF', 'Digit4', 'Digit5', 'Escape']) await page.keyboard.press(key);
   const lever = await page.evaluate(() => {
     const bridge = Object.create(TackFerryBridge.prototype), dt = 1 / 60, seen = [];
     Object.assign(bridge, { order: { throttle: 0 }, taps: [1], held: new Set(), leverHeld: 0 });
@@ -121,7 +129,7 @@ test('the ferry starts made fast in Faaborg, in a chosen harbour at its quay, an
   await page.addInitScript(() => localStorage.setItem('fri-vind.settings.v3', JSON.stringify({ personal: { startLocation: { x: -1500, y: -2420, mapVersion: '' } } })));
   await page.goto('http://127.0.0.1:34177');
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'ferry'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="ferry"]').click(); });
   await page.click('#startButton');
   const place = () => page.evaluate(() => {
     const s = SAILING_GAME.state, b = SailingFerry.berths().find(b => b.id === s.motor.moored);

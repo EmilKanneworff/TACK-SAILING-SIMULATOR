@@ -5,7 +5,7 @@
   'use strict';
   const clamp=(n,low,high)=>Math.max(low,Math.min(high,n));
   // What a smaller or turned window must not push the chart onto.
-  const KEEP_CLEAR='#sailingDock,#slimDock,#launchPanel,#touchHelm,.key-line,#hud .tools button';
+  const KEEP_CLEAR='#sailingDock,#slimDock,#launchPanel,#touchHelm,.key-line,.away-hud,#hud .tools button';
   const GAP=8;
   class MapPlace{
     constructor({card,grip,fold,kept,keep,folded,keepFolded,changed,done}){
@@ -105,4 +105,97 @@
     }
   }
   global.TackMapPlace=MapPlace;
+})(globalThis);
+
+/* The sea chart to the true scale. The world is built at a quarter of the real
+   distances over open water and full size round the harbours, and drawn that way
+   the chart came out squeezed and swollen next to a real map. Only the drawing
+   changes: the chart's view is kept in chart points (ArchipelagoData.chartPoint),
+   boats and marks are moved to theirs as they are drawn, and a tap is taken back
+   to its place in the world. */
+(function(global){
+  'use strict';
+  const Chart=global.SailingMap,map=global.ArchipelagoData;
+  if(!Chart||!map?.chartPoint||Chart.prototype.trueScale)return;
+  const proto=Chart.prototype,{draw,fitCourse,fitArea,_zoomStatic:zoomStatic,_drawCoast:drawCoast,_drawFurniture:drawFurniture}=proto;
+  // The coasts and the harbours are drawn from the same points every time.
+  const known=new WeakMap();
+  const sheet=p=>{
+    let q=known.get(p);
+    if(!q||q.wx!==p.x||q.wy!==p.y)known.set(p,q={...map.chartPoint(p.x,p.y),wx:p.x,wy:p.y});
+    return q;
+  };
+  // Chart points per world metre: 1 on open water, a quarter in a harbour.
+  // Held between a harbour and open water: some rings round a harbour are far
+  // more squeezed, and the zoom must not follow them.
+  const size=p=>{const a=map.chartPoint(p.x-5,p.y),b=map.chartPoint(p.x+5,p.y);return Math.max(map.horizontalScale,Math.min(1,Math.hypot(b.x-a.x,b.y-a.y)/10));};
+  Object.assign(proto,{
+    trueScale:true,
+    worldToScreen(p,view=this.view){const c=this._centre(),q=sheet(p);return {x:c.x+(q.x-view.x)*view.scale,y:c.y-(q.y-view.y)*view.scale};},
+    screenToWorld(p,view=this.view){const c=this._centre();return map.chartPlace(view.x+(p.x-c.x)/view.scale,view.y-(p.y-c.y)/view.scale);},
+    draw(){
+      const s=this.state;
+      // Following, the boat stays in the middle, and near a harbour the chart
+      // comes in closer.
+      if(this.mode==='follow'&&Number.isFinite(s?.x)&&Number.isFinite(s?.y)){
+        const q=map.chartPoint(s.x,s.y);
+        this.view.x=this.goal.x=q.x;this.view.y=this.goal.y=q.y;
+        // Only the change is applied, so the player's own zoom stays.
+        const near=1/Math.sqrt(size(s));
+        this.goal.scale=Math.min(this.maxScale,this.goal.scale*near/(this._near||1));this._near=near;
+      }
+      draw.call(this);
+    },
+    fitCourse(course,immediate=true){
+      const goal=this.goal;
+      this._near=null;
+      fitCourse.call(this,course,immediate);
+      if(this.goal===goal||this.mode!=='course')return;
+      // The fit was made in the world. Move it to the chart and scale it there.
+      const centre={x:this.goal.x,y:this.goal.y},k=size(centre);
+      this.fitScale=Math.min(this.maxScale,this.fitScale/k);
+      this.goal={...map.chartPoint(centre.x,centre.y),scale:this.fitScale};
+      if(immediate)this.view={...this.goal};
+      draw.call(this);
+    },
+    fitArea(){
+      const b=global.SailingWorld?.bounds;if(!b)return;
+      const low=map.chartPoint(b.minX,b.minY),high=map.chartPoint(b.maxX,b.maxY),p=this._plot();
+      fitArea.call(this);
+      this.fitScale=Math.min((p.right-p.left-32)/(high.x-low.x),(p.bottom-p.top-32)/(high.y-low.y));
+      this.goal={x:(low.x+high.x)/2,y:(low.y+high.y)/2,scale:Math.max(.003,Math.min(10,this.fitScale))};
+      this.view={...this.goal};this.draw();
+    },
+    // Lakes and the names of places, over the land.
+    _drawCoast(p=this._plot()){
+      drawCoast.call(this,p);
+      const c=this.ctx,view=this.view,centre=this._centre(),quarter=map.horizontalScale;
+      c.beginPath();
+      for(const lake of global.SeaChart?.lakes||[]){
+        lake.forEach((q,i)=>{
+          const x=centre.x+(q.x*quarter-view.x)*view.scale,y=centre.y-(q.y*quarter-view.y)*view.scale;
+          if(i)c.lineTo(x,y);else c.moveTo(x,y);
+        });
+        c.closePath();
+      }
+      c.fillStyle='#0b2b36';c.fill();
+      if(view.scale>.12)for(const mark of global.SailingWorld?.LANDMARKS||[]){
+        if(mark.kind!=='name')continue;
+        const q=this.worldToScreen(mark);
+        if(q.x>p.left+15&&q.x<p.right-15&&q.y>p.top+10&&q.y<p.bottom-10)this._queueLabel(mark.name,q,'#dce5cd',10);
+      }
+    },
+    // The scale bar measures real metres: a chart point is four of them.
+    _drawFurniture(){
+      const {view}=this;
+      this.view={...view,scale:view.scale*map.horizontalScale};
+      try{drawFurniture.call(this);}finally{this.view=view;}
+    },
+    // Every zoom passes here: its anchor is taken from the world to the chart.
+    _zoomStatic(){
+      const a=this.zoomAnchor;
+      if(a&&!a.onChart)this.zoomAnchor={screen:a.screen,world:map.chartPoint(a.world.x,a.world.y),onChart:true};
+      zoomStatic.call(this);
+    }
+  });
 })(globalThis);

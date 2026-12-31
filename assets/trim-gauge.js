@@ -11,7 +11,7 @@
   const top=()=>{const p=global.SailingBoats?.get?.(global.SAILING_GAME.state.boatId)?.propulsion?.trim;return p&&p.tilt>p.out?p.tilt:0;};
   const free=m=>{const s=global.SAILING_GAME.state;return Math.abs(m.order||0)<=.3&&s.vx*Math.cos(s.theta)+s.vy*Math.sin(s.theta)<=6;};
   const lifted=m=>!!range&&m.trim/DEG>range.out+.5;
-  const why=m=>!top()?'':lifted(m)?'Motoren er vippet op. J sænker den':free(m)?'':'Helt op kræver lavt gas og under 12 knob';
+  const why=m=>!top()?'':lifted(m)?'Motoren er vippet op. U sænker den':free(m)?'':'Helt op kræver lavt gas og under 12 knob';
 
   function build(){
     const p=document.createElement('div');p.className='trim-popup';p.hidden=true;
@@ -31,15 +31,16 @@
     $('p').textContent=reason;$('p').hidden=!reason;
     popup.dataset.way=way;popup.classList.toggle('tilts',!!most);popup.classList.toggle('lifted',up);
   }
-  // It stands while the trim moves or is ordered, and as long as they are tilted up.
+  // It stands while the player trims or tilts, and a moment after. The automatic trims all the time under way, so its own small
+  // moves do not bring the picture up: the dial shows them.
   function frame(){
     requestAnimationFrame(frame);
     const at=range&&dial(),m=motor(),t=performance.now();
     if(!at||!m){last=null;if(popup)popup.hidden=true;return;}
     const deg=m.trim/DEG;
-    if(last!=null&&Math.abs(deg-last)>.01){way=Math.sign(deg-last);moving=t;}else if(t-moving>250)way=0;
+    if(last!=null&&Math.abs(deg-last)>.01&&!m.trimAuto){way=Math.sign(deg-last);moving=t;}else if(t-moving>250)way=0;
     last=deg;
-    const show=!!at.getClientRects().length&&(moving&&t-moving<1600||!!now().button||!!now().run||lifted(m));
+    const show=!!at.getClientRects().length&&(moving&&t-moving<1600||!!now().button||!!now().run);
     popup??=build();popup.hidden=!show;if(!show)return;
     paint(m);
     const a=at.getBoundingClientRect(),dock=document.getElementById('sailingDock').getBoundingClientRect();

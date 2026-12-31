@@ -9,11 +9,11 @@
     help:{eyebrow:'Daycruiser 21',title:'Gas. Rat. Fart.',intro:'En daycruiser på 6,30 meter med kahyt, plads til syv og en V6 på 220 hk indenbords med hækaggregat. Den når cirka 38 knob.',keys:[
       ['↑ / ↓','Skub gashåndtaget frem eller tilbage. Det bliver, hvor du slipper det, og standser i neutral.'],
       ['← / →','Drej rattet. Motoren drejer med. 0 retter rattet op.'],
-      ['U / J','Vip motoren helt op / helt ned med ét tryk.'],
+      ['U','Vip motoren helt op af vandet eller helt ned med ét tryk. J sænker den også.'],
       ['Shift + ↑ / ↓','Fintrim motoren ud / ind, så længe du holder.'],
       ['O','Auto-trim til og fra.'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
-      ['M','Fortøj ved en bro, eller kast los.'],
+      ['H, så 4–6','Fortøj ved en bro, eller kast los.'],
       ['L · T','Lanterner · Horn']],tips:[
       ['Kom op at plane.','Giv fuld gas. Stævnen løfter sig, og efter cirka 8 sekunder planer båden ved 20 knob.'],
       ['Sving.','V-bunden bider sig fast, og båden lægger sig indad. Ved fuld fart bliver svinget stort, så tag gassen af først.'],
@@ -31,7 +31,7 @@
       if(m.wetArea<.4&&way>12)return ['Båden er i luften','Hold rattet lige, til hun lander',false];
       if(gas&&gas*m.shaft<0)return ['Gearet skifter','Motoren går gennem frigear først',false];
       if(!gas)return Math.abs(way)<.6?['Båden ligger stille','Giv frem med ↑ · styr med ← og →',false]:['Båden glider','Motoren er i frigear. Tryk Brems (X) for at standse',false];
-      if(trim>14.5)return ['Motoren er vippet op','Tryk J, så går den ned i vandet',false];
+      if(trim>14.5)return ['Motoren er vippet op','Tryk U, så går den ned i vandet',false];
       if(gas<0)return ['Bakker','Styr med ← og → · motoren trækker agterenden med',false];
       if(way<6&&gas<.2)return ['Havnefart','Så langsomt laver båden næsten ingen bølger',false];
       if(way<19)return gas<.3?['Stævnen løfter sig','Giv mere gas for at komme op at plane',false]:['På vej op at plane','Hold gassen. Stævnen falder igen, når båden planer',false];

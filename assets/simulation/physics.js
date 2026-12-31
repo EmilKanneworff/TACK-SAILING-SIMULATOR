@@ -20,9 +20,9 @@ if(!SEA)throw Error('Havet er ikke indlæst.');
 const PI=Math.PI,DEG=PI/180,EPS=1e-8,CONFIG=B.get('laser');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),wrap360=x=>((x%360)+360)%360;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
-const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;const guests=s?.guests&&root.TackGuests.aboard(s);return guests?root.TackGuests.load(c,guests):c;};
+const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;if(c.ballast&&s?.wakeBallast)c=B.ballasted(c,s.wakeBallast/c.ballast.max);const guests=s?.guests&&root.TackGuests.aboard(s);if(guests)c=root.TackGuests.load(c,guests);return s?.ashore?B.ashore(c):c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
-const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:root.SailingFerry;
+const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:c.azimuth?root.SailingAzimuth:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
   // Each train has two shapes. The first is the original reference sea, still
   // used by dimensionless physics probes. The managed one is the sea a player
@@ -191,28 +191,37 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   }
   const openWind=root.TackFieldSamplers?.wind??root.SailingWind.at;
   // `lee` lists the sails to windward that take some of the wind.
-  const windAt=(x,y,time,env,z)=>{const w=openWind(x,y,time,env,z);return env?.lee?.length?root.SailingCloth.inLee(w,env.lee,x,y,z??2,time):w;};
+  const windAt=(x,y,time,env,z)=>{let w=openWind(x,y,time,env,z);if(env?.lee?.length)w=root.SailingCloth.inLee(w,env.lee,x,y,z??2,time);
+    // A rotor near (rotor-wash.js) blows on everything but the craft that carries it.
+    return washed(env,time)?root.TackRotorWash.wind(w,x,y,z??2,time):w;};
+  const washed=(env,time)=>!env?.noWash&&root.TackRotorWash?.sources.size>0&&root.TackRotorWash.live(time);
+  // The water the hulls have made, with a rotor's on it.
+  const feltWater=(env,time)=>washed(env,time)?root.TackRotorWash.join(env?.hullWater,time):env?.hullWater;
   const injectedWater=root.TackFieldSamplers?.water;
   const seaAt=injectedWater??analyticWaveAt;
   // The sea with the waves and currents of the hulls on it (boat-water.js).
   // `env.hullWater` reads them for one boat, and is absent where there are none.
   const waveAt=(x,y,time,env,depth,...rest)=>{
-    const sea=seaAt(x,y,time,env,depth,...rest),hulls=env?.hullWater?.(x,y);
+    const sea=seaAt(x,y,time,env,depth,...rest),hulls=feltWater(env,time)?.(x,y);
     return hulls?root.SailingBoatWater.add(sea,hulls):sea;
   };
-  const waveHeightAt=(x,y,time,env,depth)=>(injectedWater
-    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?.(x,y)?.height??0);
+  const waveHeightAt=(x,y,time,env,depth)=>{
+    const hulls=feltWater(env,time);
+    return (injectedWater?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(hulls?hullRise(hulls,x,y):0);
+  };
+  // How much higher the water stands for the hulls' waves.
+  function hullRise(hulls,x,y){return hulls.height?hulls.height(x,y):hulls(x,y)?.height??0;}
   function withHulls(water,hulls){
     if(!water||!(hulls.water.crest>0||hulls.water.streams.some(c=>c.live)))return water;
     const {add}=root.SailingBoatWater;
     const wet=(sample,x,y)=>{const w=hulls(x,y);return w?add(sample,w):sample;};
-    const height=(x,y,t,field)=>water.height(x,y,t,field)+(hulls(x,y)?.height??0);
+    const height=(x,y,t,field)=>water.height(x,y,t,field)+hullRise(hulls,x,y);
     return {
       crest:water.crest+hulls.water.crest,
       cell:(x,y,t,field,depth)=>wet(water.cell(x,y,t,field,depth),x,y),
       sample:(x,y,t,field,depth)=>wet(water.sample(x,y,t,field,depth),x,y),
       height,
-      dry:(x,y,t,field,z)=>{const w=hulls(x,y);return w?height(x,y,t,field)<=z:water.dry(x,y,t,field,z);}
+      dry:(x,y,t,field,z)=>{const rise=hullRise(hulls,x,y);return rise?water.height(x,y,t,field)+rise<=z:water.dry(x,y,t,field,z);}
     };
   }
   const waveBands=new WeakMap(),openWater={v:1,dx:0,dy:0},openPath={v:0,dx:0,dy:0};
@@ -708,7 +717,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   let latest=null;
   function waterForInstant(time,env){
     if(injectedWater)return null;
-    const water=seaForInstant(time,env),hulls=env?.hullWater;
+    const water=seaForInstant(time,env),hulls=feltWater(env,time);
     return hulls?withHulls(water,hulls):water;
   }
   function seaForInstant(time,env){
@@ -990,6 +999,10 @@ function wettedGirth(perimeter,depthAt){
  }
  return {length,point:{x:perimeter[0].x,y:y/(length||1),z:z/(length||1)}};
 }
+// The hulls of a multihull, by how far each lies from the middle. A foiler's
+// are worked out in foils.js.
+const ONE_HULL=[0];
+const hullsOf=c=>c.kind!=='foiler'&&c.hullOffsets||ONE_HULL;
 function loadedWaterline(c){
  const {points}=hullSamples(c);
  let lo=c.deckY-c.hullDepth,hi=c.deckY;
@@ -1011,7 +1024,8 @@ function hullDragSamples(c){
   hullStart+(i+.5)*(hullEnd-hullStart)/sectionCount,1/sectionCount
  ]):resistanceStations.map(([station,share])=>[station*c.length,share]);
  let referenceArea=0;
- for(const [x,share] of stations){
+ const hulls=hullsOf(c);
+ for(const offset of hulls)for(const [x,share] of stations){
   const beam=B.halfBeamAt(c,x);
   const deck=B.deckAt(c,x),perimeter=[{x,y:deck,z:-beam}];
   for(const fraction of [-.93,-.69,-.40,0,.40,.69,.93]){
@@ -1019,10 +1033,11 @@ function hullDragSamples(c){
    perimeter.push({x,y:B.hullBottom(c,x,z),z});
   }
   perimeter.push({x,y:deck,z:beam});
+  if(offset)for(const p of perimeter)p.z+=offset;
   const levelGirth=wettedGirth(perimeter,p=>waterline-p.y).length;
   const length=share*(keelboat?hullEnd-hullStart:(c.referenceWaterline??c.length*.91));
   const levelWeight=smooth(-.07,.09,waterline-B.hullBottom(c,x,.38*beam)-c.hullDepth*.16);
-  sections.push({perimeter,share,length,girthScale:keelboat||c.residuary?length:share*levelWeight/(levelGirth||1)});
+  sections.push({perimeter,share:share/hulls.length,length,girthScale:keelboat||c.residuary?length:share*levelWeight/(levelGirth||1)});
   referenceArea+=levelGirth*length;
  }
  // The tuned coefficients refer to the entire upright wetted area.
@@ -1053,7 +1068,7 @@ function hullCrossflow(s,c,a,env,sections,rigFactor,waterInertia){
   const slopeF=surface.dx*a.fx+surface.dy*a.fy,slopeR=surface.dx*a.rx+surface.dy*a.ry;
   const depthY=slopeF*upAxis.f+slopeR*upAxis.r-upAxis.up;
   const depthZ=slopeF*sideAxis.f+slopeR*sideAxis.r-sideAxis.up;
-  const depthAt=point=>surface.depth+depthY*(point.y-centre.y)+depthZ*point.z;
+  const depthAt=point=>surface.depth+depthY*(point.y-centre.y)+depthZ*(point.z-centre.z);
   const girth=wettedGirth(perimeter,depthAt);
   if(girth.length>0)longitudinal.push({...girth.point,w:girth.length*girthScale});
   let lowest=centre,deepest=surface.depth,shallowest=surface.depth;
@@ -1101,7 +1116,11 @@ function hullWaveForce(c,u,froude,displacementDrag){
  if(c.residuary)return displacementDrag*Math.sign(u)*residuaryShare(c.residuary,froude)*c.mass*c.gravity/1000;
  const rise=c.hullWaveRise,speed=Math.abs(u);
  const waveDrag=displacementDrag*(c.hullWaveDrag*(.68+.32*smooth(.12,.44,froude))+(rise?rise.extra*smooth(rise.from,rise.to,froude):0));
- return waveDrag*u*speed**3;
+ // Past the hump of her own wave a hull driven harder no longer climbs a wall:
+ // the wave grows no longer than she is, and its drag rises no faster than the
+ // speed. Only a hull with that set ever gets there, on a bigger engine.
+ const past=c.hullWaveRelease&&froude>c.hullWaveRelease?(c.hullWaveRelease/froude)**3:1;
+ return waveDrag*u*speed**3*past;
 }
 // Total drag of the floating hull upright on flat water, along its own way.
 function hullDrag(model,u){
@@ -1242,7 +1261,7 @@ function hullWindage(s,c,a,env){
  let shape=topsides.get(c);
  if(!shape){
   const waterline=loadedWaterline(c),freeboard=c.deckY-waterline;
-  shape={front:.816*freeboard*(c.hullBeam??c.beam),side:.816*freeboard*c.length,
+  shape={front:.816*freeboard*(c.hullBeam??c.beam)*hullsOf(c).length,side:.816*freeboard*c.length,
    point:{x:(c.hullSections[0][0]+c.hullSections.at(-1)[0])/2,y:waterline+.66*freeboard,z:0}};
   topsides.set(c,shape);
  }
@@ -1482,7 +1501,10 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  // A sailor in the water or climbing the hull pushes on the sea, not on the
  // boat. Their weight still counts, but their movement gives it no speed.
  const own=configFor(s),adrift=own.sailboard||s.crewSwim>.02&&own.crewSlipAngle;
- const previous=adrift?null:s.massMotion,oldCg=adrift?cg:previous?.cg??s.hydro?.cg??cg;
+ // The helm gone ashore or back aboard moves the centre of mass at once. Nothing
+ // moved across the boat, so it is no movement and no momentum.
+ const switched=!s.massMotion?.ashore!==!s.ashore;
+ const previous=adrift||switched?null:s.massMotion,oldCg=adrift||switched?cg:previous?.cg??s.hydro?.cg??cg;
  const rate={x:(cg.x-oldCg.x)/dt,y:(cg.y-oldCg.y)/dt,z:(cg.z-oldCg.z)/dt};
  const axis=axes(s.theta),oldOffset=bodyOffset(s,oldCg),oldDrift=bodyOffset(s,previous?.rate??{x:0,y:0,z:0});
  const velocity=pointMotion(s,oldOffset,axis);
@@ -1554,19 +1576,19 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  s.vx=endVelocity.x-nextVelocity.x-nextDrift.f*nextAxis.fx-nextDrift.r*nextAxis.rx;
  s.vy=endVelocity.y-nextVelocity.y-nextDrift.f*nextAxis.fy-nextDrift.r*nextAxis.ry;
  s.heaveVelocity=endVelocity.z-nextVelocity.z-nextDrift.up;
- s.massMotion={cg,rate,inertia,internalMomentum:internal};
+ s.massMotion={cg,rate,inertia,internalMomentum:internal,...s.ashore&&{ashore:true}};
 }
 const hullCache=new Map();
 function hullSamples(model){
  const c=configFor(model);if(hullCache.has(c.id))return hullCache.get(c.id);
  const points=[],nx=c.hydroNx,nz=c.hydroNz,ny=c.hydroNy,x0=c.hullSections[0][0],x1=c.hullSections.at(-1)[0],dx=(x1-x0)/nx;
  let volume=0,outerVolume=0;
- for(let ix=0;ix<nx;ix++){
+ for(const offset of hullsOf(c))for(let ix=0;ix<nx;ix++){
   const x=x0+(ix+.5)*dx,w=B.halfBeamAt(c,x),dz=2*w/nz;
   for(let iz=0;iz<nz;iz++){
    const z=-w+(iz+.5)*dz,bottom=B.hullBottom(c,x,z),deck=B.deckAt(c,x,z),inside=B.insideCockpit(c,x,z),floor=Math.max(bottom,B.cockpitFloorAt(c,x)),layers=inside?[[bottom,floor,3,false],[floor,deck,2,true]]:[[bottom,deck,ny,false]];
    for(const [low,top,count,dryAir]of layers){if(top<=low)continue;const dy=(top-low)/count;
-    for(let iy=0;iy<count;iy++){const v=dx*dy*dz;points.push({x,y:low+(iy+.5)*dy,z,dx,dy,dz,volume:v,dryAir,strip:ix});outerVolume+=v;if(!dryAir)volume+=v;}
+    for(let iy=0;iy<count;iy++){const v=dx*dy*dz;points.push({x,y:low+(iy+.5)*dy,z:z+offset,dx,dy,dz,volume:v,dryAir,strip:ix});outerVolume+=v;if(!dryAir)volume+=v;}
    }
   }
  }
@@ -1812,13 +1834,14 @@ function hullStrips(model){
   const x=x0+(ix+.5)*dx,half=B.halfBeamAt(c,x),cells=[],across=24,layers=16;
   for(let j=0;j<across;j++){
    const dz=2*half/across,z=-half+(j+.5)*dz,bottom=B.hullBottom(c,x,z),deck=B.deckAt(c,x,z),dy=(deck-bottom)/layers;
-   if(dy>0)for(let k=0;k<layers;k++)cells.push({y:bottom+(k+.5)*dy,z,dy,dz});
+   if(dy>0)for(const offset of hullsOf(c))for(let k=0;k<layers;k++)cells.push({y:bottom+(k+.5)*dy,z:z+offset,dy,dz});
   }
   const breadth=[],draught=[];let full=0;
   for(let h=0;h<STRIP_HEELS;h++){breadth.push(new Float64Array(STRIP_AREAS+1));draught.push(new Float64Array(STRIP_AREAS+1));full=stripRow(c,x,cells,h*STRIP_HEEL_STEP,breadth[h],draught[h]);}
   strips.push({x,dx,full,breadth,draught});
  }
- const carried=(b,t)=>b>0?c.waterDensity*PI/8*b*b*(.60+.018*Math.min(12,b/Math.max(1e-6,t))):0;
+ // Each hull of a multihull carries the water of its own breadth.
+ const hulls=hullsOf(c).length,carried=(b,t)=>b>0?c.waterDensity*PI/8*b*b/hulls*(.60+.018*Math.min(12,b/hulls/Math.max(1e-6,t))):0;
  // The hull's own heave frequency, afloat at rest: waterplane stiffness over
  // hull and carried water.
  const level=loadedWaterline(c),share=(p,h)=>clamp(.5+(h-p.y)/p.dy,0,1);
@@ -1836,7 +1859,7 @@ function hullStrips(model){
    const mass=new Float64Array(STRIP_AREAS+1),growth=new Float64Array(STRIP_AREAS+1),damping=new Float64Array(STRIP_AREAS+1),b=strip.breadth[h],t=strip.draught[h];
    for(let n=1;n<=STRIP_AREAS;n++){
     mass[n]=Math.max(mass[n-1],carried(b[n],t[n]));
-    const xi=k*b[n]/2,wave=2*xi/(1+.8*xi**.75)*Math.exp(-.3*k*t[n]);
+    const xi=k*b[n]/2/hulls,wave=2*xi/(1+.8*xi**.75)*Math.exp(-.3*k*t[n]);
     damping[n]=c.waterDensity*c.gravity**2*wave*wave/w**3;
    }
    // Growth of the carried mass per metre the slice goes under.
@@ -2150,7 +2173,8 @@ function backJib(s,c,ctrl,awa,h){
  const idle=s.capsized||s.recovering||s.gear?.hove||(s.gear?.furl??0)>.05||(s.sailSet?.jib??1)<.95||jibHauled(s,c)>34*DEG;
  if(!s.jibLee||hauling||idle||Math.abs(awa??PI)>22*DEG)s.jibLee=lee;
  // A jib of cloth in a hard sheet blows her bow round from head to wind by itself, at up to .2 rad/s. That is no tack.
- const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>(c.cloth?.3:.12)));
+ // A light boat that turns easily is blown round faster: her own jibBlownTurn.
+ const back=s.jibLee!==lee,held=back&&(s.jibBack?turn>0||helm>.1:turn>.05&&(helm>.1||turn>(c.jibBlownTurn??(c.cloth?.3:.12))));
  if(s.jibBack&&back&&!held)s.jibLee=lee;
  s.jibBack=held;
  // Up as the wind takes it, and across in most of a second when it is let go.
@@ -2180,12 +2204,14 @@ function cruiserSailWind(s,c,env,sp,overrideWind){
 }
 // Halyard and furling line. A rigid wing cannot be struck at sea.
 function updateSailSet(s,c,rig,dt){
- if(!s.sailSet&&!rig?.mainDown&&!rig?.jibDown)return;
+ // A genoa that is changed for a spinnaker comes down once that has been hoisted.
+ const under=!!(c.jibDownUnderExtra&&s.spinnaker?.requested&&s.spinnaker.hoist>.6);
+ if(!s.sailSet&&!under&&!rig?.mainDown&&!rig?.jibDown)return;
  const set=s.sailSet??(s.sailSet={main:1,jib:1,mainDown:false,jibDown:false});
  if(typeof rig?.mainDown==='boolean')set.mainDown=rig.mainDown&&!c.rigidWing;
  if(typeof rig?.jibDown==='boolean')set.jibDown=rig.jibDown&&!!c.jibArea;
  set.main=move(set.main,set.mainDown?0:1,dt*(set.mainDown?.24:.16));
- set.jib=move(set.jib,set.jibDown?0:1,dt*.32);
+ set.jib=move(set.jib,set.jibDown||under?0:1,dt*.32);
 }
 function updateSoftRig(s,control,env,dt){
  const r=s.cruiserRig??(s.cruiserRig={reef:0,headsail:0,jibSheet:null,extraSheet:null});
@@ -2466,6 +2492,8 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
  if(geometry)geometry.sections=[];
  let airSupply=0,wetSpan=0,wetCentre=0,wetAcceleration=0;
  const build=laser&&bladeLiftLag(laser.sections,{a,along,across},blade,angle,dt,previous),lagSlope=build?Math.tan(build.lag):0;
+ // The player's steering setting on a sailing boat: the rudder grips harder.
+ const grip=blade.steering?root.SailingPowerboat?.rudderGrip(model)??1:1;
  const downwash=blade.steering?keelDownwash(s,model):0,race=blade.steering?(model.propulsion?root.SailingFerry.race(s):s.gear?.engine?root.SailingGear.race(s):0):0;
  for(let i=0;i<4;i++){
   const fraction=(i+.5)/4;
@@ -2490,7 +2518,7 @@ function appendageBlade(s,a,model,blade,angle,env,dt,previous,waterInertia){
   const nearSurface=1-smooth(blade.chord*.35,blade.chord*1.5,contact.depth);
   // An outboard's leg drags air down with it when it comes in from a jump.
   const ventilation=Math.max((previous?.ventilation||0)*(.30+.70*nearSurface),blade.steering&&s.motor?.air||0);
-  const force=foil(u,v,angle,blade.area*areaFraction,model,ventilation,blade.steering);
+  const force=foil(u,v,angle,blade.area*areaFraction*grip,model,ventilation,blade.steering);
   const forward=along.f*force.forward+across.f*force.side,side=along.r*force.forward+across.r*force.side,vertical=along.up*force.forward+across.up*force.side;
   const q=bodyOffset(s,p),m=forceMoment(s,p,forward,side);
   if(waterInertia){
@@ -2610,6 +2638,16 @@ function trimmerHolds(s,c,control,env,dt){
  s.sheetRun=Math.min(0,s.sheetRun||0);
  return true;
 }
+// Two blades as one for the books: forces added, the rest averaged.
+function joinBlades(blades){
+ const load={parts:blades.map(b=>b.load)},moment={roll:0,pitch:0,yaw:0};
+ for(const key of Object.keys(blades[0].load)){
+  const total=blades.reduce((sum,b)=>sum+b.load[key],0);
+  load[key]=['forward','side','vertical','power','profileDrag','inducedDrag','stallDrag'].includes(key)?total:total/blades.length;
+ }
+ for(const b of blades)for(const axis of ['roll','pitch','yaw'])moment[axis]+=b.moment[axis];
+ return {load,moment};
+}
 function updateSheet(s,c,control,env,dt){
  if(c.sheetTrimmer&&trimmerHolds(s,c,control,env,dt))return;
  if(c.sheetHelp&&(control.difficulty??env.difficulty)==='easy'&&Number.isFinite(control.sheetTarget)&&sailorEases(s,c,control,dt))return;
@@ -2693,9 +2731,14 @@ function helmFlight(s,c){
  return c.kind==='foiler'?(1-smooth(.015,.30,s.foiling?.hullWetFraction??1))*smooth(-.05,.22,s.foiling?.clearance??-.2):0;
 }
 // How far the blade can be laid over at this speed.
-function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,motor}){
+function helmTravel(c,o){
  // A hand on a wheel or bars goes by the speed of the boat, not of the race.
- if(c.hand&&steer)return root.SailingPowerboat.travel(c,forward,motor);
+ if(c.hand&&o.steer)return root.SailingPowerboat.travel(c,o.forward,o.motor);
+ const travel=bladeTravel(c,o),more=c.hand?1:root.SailingPowerboat?.steerFactor(c,o.forward)??1;
+ // The player's steering setting, short of laying a blade across the stream.
+ return more===1?travel:Math.min(travel*more,Math.max(travel,root.SailingPowerboat?.lockOf(c)??60*DEG));
+}
+function bladeTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,engine}){
  const waterborneMax=c.waterborneRudderMax??c.rudderMax;
  const flightMax=c.flightRudderMax??c.rudderMax;
  let flightTravel=flightMax;
@@ -2712,14 +2755,17 @@ function helmTravel(c,{steer,digital,easy,flight,speed,forward,heldSeconds,motor
  // In Hard, use the hull's way through the mean current for the progressive
  // helm travel. Water at an individual blade can change its force abruptly
  // without taking the selected travel away during a turn or wave passage.
- return travel*(c.helmMinimumFraction+(1-c.helmMinimumFraction)/(1+(forward/c.helmSpeedReference)**2));
+ const given=travel*(c.helmMinimumFraction+(1-c.helmMinimumFraction)/(1+(forward/c.helmSpeedReference)**2));
+ // In the harbour, under engine, the wheel goes all the way to its stops.
+ if(!engine||!c.harbourRudderMax)return given;
+ return given+(c.harbourRudderMax-given)*(1-smooth(1.5,3,Math.abs(forward)));
 }
 // The blade angle an analogue order between 0 and 1 gives her now.
 function helmAngle(s,steer,env){
  const c=configFor(s),flight=helmFlight(s,c),flow=waterVelocity(s),easy=env.difficulty==='easy';
  const forward=(easy&&!c.hand?s.steering?.localForward:s.steering?.meanForward)??0;
  return Math.min(1,Math.pow(steer,1.25-.37*flight)*clamp(env.controlSensitivity??1,.35,1.8))*
-  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0,motor:s.motor});
+  helmTravel(c,{steer,digital:false,easy,flight,speed:Math.hypot(s.vx-flow.x,s.vy-flow.y),forward,heldSeconds:0,motor:s.motor,engine:s.gear?.engine});
 }
 const helmLimit=(s,env)=>helmAngle(s,1,env);
 // The order that holds a chosen blade angle, whatever her speed is.
@@ -2759,7 +2805,9 @@ function updateHelm(s,controls,inputEnv,dt){
  }
  // A ship's wheel stays the wheel. Going astern, wheel to starboard still lays
  // the rudder to starboard and pulls the stern that way, as when a car reverses.
- if(c.propulsion)s.helmFlowSign=1;
+ // That goes for a sailing yacht with a wheel too; a tiller boat keeps the
+ // bow turning the way the key points.
+ if(c.propulsion||c.wheel)s.helmFlowSign=1;
  const steer=clamp(controls.steer||0,-1,1),sign=Math.sign(steer),previousSign=Math.sign(s.steerIntent||0),digital=controls.steerDigital!==false;
  s.helmHoldSeconds=sign&&sign===previousSign?(s.helmHoldSeconds||0)+dt:sign?dt:0;s.steerIntent=steer;
  const sensitivity=clamp(env.controlSensitivity??1,.35,1.8),rate=clamp(env.controlRate??1,.35,2);
@@ -2770,10 +2818,10 @@ function updateHelm(s,controls,inputEnv,dt){
  const asked=digital?steer*progressive:sign*Math.pow(Math.abs(steer),1.25-.37*flight);
  const steady=steadyHelm(s,steer,meanForward,env,dt),demand=sign?asked:steady;
  const easy=(controls.difficulty??env.difficulty)==='easy',speed=Math.hypot(s.vx-flow.x,s.vy-flow.y);
- const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy&&!c.hand?u:meanForward,heldSeconds:s.helmHoldSeconds,motor:s.motor});
+ const available=helmTravel(c,{steer,digital,easy,flight,speed,forward:easy&&!c.hand?u:meanForward,heldSeconds:s.helmHoldSeconds,motor:s.motor,engine:s.gear?.engine});
  s.helmTarget=clamp(demand*(sign?sensitivity:1),-1,1)*available*s.helmFlowSign;
  s.helmMaximum=available;s.helmDigital=digital;
- s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*dt);
+ s.rudder=move(s.rudder,s.helmTarget,(sign||steady?c.rudderRate:c.rudderCenterRate)*rate*(root.SailingPowerboat?.steerFactor(c,meanForward)??1)*dt);
  s.steering={mode:'rudder',input:steer,targetRudder:s.helmTarget,localForward:u,meanForward,flowSign:s.helmFlowSign};
 
  // Backing the sail is a separate, opt-in manoeuvre for getting out of irons.
@@ -3082,7 +3130,7 @@ function knockdownLoad(s,c,a,env){
 // The lightest craft, struck by something heavy, fly off faster than they ever
 // sail. The water then brakes them so hard that a sixtieth of a second is too
 // long to reckon with one force, and the speeds would grow without end.
-const HURLED={laser:12,optimist:7,skiff:16,windsurfer:20};
+const HURLED={laser:12,optimist:7,skiff:16,'29er':15,windsurfer:20};
 function step(s,controls,inputEnv,dt){
  // Rolled right round she is on her way up again, and her heel begins afresh.
  if(Math.abs(s.heel)>1.5*PI)s.heel-=Math.sign(s.heel)*2*PI;
@@ -3136,7 +3184,10 @@ function stepOnce(s,controls,inputEnv,dt){
  const waterInertia=c.id==='laser'?{attached:c.attachedSwayFlow??1,sway:0,firstMoment:0,secondMoment:0,incidentSway:0,incidentFirstMoment:0}:null;
  const boardModel=s.gear?root.SailingGear.boardModel(s,c):c,rudderModel=c.vee?root.SailingPowerboat.blades(s,c):s.gear?root.SailingGear.rudderModel(s,c):c;
  const blades={board:boardModel.waterBlades.board,rudder:rudderModel.waterBlades.rudder},offsets=c.rudderOffsets??[0];
- const {load:board,moment:bMoment}=appendageBlade(s,a,boardModel,blades.board,0,wetEnv,h,s.forces?.board,waterInertia);
+ // A multihull has a board, or its hull acting as one, on each side.
+ const boardAt=c.boardOffsets??ONE_HULL;
+ const boards=boardAt.map(z=>appendageBlade(s,a,boardModel,boardAt.length>1?{...blades.board,z,area:blades.board.area/boardAt.length}:blades.board,0,wetEnv,h,s.forces?.board?.parts?.[boardAt.indexOf(z)]??s.forces?.board,waterInertia));
+ const {load:board,moment:bMoment}=boards.length>1?joinBlades(boards):boards[0];
  const rudders=offsets.map((z,i)=>{
   const blade={...blades.rudder,z,area:blades.rudder.area/offsets.length};
   const prior=s.forces?.rudder?.parts?.[i]??s.forces?.rudder;
@@ -3166,7 +3217,8 @@ function stepOnce(s,controls,inputEnv,dt){
  const geared=s.gear?root.SailingGear.load(s,c,a,env,h,engine):engine;
  // The longship's oars: sixty rowers pulling together.
  const motor=c.oars?root.SailingLongship.load(s,c,a,ctrl.oars,h,geared,wetEnv):geared;
- const forceF=(motor?.forward??0)+sail.drive+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
+ const push=root.SailingPowerboat?.sailOf(c)??1;
+ const forceF=(motor?.forward??0)+(push!==1&&sail.drive>0?sail.drive*push:sail.drive)+board.forward+rudder.forward+hullF+planingSurge+(mast?.forward??0)+(topside?.forward??0)+(cloth?.forward??0)+(rail?.forward??0);
  const forceR=(motor?.side??0)+sail.sideForce+board.side+rudder.side+hullR+planingSide+(mast?.side??0)+(topside?.side??0)+(cloth?.side??0)+(bottom?.side??0)+(rail?.side??0);
  const damping=clamp(env.motionDamping??1,.35,2),yawDamping=(-c.yawLinearDamping*s.omega-c.yawQuadraticDamping*s.omega*Math.abs(s.omega)-wetRig*c.rigYawDamping*s.omega)*damping;
  const ground=root.SailingWorld?.contact(s,c,env)||{fx:0,fy:0,fz:0,yaw:0,roll:0,pitch:0,contact:false,depth:80,distance:Infinity};s.ground=ground;

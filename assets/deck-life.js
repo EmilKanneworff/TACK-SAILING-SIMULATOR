@@ -49,11 +49,11 @@
     dinghy(kit,scene){
       const c=scene.cockpitFor(),deck=scene.model.deckY,y=c.floorY+.008,w=c.halfWidth;
       for(const side of [-1,1]){
-        tail(kit,31+side,side>0?[c.x1-.62,c.x1-.10,.10,w-.08]:[c.x1-.62,c.x1-.10,-w+.08,-.10],5.2,y,.0062,side>0?RED:CREAM,[c.x1-.03,c.floorY+.20,side*.36]);
-        tail(kit,47+side,side>0?[c.x1-.72,c.x1-.16,.05,w-.14]:[c.x1-.72,c.x1-.16,-w+.14,-.05],3.6,y,.0056,side>0?BLUE:GREEN,[c.x1-.03,c.floorY+.20,side*.28]);
-        tail(kit,71+side,side>0?[c.x0+1.0,c.x0+1.8,w*.35,w-.06]:[c.x0+1.0,c.x0+1.8,-w+.06,-w*.35],4.6,y,.0075,side>0?GREEN:RED,[c.x0+1.7,deck+.06,side*(w+.02)]);
+        tail(kit,31+side,side>0?[c.x1-.62,c.x1-.10,.10,w-.08]:[c.x1-.62,c.x1-.10,-w+.08,-.10],5.2,y,.0062,side>0?RED:CREAM,[c.x1-.03,c.floorY+.20,side*.36],3);
+        tail(kit,47+side,side>0?[c.x1-.72,c.x1-.16,.05,w-.14]:[c.x1-.72,c.x1-.16,-w+.14,-.05],3.6,y,.0056,side>0?BLUE:GREEN,[c.x1-.03,c.floorY+.20,side*.28],3);
+        tail(kit,71+side,side>0?[c.x0+1.0,c.x0+1.8,w*.35,w-.06]:[c.x0+1.0,c.x0+1.8,-w+.06,-w*.35],4.6,y,.0075,side>0?GREEN:RED,[c.x0+1.7,deck+.06,side*(w+.02)],3);
       }
-      tail(kit,90,[c.x0+1.7,c.x0+2.3,-.30,.30],6.5,y,.0082,CREAM);
+      tail(kit,90,[c.x0+1.7,c.x0+2.3,-.30,.30],6.5,y,.0082,CREAM,null,3);
     },
     yacht(kit,scene){
       const c=scene.cockpitFor(),y=c.floorY+.012,w=Math.min(c.halfWidth,.62);

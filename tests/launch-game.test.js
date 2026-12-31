@@ -14,6 +14,10 @@ test.afterAll(() => server?.kill());
 
 // Start forfra, Tip and the like wait under Mere.
 const more = async (page, what) => { await page.click('.launch-more>summary'); await page.click(`[data-do=${what}]`); };
+// The winch is slackened from the car's group on H, by holding 4 until she
+// floats and the hook comes off.
+const closeGroup = page => page.evaluate(() => TackKeyGroups.now.close());
+const slacken = async page => { await closeGroup(page); for (const code of ['KeyH', 'KeyH']) await page.keyboard.press(code); await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).strap, { timeout: 40000 }).toBe(false); await page.keyboard.up('Digit4'); };
 async function open(page, { land = true, boat = 'rib', difficulty = 'easy' } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -21,7 +25,7 @@ async function open(page, { land = true, boat = 'rib', difficulty = 'easy' } = {
   await page.waitForFunction(() => window.SAILING_GAME);
   await page.evaluate(({ boat, difficulty }) => {
     const set = (id, value) => { const e = document.getElementById(id); e.value = value; e.onchange(); };
-    set('introBoat', boat); set('introDifficulty', difficulty);
+    document.querySelector('#boatPicker [data-boat="' + boat + '"]').click(); set('introDifficulty', difficulty);
   }, { boat, difficulty });
   if (land) await page.selectOption('#introLaunch', land === true ? 'land' : land);
   await page.click('#startButton');
@@ -34,7 +38,7 @@ test('only a boat with a trailer can begin on land, and the choice is remembered
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME);
-  const pick = id => page.evaluate(id => { const e = document.getElementById('introBoat'); e.value = id; e.onchange(); }, id);
+  const pick = id => page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, id);
   const row = page.locator('.intro-launch');
   for (const id of ['laser', 'yacht', 'ferry', 'ac75']) { await pick(id); await expect(row).toBeHidden(); }
   await pick('rib'); await expect(row).toBeVisible();
@@ -53,7 +57,7 @@ test('only a boat with a trailer can begin on land, and the choice is remembered
 test('up in the town the map shows the way, and the full panel waits by the slipway', async ({ page }) => {
   const errors = await open(page, { land: false });
   await page.reload(); await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'jetski'; e.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="jetski"]').click(); });
   await page.selectOption('#introLaunch', 'town'); await expect(page.locator('#introLaunchHelp')).toContainText('ned gennem Faaborg');
   await page.click('#startButton'); const panel = page.locator('#launchPanel');
   await expect(panel).toHaveClass(/driving/); await expect(page.locator('.launch-way b')).toHaveText(/Til venstre/); await expect(page.locator('.launch-way span')).toHaveText(/Rampen er \d+ m væk/);
@@ -66,7 +70,7 @@ test('up in the town the map shows the way, and the full panel waits by the slip
   await page.evaluate(() => { const s = SAILING_GAME.state; SailingTow.begin(s, s.boatId, { place: { u: -20, v: 0, turn: 0 } }); });
   await expect(panel).not.toHaveClass(/driving/); await expect(page.locator('.launch-gear')).toBeVisible(); await expect(page.locator('.launch-way')).toBeHidden();
   // Set back, she stands in the town once more, and the choice is remembered.
-  await page.keyboard.press('KeyR'); await expect(panel).toHaveClass(/driving/);
+  await page.evaluate(() => document.querySelector('#restartButton').click()); await expect(panel).toHaveClass(/driving/);
   expect(errors).toEqual([]);
 });
 
@@ -108,21 +112,22 @@ test('with the car stopped up by the car park, E takes him down to her, and the 
   expect(view).toBeLessThan(40);
   expect(errors).toEqual([]);
 });
-test('the quick way by keys: back down, E lets her go, B goes aboard, and the arrows sail', async ({ page }) => {
+test('the quick way by keys: back down, slacken the winch, B goes aboard, and the arrows sail', async ({ page }) => {
   test.setTimeout(240000);
   const errors = await open(page);
   const act = page.locator('.launch-act'), panel = page.locator('#launchPanel');
   await expect(page.locator('#sailingDock')).toBeHidden();
   await expect(page.locator('.launch-steps')).toHaveCount(0);
-  await expect(act).toHaveText(/Frigør båden/); await expect(page.locator('.lamps .park')).toHaveClass(/on/); await expect(page.locator('.gear b')).toHaveText('P');
+  await expect(act).toBeHidden(); await expect(page.locator('.launch-gear .gear-dial:visible')).toHaveCount(5); await expect(page.locator('.lamps .park')).toHaveClass(/on/); await expect(page.locator('.gear b')).toHaveText('P');
   await page.keyboard.press('Space'); await expect(page.locator('.lamps .park')).not.toHaveClass(/on/);
   await page.keyboard.down('ArrowDown'); await expect(page.locator('.gear b')).toHaveText('R', { timeout: 20000 }); await expect.poll(async () => (await tow(page)).speed, { timeout: 20000 }).toBeLessThan(-1);
   await page.keyboard.up('ArrowDown');
   // Nearer the water, so the test need not drive the whole way.
   await onRamp(page, 17); await page.keyboard.press('Space'); await page.keyboard.down('ArrowDown');
   await expect(page.locator('.launch-depth')).toHaveClass(/deep/, { timeout: 40000 }); await page.keyboard.press('Space');
+  expect((await tow(page)).lashed).toBe(true);
+  await slacken(page); expect((await tow(page)).line).toBe(true); await expect.poll(async () => (await tow(page)).off, { timeout: 40000 }).toBe(true);
   // The arrow is still down when the helm changes hands: neither car nor boat takes it.
-  await page.keyboard.press('KeyE'); await expect.poll(async () => { const t = await tow(page); return t.lashed || t.strap; }, { timeout: 20000 }).toBe(false);
   await page.keyboard.press('KeyB'); await expect.poll(async () => (await tow(page)).aboard).toBe(true);
   await page.waitForTimeout(900); expect((await tow(page)).started).toBe(false); expect(await page.evaluate(() => SAILING_GAME.state.motor.order)).toBe(0);
   await page.keyboard.up('ArrowDown');
@@ -131,32 +136,40 @@ test('the quick way by keys: back down, E lets her go, B goes aboard, and the ar
   // She may still be sliding on the wet ramp with her rear wheels locked.
   await expect.poll(async () => (await tow(page)).speed, { timeout: 20000 }).toBe(0);
   const car = () => page.evaluate(() => { const c = SAILING_GAME.state.tow.car; return [c.x, c.y, +c.steer.toFixed(6)]; }), stands = await car();
+  // Starting leaves the engines tilted, so U lowers them first, also with them stopped.
+  await page.keyboard.press('KeyU'); await expect.poll(() => page.evaluate(() => SAILING_GAME.state.motor.trim), { timeout: 30000 }).toBeLessThan(0);
   await page.waitForTimeout(200); await page.keyboard.down('ArrowDown'); await page.waitForTimeout(700); await page.keyboard.up('ArrowDown');
   expect((await tow(page)).started).toBe(true); await expect.poll(() => out(page), { timeout: 60000 }).toBeGreaterThan(40);
   expect(await car()).toEqual(stands);
   // Far enough out the slip goes away, and B is the choice of boat again.
-  await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(60, 120); Object.assign(s, { x: w.x, y: w.y }); });
+  await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(60, 220); Object.assign(s, { x: w.x, y: w.y }); });
   await expect(panel).toBeHidden();
   await page.keyboard.press('KeyB'); await expect(page.locator('#boatPicker')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('every piece of gear has its own button and key, in any order', async ({ page }) => {
+test('every piece of gear has its own button and its place on H, in any order', async ({ page }) => {
   test.setTimeout(120000);
-  const errors = await open(page), gear = id => page.locator(`[data-gear=${id}]`), on = async (id, value) => expect(gear(id)).toHaveAttribute('aria-pressed', String(value), { timeout: 15000 });
-  for (const [key, id, was] of [['Digit7', 'hitch', true], ['Digit5', 'line', false], ['Digit1', 'lashings', true], ['Digit6', 'engines', true], ['Digit2', 'strap', true]]) {
-    await on(id, was); await page.keyboard.press(key); await on(id, !was);
-    if (id !== 'line') { await gear(id).click(); await on(id, was); }
+  const errors = await open(page), gear = id => page.locator(`[data-gear=${id}]`).last(), on = async (id, value) => expect(gear(id)).toHaveAttribute('aria-pressed', String(value), { timeout: 15000 });
+  // H opens the car's gear, and H again turns to the next three.
+  const AT = { lashings: [0, 4], strap: [0, 5], in: [0, 6], out: [1, 4], line: [1, 5], engines: [1, 6], hitch: [2, 4] };
+  const key = async id => { await closeGroup(page); for (let i = 0; i <= AT[id][0]; i++) await page.keyboard.press('KeyH'); return 'Digit' + AT[id][1]; };
+  // What is seldom wanted waits under Mere.
+  const click = async id => { if (id !== 'hitch') await page.click('.launch-more>summary'); await gear(id).click(); };
+  for (const [id, was] of [['hitch', true], ['line', false], ['lashings', true], ['engines', true], ['strap', true]]) {
+    await on(id, was); await page.keyboard.press(await key(id)); await on(id, !was);
+    if (id !== 'line') { await click(id); await on(id, was); }
   }
-  await gear('line').click(); await on('line', false);
-  // The winch runs only while the key or the button is held.
-  await page.keyboard.press('Digit3'); await expect(page.locator('#toast')).toContainText('Surringerne holder båden');
-  await onRamp(page, 14); await page.keyboard.press('Digit1'); await on('lashings', false); await page.keyboard.press('Digit3'); await expect(page.locator('#toast')).toContainText('trukket helt op');
-  await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(1.6); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
-  const box = await gear('in').boundingBox(); await page.mouse.move(box.x + 20, box.y + 8); await page.mouse.down(); await expect.poll(async () => (await tow(page)).way).toBe(1); await expect.poll(async () => (await tow(page)).length).toBeLessThan(1.4); await page.mouse.up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
+  await click('line'); await on('line', false);
+  // On dry land the winch does not let out, and says why.
+  await onRamp(page, -12); await key('out'); await page.keyboard.down('Digit4'); await expect(page.locator('#toast')).toContainText('flyder ikke endnu'); expect((await tow(page)).way).toBe(0); await page.keyboard.up('Digit4'); await on('lashings', true);
+  // The winch runs only while the key or the button is held. Letting out takes the lashings off.
+  await onRamp(page, 19); await on('lashings', true); await expect(gear('out')).not.toHaveClass(/far/);
+  await key('out'); await page.keyboard.down('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(-1); await on('lashings', false); await expect.poll(async () => (await tow(page)).length).toBeGreaterThan(.45); await page.keyboard.up('Digit4'); await expect.poll(async () => (await tow(page)).way).toBe(0);
+  const box = await gear('in').boundingBox(); await page.mouse.move(box.x + 20, box.y + 8); await page.mouse.down(); await expect.poll(async () => (await tow(page)).way).toBe(1); await expect.poll(async () => (await tow(page)).lashed, { timeout: 20000 }).toBe(true); await page.mouse.up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
   // What is out of reach says why, and nothing stops.
-  await onRamp(page, -12, { lashed: false }); await letGo(page); await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(60, 0); Object.assign(s, { x: w.x, y: w.y, heave: .2 }); });
-  await page.keyboard.press('Digit2'); await expect(page.locator('#toast')).toContainText('Stroppen når ikke'); await page.keyboard.press('KeyB'); await expect(page.locator('#toast')).toContainText('For langt væk'); expect((await tow(page)).aboard).toBe(false);
+  await onRamp(page, -12, { lashed: false }); await letGo(page); await page.evaluate(() => { const s = SAILING_GAME.state, w = SailingSlipway.world(170, 0); Object.assign(s, { x: w.x, y: w.y, heave: .2 }); });
+  await page.keyboard.press(await key('strap')); await expect(page.locator('#toast')).toContainText('Stroppen når ikke'); await page.keyboard.press('KeyB'); await expect(page.locator('#toast')).toContainText('For langt væk'); expect((await tow(page)).aboard).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -177,7 +190,7 @@ test('tips go away by themselves, come at most twice, and can be switched off fo
   await page.keyboard.press('Space'); await expect.poll(async () => (await tow(page)).park).toBe(false);
   await more(page, 'tips'); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false'); await onRamp(page, 19); await page.waitForTimeout(900); await expect(tip).not.toHaveClass(/shown/);
   await page.reload(); await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'rib'; e.onchange(); }); await page.click('#startButton'); await expect(page.locator('#launchPanel')).toBeVisible(); await page.waitForTimeout(1200); await expect(tip).not.toHaveClass(/shown/); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="rib"]').click(); }); await page.click('#startButton'); await expect(page.locator('#launchPanel')).toBeVisible(); await page.waitForTimeout(1200); await expect(tip).not.toHaveClass(/shown/); await expect(page.locator('[data-do=tips]')).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 
@@ -219,7 +232,7 @@ test('brake, cameras, guide lines, again and past the harbour', async ({ page })
   expect(await tow(page)).toBeFalsy();
   expect(await page.evaluate(() => SailingWorld.heightAt(SAILING_GAME.state.x, SAILING_GAME.state.y))).toBeLessThan(-1);
   // The next start is on land again.
-  await page.keyboard.press('KeyR');
+  await page.evaluate(() => document.querySelector('#restartButton').click());
   await expect(page.locator('#launchPanel')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -251,11 +264,11 @@ test('back to the start and past the harbour work whatever has happened', async 
   const errors = await open(page), at = async (u, set) => { await onRamp(page, u, set); if (set?.off) await letGo(page); };
   for (const [name, u, set] of [['on the ramp', 5], ['loose', 19, { off: true }], ['trailer let go', 5, { hitched: false }], ['aboard', 19, { off: true, aboard: true }], ['under way', 19, { off: true, aboard: true, started: true }]]) {
     await at(u, set); await page.waitForTimeout(250);
-    await page.keyboard.press('KeyR');
+    await page.evaluate(() => document.querySelector('#restartButton').click());
     await expect.poll(async () => { const t = await tow(page); return t && t.lashed && t.strap && t.park && t.hitched && !t.aboard; }, { message: 'Sæt tilbage: ' + name }).toBe(true);
     await at(u, set); await page.waitForTimeout(250);
     await more(page, 'skip'); await expect(page.locator('#launchPanel')).toBeHidden(); expect(await tow(page), 'Direkte i vandet: ' + name).toBeFalsy();
-    await page.keyboard.press('KeyR'); await expect(page.locator('#launchPanel')).toBeVisible();
+    await page.evaluate(() => document.querySelector('#restartButton').click()); await expect(page.locator('#launchPanel')).toBeVisible();
   }
   // An engine full of water: E pulls the car up again.
   await onRamp(page, 24); await page.evaluate(() => { SAILING_GAME.state.tow.car.stalled = true; SAILING_GAME.state.tow.car.flood = .8; }); await expect(page.locator('.launch-act')).toHaveText(/Træk bilen op/);
@@ -271,7 +284,7 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   await expect(page.locator('#launchPanel')).toBeVisible();
   expect((await tow(page)).lashed).toBe(true);
   // Again starts on land again, and past the harbour ends it.
-  await page.keyboard.press('KeyR');
+  await page.evaluate(() => document.querySelector('#restartButton').click());
   await expect(page.locator('#launchPanel')).toBeVisible();
   // It was asked for this boat only: the next one begins where the start page says.
   const change = boat => page.evaluate(b => document.querySelector(`[data-boat="${b}"]`).click(), boat);
@@ -283,13 +296,14 @@ test('a boat already afloat goes back on land by a dial of its own', async ({ pa
   await expect(page.locator('#launchPanel')).toBeHidden();
   // The choice on the start page is the player's own, so the next start is afloat.
   await expect(page.locator('#introLaunch')).toHaveValue('water');
-  await page.keyboard.press('KeyR');
+  await page.evaluate(() => document.querySelector('#restartButton').click());
   await expect.poll(() => page.evaluate(() => SAILING_GAME.state.time)).toBeGreaterThan(.2);
   expect(await tow(page)).toBeFalsy();
   // A boat without a trailer has no such button.
-  await page.evaluate(() => { const e = document.getElementById('introBoat'); e.value = 'yacht'; e.onchange(); });
-  await page.keyboard.press('KeyR'); await page.keyboard.press('KeyH');
-  await expect(page.locator('#gearFold')).toBeVisible();
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="yacht"]').click(); });
+  await page.evaluate(() => document.querySelector('#restartButton').click());
+  await page.keyboard.press('Escape'); await page.keyboard.press('KeyH');
+  await expect(page.locator('.key-line')).toContainText('Havn 1/');
   await expect(land).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -308,13 +322,15 @@ test.describe('on a phone', () => {
     const down = at => finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] }), up = () => finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await onRamp(page, 17); await page.locator('[data-gear=brake]').tap(); await expect.poll(async () => (await tow(page)).park).toBe(false);
     await down(await middle('.launch-drive [data-hold=ArrowDown]')); await expect(page.locator('.launch-depth')).toHaveClass(/deep/, { timeout: 40000 }); await up();
-    await page.locator('[data-gear=brake]').tap(); await page.locator('.launch-act').tap(); await expect.poll(async () => (await tow(page)).lashed, { timeout: 20000 }).toBe(false);
-    await page.locator('.launch-act').tap(); await expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(true);
+    await page.locator('[data-gear=brake]').tap(); await down(await middle('[data-gear=out]')); await expect.poll(async () => (await tow(page)).strap, { timeout: 40000 }).toBe(false); await up();
+    await page.locator('.launch-swap').tap(); await expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(true);
     // The slip aboard is inside the screen, and its buttons work by thumb.
     const slip = await page.locator('#launchPanel').boundingBox(); expect(slip.x).toBeGreaterThanOrEqual(0); expect(slip.x + slip.width).toBeLessThanOrEqual(390);
     await page.locator('.launch-act').tap(); await expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(false);
     // The winch runs while the thumb is on it.
-    await onRamp(page, -12, { lashed: false }); await down(await middle('[data-gear=out]')); await expect.poll(async () => (await tow(page)).way).toBe(-1); await up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
+    // Back on land the loading screen covers her for a moment, and a thumb would land on that.
+    await onRamp(page, 19, { lashed: false }); await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); await page.waitForFunction(() => !TackLoader.busy);
+    await down(await middle('[data-gear=out]')); await expect.poll(async () => (await tow(page)).way).toBe(-1); await up(); await expect.poll(async () => (await tow(page)).way).toBe(0);
     expect(errors).toEqual([]);
   });
   for (const [width, height] of [[390, 844], [844, 390]]) test(`up in the town a thumb lets the hand brake go and drives, ${width} wide`, async ({ page }) => {
@@ -335,4 +351,41 @@ test.describe('on a phone', () => {
     await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     expect(errors).toEqual([]);
   });
+});
+
+// Car and helm can be changed wherever she is near enough, by key and by button.
+for (const boat of ['rib', 'jetski']) test(`between the car and the helm: in the streets, at the ramp and afloat, ${boat}`, async ({ page }) => {
+  test.setTimeout(300000);
+  const errors = await open(page, { boat, land: 'town' });
+  const panel = page.locator('#launchPanel'), button = name => panel.locator('button:visible').filter({ hasText: name }).first();
+  // The walk between car and helm runs on the game's clock, which a loaded machine slows.
+  const aboard = want => expect.poll(async () => (await tow(page)).aboard, { timeout: 20000 }).toBe(want);
+  // There and back by key, then by button, from wherever he is: after she floats
+  // off, where she drifts decides whether he is still at the helm.
+  const both = async () => {
+    const was = (await tow(page)).aboard, go = on => button(on ? /Til båden|Gå om bord/ : /Til bilen|Gå til bilen/).click();
+    await page.keyboard.press('KeyB'); await aboard(!was); await page.keyboard.press('KeyB'); await aboard(was);
+    await go(!was); await aboard(!was); await go(was); await aboard(was);
+  };
+  // Driving in the streets, where the dials are put away.
+  await page.keyboard.press('Space'); await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp');
+  await expect(panel).toHaveClass(/driving/); await both();
+  await expect(panel).toHaveClass(/driving/);
+  // By the ramp on land, and backed into the water with her still on the trailer.
+  await onRamp(page, -13.5); await expect(panel).not.toHaveClass(/driving/); await both();
+  await onRamp(page, 20); await page.waitForTimeout(1500); await both();
+  // Let go from the helm, and straight back to the car while she slides.
+  await page.keyboard.press('KeyB'); await aboard(true); await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await tow(page)).lashed, { timeout: 20000 }).toBe(false);
+  await page.keyboard.press('KeyB'); await aboard(false); await page.keyboard.press('KeyB'); await aboard(true);
+  await expect.poll(async () => (await tow(page)).off, { timeout: 90000 }).toBe(true);
+  await both();
+  // Out from the harbour, as far as a walk reaches.
+  await page.keyboard.press('KeyB'); await aboard(true);
+  const move = u => page.evaluate(u => { const s = SAILING_GAME.state, p = SailingSlipway.world(u, 0); Object.assign(s, { x: p.x, y: p.y, vx: 0, vy: 0, omega: 0 }); }, u);
+  await move(110); await page.keyboard.press('KeyB'); await aboard(false); await page.keyboard.press('KeyB'); await aboard(true);
+  await button(/Til bilen/).click(); await aboard(false); await button(/Til båden|Gå om bord/).click(); await aboard(true);
+  // Further than that there is nothing to press.
+  await move(250); await expect(panel).toBeHidden(); await page.keyboard.press('KeyB'); await page.waitForTimeout(600); await aboard(true);
+  expect(errors).toEqual([]);
 });

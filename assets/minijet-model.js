@@ -7,7 +7,7 @@
    bucket, wheel and driver follow the simulation. */
 (function(global){
   'use strict';
-  const {soft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const {soft,loft,pipe,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit,{hornCleat:cleat,discs}=global.TackCraftKit;
   const STEEL='#c4ccce',DARK='#0d0f10';
   const lines=()=>global.PowerboatLines.LINES.minijet,range=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
   // A monotone line through a few points, as the simulation draws its own.
@@ -63,10 +63,17 @@
     flat(range(L.transom,WELL.aft,8),()=>0,edge,x=>SHEER(x),C.deck);
     flat(range(WELL.aft,WELL.fore,10),()=>WELL.half,edge,x=>SHEER(x),C.deck);
     flat(range(WELL.fore,L.stem-.003,18),()=>0,edge,(x,t)=>foreAt(x,t),C.deck);
-    // The engine hatch: a raised lid with two latches.
+    // The engine hatch: a rounded lid on a dark gasket, with louvres either
+    // side, two over-centre latches and the hinges aft.
     const x0=-1.36,x1=-.80,a=Math.atan2(SHEER(x1)-SHEER(x0),x1-x0),x=(x0+x1)/2,y=(SHEER(x0)+SHEER(x1))/2;
-    kit.box(x,y+.02,0,x1-x0,.036,.88,C.top,0,0,a);
-    for(const s of [-1,1])kit.box(x-.18,y+.043,s*.32,.06,.016,.035,C.face,0,0,a);
+    const on=(u,up,z)=>[x+u*Math.cos(a)-up*Math.sin(a),y+u*Math.sin(a)+up*Math.cos(a),z];
+    soft(kit,...on(0,.008,0),x1-x0+.035,.016,.915,C.face,{r:.007,rz:a});
+    soft(kit,...on(0,.026,0),x1-x0,.040,.88,C.top,{r:.018,rz:a});
+    for(const s of [-1,1]){
+      for(let i=0;i<5;i++)kit.box(...on(-.04+i*.055,.047,s*.22),.022,.006,.24,C.face,0,0,a);
+      soft(kit,...on(-.19,.052,s*.36),.075,.016,.038,C.frame,{r:.006,rz:a});
+      kit.rod(on(.262,.048,s*.30-.05),on(.262,.048,s*.30+.05),.009,C.frame,6);
+    }
     // The bulkheads at both ends of the well, and its sides and floor.
     const dash=WELL.fore,knee=dash+.14;
     for(const side of [-1,1]){
@@ -96,6 +103,54 @@
     metal.box(1.43,SHEER(1.43)-.21,0,.06,.05,.04,STEEL);
     for(const s of [-1,1])metal.box(lines().transom-.016,.16,s*.41,.02,.09,.045,STEEL);
   }
+  // The small things on her: the rubbing strake and a sweep of paint along the
+  // side, cleats, lamps, the padded dash with its instruments, and on the
+  // transom the drain plugs and the step up out of the water.
+  function details(mats,metal){
+    const L=lines(),t=L.transom,xs=range(t,L.stem-.05,22);
+    for(const side of [-1,1]){
+      pipe(mats,xs.map(x=>{const q=section(x)[3];return [q[0],q[1]-.028,q[2]*side+.006*side];}),.017,'#22272a',{round:.01,sides:6,caps:false});
+      // Black along the side, wide aft and thinning to nothing at the stem, with a
+      // red pin line over it.
+      const band=(u0,u1,color,out)=>{const at=(x,u)=>{const q=section(x),p=q[2],r=q[3];return [x,mix(p[1],r[1],u),(mix(p[2],r[2],u)+out)*side];};
+        for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],f=x=>smooth(t,L.stem-.1,x),lo=x=>mix(u0,.55,f(x)),hi=x=>mix(u1,.55+(u1-u0)*.04,f(x)),
+          q=[at(a,lo(a)),at(b,lo(b)),at(b,hi(b)),at(a,hi(a))];mats.quad(...(side>0?q:q.reverse()),color);}};
+      band(.16,.66,'#171b1e',.004);band(.72,.80,'#b02a22',.005);
+      const deckZ=(x,in_=.11)=>side*(edge(x)-in_);
+      for(const [x,in_] of [[.60,.06],[-1.30,.10]])cleat(metal,x,SHEER(x),deckZ(x,in_),STEEL,{size:.7});
+      // Side lights on the foredeck.
+      const lx=1.28,lz=side*Math.max(.05,edge(lx)-.075),ly=foreAt(lx,Math.abs(lz)/edge(lx));
+      soft(mats,lx,ly+.016,lz,.07,.03,.034,'#16191b',{r:.012});
+      mats.ball(lx+.012,ly+.026,lz+side*.008,.018,.014,.014,side>0?'#1fbf6a':'#d8362b',8);
+      // Speakers in the sides of the well.
+      discs(mats,-.50,.30,side*(WELL.half-.022),[[.075,'#14171a'],[.05,'#3b4145',.004],[.016,C.frame,.008]],{axis:'z',way:-side});
+      // Fuel cap and deck vent beside the hatch.
+      metal.drum(-.90,SHEER(-.90)+.006,side*.55,.036,.014,STEEL);metal.drum(-.90,SHEER(-.90)+.015,side*.55,.022,.006,'#2b3033');
+      // Drain plugs in the transom.
+      metal.place(new metal.T.CylinderGeometry(.020,.020,.016,10),'#2b3033',t-.008,.14,side*.22,0,0,Math.PI/2);
+    }
+    // A padded roll round the top of the dash, and a grab handle for the passenger.
+    const top=range(-1,1,10).map(u=>[WELL.fore-.008,foreAt(WELL.fore,Math.abs(u)*WELL.half/edge(WELL.fore))-.004,u*WELL.half]);
+    pipe(mats,top,.026,'#15181a',{round:.04,sides:8});
+    pipe(metal,[[.45,.49,-.36],[.39,.50,-.34],[.39,.50,-.14],[.45,.49,-.12]],.012,STEEL,{round:.03,sides:6});
+    // The instrument panel before the driver: two dials, a plotter and switches,
+    // on the slant of the dash.
+    const lean=Math.atan(.14/(ridge(WELL.fore)-WELL.floor)),face=(y,out=0)=>WELL.fore+(ridge(WELL.fore)-y)*Math.tan(lean)-out;
+    soft(mats,face(.45,.008),.45,WHEEL.z,.016,.17,.46,'#9aa3a8',{r:.008,rz:lean});
+    for(const dz of [-.16,.16])discs(mats,face(.47),.47,WHEEL.z+dz,[[.052,STEEL,.020],[.042,'#101315',.024]],{lean,sides:16,thick:.008});
+    for(const dz of [-.16,.16])mats.box(face(.485,.030),.485,WHEEL.z+dz+.008,.004,.040,.006,'#e2532f',.55,0,lean);
+    soft(mats,face(.33,.018),.33,0,.03,.14,.24,'#15181a',{r:.012,rz:lean});mats.box(face(.33,.036),.33,0,.004,.11,.20,'#2b7ea6',0,0,lean);
+    for(let i=0;i<5;i++)mats.box(face(.385,.022),.385,WHEEL.z-.12+i*.06,.014,.024,.022,i===4?'#b02a22':'#15181a',0,0,lean);
+    // Folding step and stern handle.
+    pipe(metal,[[t,.27,-.54],[t-.10,.24,-.52],[t-.10,.24,-.32],[t,.27,-.30]],.013,STEEL,{round:.03,sides:6});
+    pipe(metal,[[t+.05,SHEER(t+.05),-.20],[t+.03,SHEER(t)+.07,-.16],[t+.03,SHEER(t)+.07,.16],[t+.05,SHEER(t+.05),.20]],.013,STEEL,{round:.04,sides:6});
+    // A whip aerial with its lamp on the port quarter.
+    metal.drum(-1.36,SHEER(-1.36)+.015,-.54,.022,.03,'#2b3033');
+    metal.rod([-1.36,SHEER(-1.36),-.54],[-1.42,SHEER(-1.36)+.55,-.55],.006,STEEL,6);
+    mats.ball(-1.421,SHEER(-1.36)+.565,-.55,.017,.022,.017,'#eef0ea',8);
+    // Fairlead at the stem.
+    for(const s of [-1,1])pipe(metal,[[1.48,foreAt(1.48,0),s*.035],[1.49,foreAt(1.49,0)+.028,s*.038],[1.53,foreAt(1.53,0)+.028,s*.026]],.008,STEEL,{round:.015,sides:6});
+  }
   // The angular windscreen: a middle pane, two corner panes and a side window
   // each way that runs aft to a point on the side deck, all in grey frames.
   function screen(scene,frame){
@@ -105,19 +160,30 @@
       const a=[.72,ridge(.72)+.008,0],b=[.72,foreAt(.72,.26/edge(.72))+.008,s*.26],c=[.50,base(.50)+.018,s*(WELL.half+.015)],d=[-.25,base(-.25),s*(WELL.half+.038)];
       const e=[.47,.95,0],f=[.47,.95,s*.235],g=[.32,.905,s*.44],h=[.11,base(.11),s*(WELL.half+.027)],i=[.17,.80,s*.482];
       for(const p of [[a,b,f],[a,f,e],[b,c,g],[b,g,f],[c,h,i],[c,i,g],[h,d,i]])position.push(...p.flat());
-      for(const line of [[a,b,c,h,d],[e,f,g,i,d],[b,f],[c,g],[h,i]])pipe(frame,line,.018,C.frame,{round:.018,sides:6});
+      for(const line of [[a,b,c,h,d],[e,f,g,i,d],[b,f],[c,g],[h,i]])pipe(frame,line,.017,C.frame,{round:.05,sides:6});
+      for(const p of [b,c,h,f,g,i])frame.ball(p[0]-.006,p[1],p[2]+s*.014,.008,.008,.008,STEEL,6);
     }
     const glass=new T.BufferGeometry();glass.setAttribute('position',new T.Float32BufferAttribute(position,3));glass.computeVertexNormals();
     const m=new T.Mesh(glass,new T.MeshPhysicalMaterial({color:'#8fb4c4',roughness:.04,metalness:.1,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false}));
     m.name='minijet-screen';m.renderOrder=2;scene.hull.add(m);
   }
-  // Two seats side by side, each on its own pedestal on the floor of the well.
+  // Two seats side by side, each on its own pedestal on the floor of the well:
+  // moulded buckets with side bolsters, a headrest, a grey panel and red piping.
   function seat(kit){
+    const f=WELL.floor;
     for(const s of [-1,1]){const z=s*SEAT_Z;
-      soft(kit,SEAT_X,WELL.floor+.05,z,.22,.10,.22,C.seatEdge,{r:.02});
-      soft(kit,SEAT_X,WELL.floor+.15,z,.42,.11,.40,C.seat,{r:.04});
-      soft(kit,SEAT_X-.25,WELL.floor+.45,z,.11,.54,.40,C.seat,{r:.05,rz:.22});
-      for(const e of [-1,1])soft(kit,SEAT_X-.21,WELL.floor+.42,z+e*.185,.13,.40,.05,C.seatEdge,{r:.02,rz:.22});
+      kit.drum(SEAT_X,f+.018,z,.11,.022,C.frame);kit.drum(SEAT_X,f+.06,z,.042,.09,C.frame);
+      loft(kit,[[.10,.17,.16],[.115,.21,.195],[.17,.215,.20],[.20,.20,.185],[.207,.14,.13]].map(([h,a,b])=>({x:SEAT_X,y:f+h,z,a,b,p:4})),C.seat,{sides:16});
+      // The back leans aft as it rises.
+      const back=h=>SEAT_X-.20-(h-.18)*.22;
+      loft(kit,[[.17,.045,.17],[.24,.062,.198],[.42,.058,.19],[.55,.050,.175],[.62,.038,.11],[.66,.048,.115],[.72,.046,.11],[.75,.025,.075]].map(([h,a,b])=>({x:back(h),y:f+h,z,a,b,p:3.6})),C.seat,{sides:16});
+      for(const e of [-1,1]){
+        pipe(kit,[[SEAT_X+.17,f+.20,z+e*.17],[SEAT_X-.12,f+.225,z+e*.19],[back(.34)+.04,f+.34,z+e*.185],[back(.56)+.035,f+.56,z+e*.155]],.032,C.seatEdge,{round:.09,sides:8});
+        pipe(kit,[[SEAT_X+.20,f+.208,z+e*.09],[SEAT_X-.13,f+.212,z+e*.09],[back(.27)+.066,f+.27,z+e*.095],[back(.52)+.055,f+.52,z+e*.085]],.0055,'#b02a22',{round:.06,sides:4,caps:false});
+      }
+      // Stitched ribs across the panel.
+      for(const h of [.30,.37,.44])kit.rod([back(h)+.061,f+h,z-.09],[back(h)+.061,f+h,z+.09],.004,C.frame,4);
+      for(const x of [-.04,.05])kit.rod([SEAT_X+x,f+.209,z-.085],[SEAT_X+x,f+.209,z+.085],.004,C.frame,4);
     }
   }
   // Wheel on a column out of the dash.
@@ -126,7 +192,8 @@
     group.position.set(WHEEL.x+.10,WHEEL.y-.06,WHEEL.z);group.rotation.z=WHEEL.tilt-Math.PI/2;turn.position.set(0,.09,0);group.add(turn);
     k.place(new T.TorusGeometry(WHEEL.r,.016,8,32),DARK,0,0,0,Math.PI/2,0,0);
     for(const a of [0,Math.PI*2/3,Math.PI*4/3])k.rod([0,0,0],[Math.cos(a)*WHEEL.r*.92,0,Math.sin(a)*WHEEL.r*.92],.010,'#2a2f32',6);
-    k.drum(0,0,0,.035,.03,'#2a2f32');
+    k.drum(0,0,0,.040,.036,'#2a2f32');k.drum(0,.021,0,.022,.008,STEEL);
+    for(const a of [-.62,.62])k.place(new T.TorusGeometry(WHEEL.r,.023,8,8,.62),'#15181a',0,0,0,Math.PI/2,0,Math.PI/2-.31+a);
     const rim=k.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.55,envMapIntensity:.4}));turn.add(rim);
     metal.rod([COLUMN[0],COLUMN[1],WHEEL.z],[WHEEL.x+.10,WHEEL.y-.06,WHEEL.z],.022,'#2a2f32',8);
     scene.hull.add(group);return {group,turn};
@@ -151,7 +218,7 @@
     scene.deckMaterial=alloy;scene.hullMesh=kit.build(alloy);scene.hullMesh.name='minijet-hull';scene.hullMesh.castShadow=scene.hullMesh.receiveShadow=true;scene.hull.add(scene.hullMesh);
     scene.laserHullSurfaces=[scene.hullMesh];
     const metal=new Kit(T),mats=new Kit(T),bars=wheel(scene,metal),jet=drive(scene,metal);
-    trim(mats,metal);screen(scene,metal);
+    trim(mats,metal);details(mats,metal);screen(scene,metal);
     scene.hull.add(mats.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.9,side:T.DoubleSide})));
     const fixed=metal.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.4,metalness:.4,envMapIntensity:.6}));scene.hull.add(fixed);
     scene.rudder=jet.steer;
@@ -191,6 +258,7 @@
     // Two and a half turns lock to lock would hide the hands; half a turn reads.
     f.bars.turn.rotation.y=-f.helm*1.6;f.jet.steer.rotation.y=s.rudder||0;
     f.jet.bucket.rotation.z=-1.2*clamp((1-f.bucket)/2,0,1);
+    global.TackShake.hull('minijet',scene,s,Math.abs(m.engines?.[0]?.rpm||0));
     pose(scene,f,s,m);
     // Seen from the seat, the camera is where the head is.
     const p=f.person,inside=scene.cameraMode===2&&m.rider?.on!==false;for(const part of [p.head,p.cap,p.brim,p.glasses])if(part)part.visible=!inside;
@@ -201,4 +269,5 @@
     return {vane:false,vaneAt:[-1,.5,0],vaneSize:.01};
   }
   global.TackMinijet={build,update,fittings,WHEEL,LOOK:'scout',LOOKS:['scout']};
+  Object.assign(global.TackBoatViews??={},{minijet:global.TackMinijet});
 })(globalThis);
