@@ -925,12 +925,15 @@
   // Small parts of the houses are recorded now and written later.
   const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a)),moor:(...a)=>near(o=>o.moor(...a))};
   const drawnClose=notes={openings:[],roofs:[],hulls:[]},details=[];
+  // A roughly read house keeps the plain one in the harbour's solid at every
+  // level, so that it costs triangles only close by, where its own takes over.
+  const plainly=b=>detail===0||!!g.HouseDetails?.[b[0]]?.k;
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
    else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
-   else described(T,solid,later,b,heightAt,cx,cy,town,details,detail===0);
+   else described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   }
-  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,detail===0);
+  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   // A castle's walls, grass banks and moats, each along its line at its height above the sea.
   for(const [kind,top,...line] of port.ramparts||[]){
    const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
@@ -1108,19 +1111,14 @@
   };
   return {parts,middle,small,streets,trees,close,details,solid:parts[1]};
  }
- // The streets, hedges and garden trees round a village, in the same mesh as
+ // The jetties, hedges and garden trees round a village, in the same mesh as
  // its houses so that they cost no more draw calls.
- function grounds(out,{roads=[],hedges=[],trees=[],piers=[]},heightAt){
+ function grounds(out,{hedges=[],trees=[],piers=[]},heightAt){
   // Plank jetties on posts.
   for(const [ax,ay,bx,by] of piers){
    const length=Math.hypot(bx-ax,by-ay),angle=Math.atan2(by-ay,bx-ax),u=(bx-ax)/length,v=(by-ay)/length;
    out.box((ax+bx)/2,.55,-(ay+by)/2,length,.14,1.7,angle,'#8b8172',CELL.concrete,true);
    for(let t=2;t<=length;t+=3.5)for(const side of [-.7,.7])out.box(ax+u*t-v*side,-2,-(ay+v*t+u*side),.2,2.95,.2,angle,'#5f564a');
-  }
-  for(const [width,gravel,...line] of roads)for(let k=2;k<line.length;k+=2){
-   const [ax,ay,bx,by]=line.slice(k-2,k+2),length=Math.hypot(bx-ax,by-ay)||1,nx=(ay-by)/length*width/2,ny=(bx-ax)/length*width/2;
-   const at=(x,y)=>[x,heightAt(x,y)+(gravel?.1:.16),-y];
-   out.face([at(ax-nx,ay-ny),at(bx-nx,by-ny),at(bx+nx,by+ny),at(ax+nx,ay+ny)],gravel?'#978b70':'#5f605e',CELL.concrete);
   }
   for(const line of hedges)for(let k=2;k<line.length;k+=2){
    const [ax,ay,bx,by]=line.slice(k-2,k+2),x=(ax+bx)/2,y=(ay+by)/2;
@@ -1145,7 +1143,10 @@
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
   const details=[];
   for(const house of town.houses)if(far)building(solid,later,house,heightAt,0,0,false,far);else described(T,solid,later,house,heightAt,0,0,false,details,lean);
-  grounds(solid,town,heightAt);
+  // The streets and parking places, and the hedges and trees off them.
+  const laid=g.TackRoads.of(town);
+  g.TackRoads.lay(T,solid,laid,town.houses,heightAt,lean||!!far);
+  grounds(solid,g.TackRoads.clear(town,laid),heightAt);
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
   return {solid:solid.mesh(shared,'Huse i '+town.id),small,details};
  }

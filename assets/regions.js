@@ -16,7 +16,7 @@ const id=LIST.some(r=>r.id===asked)?asked:'faaborg';
 // A map's data is fetched only when it is chosen. The tag written here runs
 // before the next script of the page, from the same folder as this one.
 const here=g.document?.currentScript?.src;
-if(id!=='faaborg'&&!g.TackRegionData?.[id]&&here)g.document.write('<script src="'+new URL(id+'-data.js',here).href+'"><\/script>');
+if(id!=='faaborg'&&!g.TackRegionData?.[id]&&here)g.document.write(['-data.js','-roads.js'].map(file=>'<script src="'+new URL(id+file,here).href+'"><\/script>').join(''));
 const chosen=()=>id==='faaborg'?null:g.TackRegionData?.[id]||null;
 g.TackRegion={id,list:LIST,get data(){return chosen();},get world(){return chosen()?.world||null;}};
 function choose(next){

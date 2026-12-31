@@ -64,7 +64,7 @@ const CARD={
  // squat: how high her bow wave stands over her trough aft at the hump (m).
  planing:{low:2*D,high:8*D,best:5*D,glassy:1.15,plow:1.9,squat:.32},
  limits:{soft:.9,hard:2.2,crash:3.3,roll:38*D,pitch:30*D,noseDown:-2*D},
- easy:{pitchMax:14*D,bank:30*D,climbPitch:8*D,planing:5*D}
+ easy:{pitchMax:14*D,bank:30*D,climbPitch:8*D,planing:5*D,power:.45,landing:1.4}
 };
 
 // The keel line and beam of a float at x (body), and the depth it can hold.
@@ -226,9 +226,11 @@ function controls(s,input,ang,vAir,easy,dt,c){
   // she holds the best planing attitude herself, so she does not porpoise;
   // pulling lifts her off.
   if(pitch)sf.elevator=pitch;
+  // With the power up and fast enough to fly, she lifts herself off.
+  else if(s.throttle>.7&&s.airspeed>liftoff(s)){sf.elevator=clamp((ang.pitch-e.climbPitch)*8-s.w[1]*2.5,-1,1);}
   else if(s.airspeed>7){const err=s.trim-e.planing;sf.elevator=clamp(err*14-s.w[1]*2,-1,1);}
   else sf.elevator=-.8;
-  s.easyHold=ang.pitch;
+  s.easyHold=ang.pitch;s.easyAlt=null;
   // With the pedals let go she keeps her heading: the pilot holds her against weathervaning.
   if(yaw||s.easyHeading==null){s.easyHeading=ang.theta;s.easyYaw=0;}
  }else{
@@ -240,6 +242,12 @@ function controls(s,input,ang,vAir,easy,dt,c){
   // two seconds above it the nose comes up as the sink should die away, to touch at about half a metre a
   // second. The stall guard below still has the last word.
   const low=s.easyLow;if(low!=null&&low<Math.max(8,-s.vz*2.2)&&pitch<=0){const want=-(.3+low*.3);if(s.vz<want)hold+=Math.min(12,(want-s.vz)*10)*D*dt;}
+  // With the stick let go the throttle says what she does: full power, she
+  // climbs at the climbing attitude; cruise power, she holds her height;
+  // power off, she glides at the attitude she was given.
+  if(pitch||s.throttle<e.power)s.easyAlt=null;
+  else if(s.throttle>.9){s.easyAlt=null;hold+=clamp(e.climbPitch-hold,-4*D*dt,4*D*dt);}
+  else{if(s.easyAlt==null)s.easyAlt=s.z;const want=clamp((s.easyAlt-s.z)*.4,-2.5,2.5);hold+=clamp((want-s.vz)*1.5,-4,4)*D*dt;}
   if(s.alpha>c.wing.curve.stall-c.wing.flap.stall*s.flaps-(low!=null&&low<3?2:3.5)*D)hold-=12*D*dt;
   s.easyHold=hold=clamp(hold,-e.pitchMax,e.pitchMax+4*D);
   sf.elevator=clamp((ang.pitch-hold)*8-s.w[1]*2.5,-1,1);
@@ -268,7 +276,7 @@ function water(s,acc,world,dt,t,input,env){
  // Her own waves: plowing, slower than the waves she makes are long, she
  // lifts a bow wave under her bows and leaves a trough under her sterns, so
  // the sterns sink and the nose rises (the hump). Gone once she planes.
- const vx0=acc.toBody([s.vx,s.vy,s.vz])[0],fr=Math.max(0,vx0)/Math.sqrt(G*f.length),squat=(pl.squat||0)*smooth(.3,.45,fr)*(1-smooth(.6,.9,fr)),mid=f.bow-f.length/2;
+ const vx0=acc.toBody([s.vx,s.vy,s.vz])[0],fr=Math.max(0,vx0)/Math.sqrt(G*f.length),squat=(pl.squat||0)*smooth(.3,.45,fr)*(1-smooth(.6,.9,fr)),mid=f.bow-f.length/2,early=smooth(.35,.7,fr);
  for(const p of s.points){
   const wp=A.pointWorld(s,p.r),g=world.ground?.(wp[0],wp[1]),sw=sea(wp[0],wp[1],t);
   if(g!=null&&g>sw.height-.02){
@@ -295,7 +303,7 @@ function water(s,acc,world,dt,t,input,env){
   // Planing: water flowing under the bottom at an angle lifts it.
   const u=Math.max(0,vb[0]),tau=Math.atan2(-vb[2],Math.max(.3,u))+p.slope;
   if(u>.5&&tau>0){
-   const N=.5*RHO_WATER*u*u*bw*p.dx*1.5*Math.sin(Math.min(tau,25*D))*smooth(0,.05,d);
+   const N=.5*RHO_WATER*u*u*bw*p.dx*1.5*Math.sin(Math.min(tau,25*D))*smooth(0,.05,d)*early;
    acc.body([0,0,N],p.r);support+=N;dbg.planing+=N;
   }
   // Skin friction along the float, more on glassy water.
@@ -358,8 +366,9 @@ function water(s,acc,world,dt,t,input,env){
   const h=.05,here=ground?0:(world.water(s.x+s.vx*h,s.y+s.vy*h,t+h)-world.water(s.x,s.y,t))/h;
   const sink=-(s.vz-here);s.touch={sink,fall:-s.vz,speed:vf,pitch:s.trim,time:t};
   // The waves are in the sink itself now, so the limits are the same in any sea.
-  const lim=c.limits;
-  s.landing=sink>lim.crash?'havari':sink>lim.hard?'hård':sink>lim.soft?'fast':'blød';
+  // Easy forgives a firmer touchdown.
+  const lim=c.limits,k=env?.difficulty!=='hard'?c.easy.landing:1;
+  s.landing=sink>lim.crash*k?'havari':sink>lim.hard*k?'hård':sink>lim.soft*k?'fast':'blød';
   s.events.push('landing:'+s.landing);
   if(s.landing==='havari')crash(s,ground?'for hårdt ned på land':'for hårdt ned på vandet');
   else if(!ground&&vf>15&&s.trim<lim.noseDown)crash(s,'næsen gravede i vandet');

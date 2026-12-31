@@ -354,6 +354,12 @@ test('her nose stands as filmed: nearly level at rest, 10-12 degrees over the hu
   });
   const r = A.angles(rest.q).pitch / D, top = plow / D, planing = step.reduce((a, b) => a + b, 0) / step.length / D;
   assert.ok(r > 0 && r < 2.5, `at rest ${r.toFixed(1)}°`);
+  // Taxiing at idle she stays as level as at rest, as in the films (0-2°).
+  for (const difficulty of ['easy', 'hard']) {
+    const t = started(w); let hi = -1;
+    run(t, w, 15, (h, _, time) => { if (time > 5) hi = Math.max(hi, h.pitch); return { throttle: 0 }; }, { difficulty });
+    assert.ok(hi / D < 3, `${difficulty}: idle taxi ${(hi / D).toFixed(1)}°`);
+  }
   assert.ok(top > 10 && top < 12.5, `over the hump ${top.toFixed(1)}°`);
   assert.ok(planing > 3 && planing < 6, `on the step ${planing.toFixed(1)}°`);
 });
@@ -368,4 +374,30 @@ test('her gauges have what a 172 shows: fuel burning about 8 gallons an hour in 
   assert.ok(Math.abs(h.groundSpeed - Math.hypot(s.vx, s.vy)) < 1e-9 && h.flapDeg === 0 && Number.isFinite(h.altitude));
   s.fuel = .001; run(s, w, 2, { throttle: 1 });
   assert.equal(s.engineOn, false); assert.ok(s.events.includes('tom tank'));
+});
+
+test('easy and hard differ plainly: on easy she lifts off, climbs, holds her height and levels her wings by herself; on hard she does none of it', () => {
+  const w = calm(), out = {};
+  for (const difficulty of ['easy', 'hard']) {
+    const s = started(w), env = { difficulty }; s.notch = 1; let off = null;
+    run(s, w, 25, (h, _, t) => { if (off == null && !s.onWater && s.z > 2) off = t; return { throttle: 1 }; }, env);
+    run(s, w, 20, { throttle: 1 }, env);
+    const z0 = s.z; let drift = 0;
+    run(s, w, 30, () => { drift = Math.max(drift, Math.abs(s.z - z0)); return { throttle: .75 }; }, env);
+    run(s, w, 1, { throttle: .75, roll: 1 }, env); run(s, w, 6, { throttle: .75 }, env);
+    out[difficulty] = { off, drift, roll: Math.abs(A.angles(s.q).roll / D), crashed: s.crashed };
+  }
+  const e = out.easy, h = out.hard;
+  assert.ok(!e.crashed && e.off != null && e.off < 20, `easy lifts off by herself: ${e.off}`);
+  assert.ok(h.off == null || h.off > e.off + 5, `hard does not lift her off for you: ${h.off}`);
+  assert.ok(e.drift < 15, `easy holds her height within ${e.drift.toFixed(1)} m`);
+  assert.ok(e.roll < 3, `easy levels her wings: ${e.roll.toFixed(1)}°`);
+});
+
+test('easy forgives a firmer touchdown than hard', () => {
+  for (const [difficulty, want] of [['easy', 'fast'], ['hard', 'hård']]) {
+    const w = calm(), s = flying(w, 1.5, 30); s.vz = -2.6; let first = null;
+    run(s, w, 3, () => { if (!first && s.touch) first = s.landing; return { throttle: 0 }; }, { difficulty });
+    assert.equal(first, want, `${difficulty}: touched down ${first}`);
+  }
 });
