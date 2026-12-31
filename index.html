@@ -8375,11 +8375,11 @@ function waters(){
 }
 const airGame={get state(){return state;},env:()=>waters(),bottom:box=>standsAtBottom(box)};
 function fixedStep(stepNowMs=performance.now()){
-  syncGuests();const control=input();if(state.guests)control.guests=state.guests;if(state.ashore){control.ashore=true;if(state.foot)control.foot=state.foot;}pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
+  syncGuests();const control=input();if(state.guests)control.guests=state.guests;if(state.ashore){control.ashore=true;if(state.foot)control.foot=state.foot;}const air=globalThis.TackAirMode?.active&&TackAirMode.pose();if(air)control.air=air;pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
   if(!keepIfWhole())return;
   // A craft from the "Luft" group flies instead; the boat waits where she was.
-  if(globalThis.TackAirMode?.active){try{TackAirMode.fixed(state,waters(),Sim.fixedDt,airGame);}catch(e){globalThis.TackCrashLog?.record('contained',e,{part:'luft'});TackAirMode.exit();toast('Fejl i flyvningen: '+(e?.message||e));}return;}
+  if(globalThis.TackAirMode?.active){try{TackAirMode.fixed(state,waters(),Sim.fixedDt,airGame);if(control.air)live?.step(control,stepNowMs,Sim.fixedDt);}catch(e){globalThis.TackCrashLog?.record('contained',e,{part:'luft'});TackAirMode.exit();toast('Fejl i flyvningen: '+(e?.message||e));}return;}
   globalThis.TackHandling?.frame(state.boatId,live?.online);
   try{
     if(live?.step(control,stepNowMs,Sim.fixedDt)!==false)Sim.stepBoat(state,control,waters(),Sim.fixedDt,{diagnostics:debug});
