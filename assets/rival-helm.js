@@ -329,6 +329,97 @@
       return worst;
     }
 
+    /* Whatever the rules say, nobody sails into anybody (rule 14), nor into a
+     * mark (rule 31). The course she means to steer is run a few seconds ahead
+     * against where the others are going, hull against hull. If they would meet,
+     * the nearest course that keeps them apart is taken, the sheet let go if
+     * need be. */
+    const half = c.length / 2;
+    function room(s, want, ease, origin, others) {
+      const near = others.filter(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 6);
+      const marks = course.model.buoys.filter(b => Math.hypot(b.x - s.x, b.y - s.y) < c.length * 4);
+      if (!near.length && !marks.length) return { want, ease };
+      // With the right of way over one she moves only when it is nearly too
+      // late, so that the one to keep clear knows where to find her.
+      const me = asRuled({ ...s, id: ME, length: c.length }, origin);
+      const stands = near.map(o => Rules.rightOfWay(me, asRuled({ ...o, length: o.length ?? c.length }, origin),
+        { windFrom: origin }).keepClear === 'b');
+      const ahead = 6;
+      // Giving way, she goes for the other's stern rather than across her bow.
+      let astern = 0;
+      for (const [i, o] of near.entries()) {
+        if (stands[i]) continue;
+        const h = o.theta ?? Math.atan2(o.vy || 0, o.vx || 0), back = (o.length ?? c.length) * 1.5;
+        const bearing = Math.atan2(o.y + (o.vy || 0) * 2 - Math.sin(h) * back - s.y, o.x + (o.vx || 0) * 2 - Math.cos(h) * back - s.x);
+        astern = Math.sign(wrap(bearing - want));
+        break;
+      }
+      const speed = Math.hypot(s.vx, s.vy), drift = Math.atan2(s.vy, s.vx);
+      const forward = s.vx * Math.cos(s.theta) + s.vy * Math.sin(s.theta);
+      const rate = clamp(Math.abs(forward) / c.length * 1.1, .12, .7);
+      // The least room left over, in metres, if she steers for `to`.
+      function spare(to, slack) {
+        let x = s.x, y = s.y, heading = s.theta, v = forward, least = Infinity, swing = s.omega || 0;
+        // Where the others get to: a boat that is turning goes on turning.
+        const path = near.map(o => ({ x: o.x, y: o.y, vx: o.vx || 0, vy: o.vy || 0,
+          theta: o.theta ?? Math.atan2(o.vy || 0, o.vx || 0), turn: clamp(o.omega || 0, -.7, .7) }));
+        const step = .4;
+        for (let t = step; t <= ahead; t += step) {
+          // She cannot stop one swing and start another at once.
+          swing += clamp(clamp(wrap(to - heading) / step, -rate, rate) - swing, -.9 * step, .9 * step);
+          heading += swing * step;
+          const into = Math.abs(wrap(heading - origin)) < know.up - 8 * D;
+          const aim = slack ? 0 : into ? 0 : Math.max(Math.abs(forward), know.upSpeed * .8);
+          v += (aim - v) * step / (slack || into ? 3 : 4);
+          // Her way over the ground turns with her; astern it is what it is.
+          const along = forward > .3 || speed < .2 ? heading : drift;
+          x += Math.cos(along) * (forward > .3 || speed < .2 ? v : speed) * step;
+          y += Math.sin(along) * (forward > .3 || speed < .2 ? v : speed) * step;
+          const ux = Math.cos(heading), uy = Math.sin(heading);
+          // Room counts most where it is soonest needed.
+          const fade = 1 - t / (ahead * 2.5);
+          for (const [i, o] of near.entries()) {
+            if (stands[i] && t > 2.5) continue;
+            const keep = c.beam * (stands[i] ? .9 : 1.3) + .5;
+            const p = path[i], turned = t < 1.6 ? p.turn * step : 0, cos = Math.cos(turned), sin = Math.sin(turned);
+            [p.vx, p.vy] = [p.vx * cos - p.vy * sin, p.vx * sin + p.vy * cos];
+            p.theta += turned; p.x += p.vx * step; p.y += p.vy * step;
+            const gap = between(x, y, ux, uy, half, p.x, p.y, Math.cos(p.theta), Math.sin(p.theta), (o.length ?? c.length) / 2);
+            least = Math.min(least, (gap - keep * fade) / (1 + t * .15));
+          }
+          for (const mark of marks) {
+            const gap = between(x, y, ux, uy, half, mark.x, mark.y, 1, 0, 0);
+            least = Math.min(least, (gap - ((mark.radius ?? .5) + c.beam * .5 + .4)) / (1 + t * .15));
+          }
+        }
+        return least;
+      }
+      let best = { want, ease, spare: spare(want, ease) };
+      if (best.spare >= 0) return best;
+      let cost = Infinity;
+      for (const offset of [0, 15, -15, 30, -30, 50, -50, 75, -75, 105, -105, 140, -140]) {
+        for (const slack of [false, true]) {
+          const to = want + offset * D, left = spare(to, slack);
+          // Enough room, and as near as can be to what she meant to do.
+          // Before the gun there is nothing to lose by waiting.
+          const price = (left >= 0 ? Math.abs(offset) + (slack && !ease ? course.started ? 25 : 5 : 0) : 1000 - left * 100) +
+            (astern && Math.sign(offset) === -astern ? 20 : 0);
+          if (price < cost) { cost = price; best = { want: to, ease: slack, spare: left }; }
+        }
+      }
+      return best;
+    }
+
+    // The gap between two hulls taken as lines: middle, direction and half length.
+    function between(ax, ay, aux, auy, a, bx, by, bux, buy, b) {
+      const dx = bx - ax, dy = by - ay, dot = aux * bux + auy * buy, da = dx * aux + dy * auy, db = dx * bux + dy * buy;
+      const den = 1 - dot * dot;
+      let p = den > 1e-6 ? clamp((da - db * dot) / den, -a, a) : clamp(da, -a, a);
+      let q = clamp(p * dot - db, -b, b);
+      p = clamp(q * dot + da, -a, a);
+      return Math.hypot(ax + aux * p - bx - bux * q, ay + auy * p - by - buy * q);
+    }
+
     // A boat as the rules read her.
     function asRuled(o, origin) {
       const heading = o.theta ?? Math.atan2(o.vy || 0, o.vx || 0);
@@ -380,12 +471,13 @@
           const held = Math.abs(wrap(want - origin)) < know.up ? origin + (wrap(want - origin) >= 0 ? 1 : -1) * know.up : want;
           const ruled = sailByRules(s, held, origin, others, null);
           const clear = ruled ? keepClear(s, held, origin, twa, ruled, now) : { want: held };
-          order.steer = steerTo(s, clear.want);
+          const free = room(s, clear.want, false, origin, others);
+          order.steer = steerTo(s, free.want);
           if (!going) order.sheet = Math.max(0, speed < .3 ? .12 : 0);
           // Never over the line before the gun: she lets go of the sheet in time.
           const closing = s.vx * course.model.axis.x + s.vy * course.model.axis.y;
-          if (clear.ease || closing * left > away - c.length * .8) order.sheet = 0;
-          if (closing * 2 > away - c.length * .8) order.steer = steerTo(s, origin + (Math.sign(twa) || tack) * 90 * D);
+          if (clear.ease || free.ease || closing * left > away - c.length * .8) order.sheet = 0;
+          if (closing * 2 > away - c.length * .8) order.steer = steerTo(s, room(s, origin + (Math.sign(twa) || tack) * 90 * D, false, origin, others).want);
           order.noExtra = true;
           progressAt = now; slow = 0; spot = null;
           return controls(P, c, s, env, order);
@@ -418,7 +510,9 @@
             round += wrap(s.theta - last) * way; last = s.theta;
             if (round >= owed || now - since > 90) { owed = 0; way = 0; tack = Math.sign(twa) || tack; thought = -Infinity; spot = null; progressAt = now; }
             else {
-              order.steer = steerTo(s, s.theta + way * 70 * D); order.noExtra = true;
+              const free = room(s, s.theta + way * 70 * D, false, origin, others);
+              order.steer = steerTo(s, free.want); order.noExtra = true;
+              if (free.ease) order.sheet = .1;
               return controls(P, c, s, env, order);
             }
           }
@@ -501,6 +595,10 @@
         // Slow and close to the wind she gets going soonest with the sheet well in;
         // further off, eased, so the sail draws and does not stall.
         if (speed < know.upSpeed * .5) order.bias = Math.abs(twa) < 75 * D ? .2 : -.15;
+        // Last of all: room for her hull where she means to go.
+        const free = room(s, want, false, origin, others);
+        if (free.ease) order.sheet = .1;
+        want = free.want;
         order.steer = steerTo(s, want);
         // A blade put hard over on a slow boat only brakes her.
         if (speed < know.upSpeed * .5 && Math.abs(wrap(want - origin) - twa) < 60 * D) order.steer = clamp(order.steer, -.55, .55);

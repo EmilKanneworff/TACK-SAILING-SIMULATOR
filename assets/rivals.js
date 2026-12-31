@@ -42,7 +42,7 @@
     return out;
   }
 
-  function create({ sim, env, model, boatId, count = 4, level = 'medium', world, gunTime, calibrate = true, skill }) {
+  function create({ sim, env, model, boatId, count = 4, level = 'medium', world, gunTime, calibrate = true, skill, seed = 0 }) {
     const P = sim.physics, boat = sim.profiles.get(boatId), field = { ...env, boatId };
     count = Math.max(0, Math.min(MAX, Math.floor(count) || 0));
     const measure = calibrate && count ? Helm.calibrate({ sim, boatId, env: field }) : null;
@@ -59,7 +59,7 @@
       course.storage = false;
       course.beginCountdown((gunTime - 30) * 1000, state);
       const mine = typeof skill === 'function' ? skill(i) : level;
-      const helm = Helm.createHelm({ sim, boatId, course, level: mine, seed: i + 1 });
+      const helm = Helm.createHelm({ sim, boatId, course, level: mine, seed: seed * 16 + i + 1 });
       return { id: 'rival' + (i + 1), name: NAMES[i], colour: COLOURS[i], level: mine, state, course, helm, time: null, control: null };
     });
     let ticks = 0, measured = !measure;

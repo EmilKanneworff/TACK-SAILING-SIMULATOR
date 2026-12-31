@@ -11,16 +11,16 @@ const Rivals = require('../assets/rivals.js');
 
 const sim = createSimulation(), P = sim.physics, dt = 1 / 60;
 
-function weather(boatId) {
-  return { ...P.DEFAULT_ENV, boatId, difficulty: 'easy', speed: 6, direction: 225, gusts: .1, waveHeight: .2, chop: .2, daylight: 'day' };
+function weather(boatId, direction = 225) {
+  return { ...P.DEFAULT_ENV, boatId, difficulty: 'easy', speed: 6, direction, gusts: .1, waveHeight: .2, chop: .2, daylight: 'day' };
 }
 
 // A whole race off Faaborg. Stuck: after the gun, not six metres further on.
-function race({ boatId = 'laser', count = 4, level = 'medium', limit = 700, coarse = false }) {
-  const env = weather(boatId), model = sim.Course.geometry.makeModel(env, sim.profiles.get(boatId), 'gates');
+function race({ boatId = 'laser', count = 4, level = 'medium', limit = 700, coarse = false, direction, seed }) {
+  const env = weather(boatId, direction), model = sim.Course.geometry.makeModel(env, sim.profiles.get(boatId), 'gates');
   const world = { time: 0, boatId, seaState: P.seaTarget(env) };
   P.advanceWaveProfile(world, env);
-  const fleet = Rivals.create({ sim, env, model, boatId, count, level, world, gunTime: 30 });
+  const fleet = Rivals.create({ sim, env, model, boatId, count, level, world, gunTime: 30, seed });
   fleet.learn(1e9);
   const boats = fleet.boats.map(b => ({ b, x: 0, y: 0, since: 30, stuck: 0, peak: 0 }));
   // A player far off lets the boats be reckoned coarsely.
@@ -38,7 +38,7 @@ function race({ boatId = 'laser', count = 4, level = 'medium', limit = 700, coar
       q.stuck = Math.max(q.stuck, world.time - q.since);
     }
   }
-  return { env, model, boats };
+  return { env, model, boats, fouled: fleet.fouled };
 }
 
 // The test helm of the browser tests, on the same course in the same weather.
@@ -100,6 +100,16 @@ for (const level of ['easy', 'medium', 'hard']) {
     for (const q of run.boats) {
       assert.ok(q.b.time !== null, report(run));
       assert.ok(q.stuck <= 20, report(run));
+    }
+  });
+}
+
+// Nobody sails into anybody, nor into a mark: two winds, two races of each.
+for (const level of ['easy', 'medium', 'hard']) {
+  test(`four ${level} computer boats sail their races without touching`, () => {
+    for (const direction of [225, 270]) for (const seed of [0, 1]) {
+      const run = race({ level, direction, seed });
+      assert.deepEqual(run.fouled.map(f => `${direction}/${seed}: ${f.pair.join(' og ')} efter ${(f.time - 30).toFixed(0)} s, regel ${f.rule}`), []);
     }
   });
 }
