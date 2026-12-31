@@ -263,19 +263,35 @@ function judge(s,world,t){
   if(k.hull&&k.ground&&sink>c.limits.landing)return crash(s,'hård landing');
   if(!k.hull&&sink>c.limits.crash)return crash(s,'for hårdt ned');}
  if(s.onGround&&Math.abs(ang.roll)>c.limits.roll)return crash(s,'væltet');
- // A blade tip below whatever is under it.
- if(s.rotorSpeed>5)for(let k=0;k<4;k++){const a=k*Math.PI/2,tipAt=A.pointWorld(s,V.add(r.hub,[Math.cos(a)*r.radius,Math.sin(a)*r.radius,0]));
-  if(tipAt[2]<surfaceUnder(world,tipAt[0],tipAt[1],t)+.05)return crash(s,world.ground?.(tipAt[0],tipAt[1])!=null?'rotoren ramte jorden':'rotoren ramte vandet');}
+ // The turning blades: the main rotor's disc as it is tilted, out at the tips
+ // and part way in, and the tail rotor's. Under the ground or the water, or into
+ // a house, a mast, a quay or a tree, they break and she goes down (owner, 31 Dec).
+ if(s.rotorSpeed>5){
+  for(const [p,tail] of bladePoints(c)){const w=A.pointWorld(s,p),under=surfaceUnder(world,w[0],w[1],t);
+   const who=tail?'halerotoren':'rotoren';
+   if(w[2]<under+.05)return crash(s,who+' ramte '+(world.ground?.(w[0],w[1])!=null?'jorden':'vandet'),true);
+   const hit=world.solid?.(w[0],w[1],w[2]);if(hit)return crash(s,who+' ramte '+hit,true);}
+ }
  if(s.wet>1.4)return crash(s,'i vandet');
- if(world.obstacles){const hit=world.obstacles(s.x,s.y,s.z,r.radius);if(hit)return crash(s,hit);}
+ if(world.obstacles){const hit=world.obstacles(s.x,s.y,s.z,r.radius);if(hit)return crash(s,'rotoren '+hit,true);}
 }
-function crash(s,why){s.crashed=why;s.events.push('havari');s.engineOn=false;}
+// Where the blades are tried, in the craft's frame: eight tips, eight points two
+// thirds out, and the tail rotor's hub and four tips.
+const BLADES=new WeakMap();
+function bladePoints(c){
+ let list=BLADES.get(c);if(list)return list;list=[];const r=c.rotor,tr=c.tail;
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;for(const f of [1,.62])list.push([V.add(r.hub,[Math.cos(a)*r.radius*f,Math.sin(a)*r.radius*f,0]),false]);}
+ for(const [dx,dz] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]])list.push([[tr.arm+dx*tr.radius,.16,tr.height+dz*tr.radius],true]);
+ BLADES.set(c,list);return list;
+}
+// broke: the blades hit something and are broken off; they stop at once.
+function crash(s,why,broke=false){s.crashed=why;s.events.push('havari');s.engineOn=false;if(broke){s.broken=true;s.events.push('blade');}}
 // After a crash she sinks in water or lies still on land; nothing breaks the numbers.
 function settleWreck(s,world,dt){
  // On land she rests on her skids when upright and on her side when rolled over.
  const ang=A.angles(s.q),up=Math.max(0,Math.cos(ang.roll)*Math.cos(ang.pitch)),rest=.6+(-s.card.skids[0][2]-.6)*up;
  const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),floor=g!=null&&g>water?g+rest:water-1.2;
- s.vx*=.96;s.vy*=.96;s.vz=0;s.w=[0,0,0];s.rotorSpeed*=.9;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
+ s.vx*=.96;s.vy*=.96;s.vz=0;s.w=[0,0,0];s.rotorSpeed*=s.broken?.75:.9;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
 }
 
 // What the instruments show.
