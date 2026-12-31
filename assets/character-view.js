@@ -95,5 +95,5 @@ function update(scene){
   if(!want||!there)return;
   const [who,tint]=want.split(':');dress(scene,person,who,+tint);
 }
-global.TackCharacterView={PEOPLE,COLOURS,look,fit,icon,update};
+global.TackCharacterView={PEOPLE,COLOURS,look,fit,icon,dress,update};
 })(globalThis);
