@@ -57,8 +57,12 @@ function houseAt(x,y,z,ground){
 // boats' own contact shapes. Tried at the middle and at the rotor tips or wing tips.
 function obstacles(ground){
  const C=global.SailingContact;
+ const ring=[[0,0]];for(let k=0;k<8;k++){const a=k*Math.PI/4;ring.push([Math.cos(a),Math.sin(a)],[Math.cos(a)*.5,Math.sin(a)*.5]);}
  return (x,y,z,r=0)=>{
-  for(const [dx,dy] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const px=x+dx,py=y+dy;
+  // Masts, lamp posts and beacons are thin: anything standing within the
+  // rotor's reach between the skids and the hub.
+  if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&q.high>z-1.2&&q.low<z+1.6&&Math.hypot(q.x-x,q.y-y)<r+(q.r||.15))return q.high-q.low>6?'ramte en mast':'ramte en pæl';
+  for(const [ux,uy] of ring){const px=x+ux*r,py=y+uy*r;
    if(houseAt(px,py,z,ground))return 'ramte et hus';
    const hit=C?.solidAt?.(px,py,z);if(hit)return 'ramte '+(hit.kind==='bridge'||hit.bridge?'broen':'en kaj eller pæl');}
   return null;
@@ -71,7 +75,12 @@ function padNear(world,x,y){
   const a=k/Math.max(8,Math.round(r/6))*Math.PI*2,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r,h=world.ground(px,py);
   if(h==null||h>40)continue;
   let flat=true;for(const [dx,dy] of [[4,0],[-4,0],[0,4],[0,-4],[3,3],[-3,-3]]){const g=world.ground(px+dx,py+dy);if(g==null||Math.abs(g-h)>.25){flat=false;break;}}
-  if(flat)return {x:px,y:py,h};
+  if(!flat)continue;
+  // Room for the rotor, and a heading with nothing between her and the camera behind.
+  if(world.obstacles(px,py,h+1.2,6)||world.obstacles(px,py,h+2.6,6))continue;
+  for(let q=0;q<8;q++){const th=q*Math.PI/4;let clear=true;
+   for(const d of [5,9,13,17]){const cx=px-Math.cos(th)*d,cy=py-Math.sin(th)*d,g=world.ground(cx,cy)??-1;if(g>h+2.5||world.obstacles(cx,cy,h+2+d*.25,1)){clear=false;break;}}
+   if(clear)return {x:px,y:py,h,theta:th};}
  }
  return null;
 }
@@ -81,7 +90,7 @@ function enter(id,game){
  if(global.FriVindLobby?.fleet?.inWorld){message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return false;}
  const st=game.state,world=worldFor(game.env(),st);
  let at={x:st.x,y:st.y,theta:st.theta||0};
- if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
+ if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06,theta:pad.theta};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
  const s=craft.physics.create(world,{...at});s.time=st.time||0;
  const saved={};for(const k of ['x','y','theta','vx','vy','omega','heave','airborne'])saved[k]=st[k];
  Object.assign(mode,{active:true,id,s,camera:0,world,game,saved,camPos:null});
@@ -187,14 +196,14 @@ function draw(scene,env,dt){
   c.position.copy(mode.camPos);c.up.set(0,1,0);c.lookAt(pos.x,pos.y+1,pos.z);c.fov=55;
  }
  c.far=Math.max(c.far,8000);c.updateProjectionMatrix();c.updateMatrixWorld(true);
- effects(scene,s,env);
+ effects(scene,s,env,dt);
  if(performance.now()-mode.lastHud>90){mode.lastHud=performance.now();hud(true);}
  mode.audio=craft.sound?.(mode.audio,s,scene,mode)||mode.audio;
 }
 
 // Rotor downwash and floats throw spray on the water.
-function effects(scene,s,env){
- const craft=CRAFT[mode.id];craft.spray?.(scene,s,mode.world,env);
+function effects(scene,s,env,dt){
+ const craft=CRAFT[mode.id];if(scene.shedDrops&&mode.game?.state)craft.spray?.(scene,s,mode.world,env,dt,mode.game.state);
 }
 
 // The instruments and the help on the screen.
@@ -202,7 +211,7 @@ function hud(show){
  let el=document.getElementById('airHud');
  if(!show){if(el)el.hidden=true;return;}
  if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
-  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:16px;bottom:16px;z-index:40;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;background:rgba(10,22,30,.62);border-radius:14px;padding:12px 14px;min-width:230px;pointer-events:none;backdrop-filter:blur(6px)}
+  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:16px;bottom:16px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;background:rgba(10,22,30,.62);border-radius:14px;padding:12px 14px;min-width:230px;pointer-events:none;backdrop-filter:blur(6px)}
 .air-hud b{font-size:22px;font-weight:600}.air-hud .row{display:flex;gap:16px}.air-hud .row div{min-width:64px}.air-hud small{opacity:.75}.air-hud .warn{color:#ffcf6b}.air-hud .bad{color:#ff7a6b}.air-hud .keys{margin-top:8px;opacity:.85;font-size:12px}
 body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-on .touch-controls{display:none!important}.air-group{grid-column:1/-1}`;document.head.appendChild(css);}
  el.hidden=false;const craft=CRAFT[mode.id],h=craft.physics.hud(mode.s,mode.world);

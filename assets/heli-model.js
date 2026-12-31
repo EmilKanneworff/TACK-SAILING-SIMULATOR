@@ -102,6 +102,19 @@ function readings(h){
 }
 
 global.TackAirCraft=global.TackAirCraft||{};
+// Rotor wash on the water: below about two rotor widths the downwash fans out
+// along the surface and tears spray off it in a ring, thrown outwards. Uses
+// the scene's own spray, the same drops as the boats'.
+function spray(scene,s,world,env,dt,boat){
+ const c=H.CARD,R=c.rotor.radius,hub=s.z+c.rotor.hub[2],x=s.x,y=s.y,t=s.time;
+ if(world.ground?.(x,y)!=null)return;
+ const sea=world.water(x,y,t),h=hub-sea,reach=3.2*R;if(h>reach||!(s.thrust>0))return;
+ const area=Math.PI*R*R,vi=Math.sqrt(s.thrust/(2*1.225*area)),near=1-h/reach,strength=Math.min(1,near**1.5*vi/7);
+ if(strength<.04)return;
+ const n=420*strength*dt;let count=Math.floor(n);if(Math.random()<n-count)count++;
+ for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,r=R*(.7+.7*Math.random()),px=x+Math.cos(a)*r,py=y+Math.sin(a)*r,out=vi*(.6+.8*Math.random())*(.5+near);
+  scene.shedDrops(boat,{x:px,y:py,h:world.water(px,py,t)+.03,vx:Math.cos(a)*out+s.vx*.3,vy:Math.sin(a)*out+s.vy*.3,vh:.6+1.4*Math.random()*near,ax:0,ay:0,strength,heft:.9,drops:Math.random()<.5,life:1.2},1,.2,dt);}
+}
 // The sound: the shared rotor voice, from her own numbers. Inside the bubble
 // the engine behind the seats is nearer than the blades.
 function sound(voice,s,scene,mode){
@@ -109,7 +122,7 @@ function sound(voice,s,scene,mode){
   const c=H.CARD;voice=global.TackRotorVoice.create(audio,{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail.rpm,engineRpm:c.engine.rpm||2652,cylinders:c.engine.cylinders||4});}
  voice?.update(s,mode?.camera===1?1.6:1);return voice;
 }
-global.TackAirCraft.libel={physics:H,build,update,readings,sound,eye:[.85,.32,.25],
+global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,eye:[.85,.32,.25],
  about:'Tosædet helikopter',
  help:'I starter motoren, W stiger, S synker, pilene flytter den og A/D drejer halen.',
  keys:'I motor · W/S op og ned · pile fly · A/D drej'};
