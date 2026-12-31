@@ -218,6 +218,22 @@ test('just over the water the wing drags less: ground effect', () => {
   assert.ok(wing > 2.4, `the wing stands ${wing.toFixed(2)} m over the keel`);
 });
 
+test('on Easy she flares herself over the water and touches down softly', () => {
+  // A normal approach: full flaps, a quarter throttle, 26 m/s held with the stick (1.3 times
+  // the stall). Below 6 m the pilot lets go of the stick.
+  const land = difficulty => {
+    const w = calm(), s = flying(w, 20, 26); s.notch = 2; s.flaps = 1; s.q = A.Q.fromEuler(0, -2 * D, 0); s.vz = -2;
+    let touch = null;
+    run(s, w, 40, h => { if (!touch && s.touch) touch = { ...s.touch, landing: s.landing }; return { throttle: .25, pitch: h.height > 6 ? clamp((26 - h.airspeed) * .2, -1, 1) : 0 }; }, { difficulty });
+    return { touch, s };
+  };
+  const easy = land('easy'), hard = land('hard');
+  assert.equal(easy.touch?.landing, 'blød', `Easy touched down ${easy.touch?.landing}, sink ${easy.touch?.sink?.toFixed(2)} m/s`);
+  assert.ok(!easy.s.crashed, easy.s.crashed || '');
+  // On Hard no one flares for her.
+  assert.ok(!hard.touch || hard.touch.sink > easy.touch.sink + .3, `Hard ${hard.touch?.sink?.toFixed(2)} against Easy ${easy.touch.sink.toFixed(2)} m/s`);
+});
+
 test('a wreck that comes down on a boat slides off it into the water beside it', () => {
   // A moored hull 6 m round, with a mast, ahead of her: she flies into the mast.
   const hull = (x, y, z, r) => Math.hypot(x - 40, y) < 6 + r && z < 14 ? 'ramte en mast' : null;
