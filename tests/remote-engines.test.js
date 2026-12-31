@@ -9,14 +9,15 @@ const { once } = require('node:events');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']}});
 const PORT=34137;
-// Every boat that has an engine, the two sailing boats with one among them.
-const BOATS=['ferry','faaborg3','rib','jetski','gummi','minijet','speedboat','wakeboard','mahogni','windsurfer','yacht','dinghy'];
+// Every boat that has a propulsion of her own, and the sailing boats with an inboard.
+const sim=require('../assets/simulation/node').createSimulation();
+const BOATS=sim.profiles.ALL.filter(c=>c.propulsion||sim.gear.ENGINE[c.id]).map(c=>c.id);
 let frontend;
 test.beforeAll(async()=>{frontend=spawn(process.execPath,['server/static.js'],{env:{...process.env,FRONTEND_PORT:String(PORT)}});await once(frontend.stdout,'data');});
 test.afterAll(()=>frontend.kill());
 
 test('every engine boat can meet every other one, both under way',async({page})=>{
-  test.setTimeout(900000);
+  test.setTimeout(6000*BOATS.length**2);
   const errors=[];page.on('pageerror',error=>errors.push(error.stack));
   await page.addInitScript(()=>localStorage.setItem('fri-vind.settings.v3',JSON.stringify({weather:{speed:4.5,direction:250,waveHeight:.2,chop:.45,gusts:.1},
     personal:{quality:'low',difficulty:'easy',volume:0}})));

@@ -433,7 +433,7 @@ class FoamMap{
           const ragged=Math.max(.35,1+.35*Math.sin(.8*along+side)+.3*Math.sin(2.3*along+1.7*side));
           const inner=Math.max(x>stern?w(x)-.12:0,middle-half*.8);
           rows.push({a:at(x,side*inner),b:at(x-.6,side*(middle+half*.6*ragged)),amount:[power,.35*power,.6*power,0]});
-          outer.push({a:at(x,side*inner),b:at(x-.6,side*(middle+half*(.6+1.4*ragged))),amount:[.32*power,.12*power,.25*power,0]});
+          outer.push({a:at(x,side*inner),b:at(x-.6,side*(middle+half*Math.min(1,.3+.5*ragged))),amount:[.32*power,.12*power,.25*power,0]});
         }
         this.band(rows,2.2);this.band(outer,3);
       }

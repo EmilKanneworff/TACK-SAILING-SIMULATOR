@@ -63,6 +63,7 @@ test('a ballasted tow boat pulls a surf wave of over a metre, at the right speed
   const saved = { physics: globalThis.SailPhysics, cards: globalThis.SailingBoatCards };
   globalThis.SailPhysics = { configFor: () => tow };
   globalThis.SailingBoatCards = scope.SailingBoatCards;
+  require('../assets/simulation/wakes.js')(globalThis);
   require('../assets/hull-water.js');
   const { of, shape } = globalThis.SailingHullWater.surf;
   const at = (way, more = {}) => of({ main: { x: 0, y: 0, theta: 0, vx: way, vy: 0, wakeBallast: 1700, sternTrim: 1, surfSide: 1, ...more } });
