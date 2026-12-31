@@ -974,7 +974,7 @@ class BoatWater{
    let dirX=(bin[k+1]===255?1:0)-(bin[k-1]===255?1:0),dirY=(bin[k+n]===255?1:0)-(bin[k-n]===255?1:0);
    if(!dirX&&!dirY&&this.depthAt){dirX=this.depthAt(x-cell,y)-this.depthAt(x+cell,y);dirY=this.depthAt(x,y-cell)-this.depthAt(x,y+cell);}
    const r=Math.hypot(dirX,dirY)||1;
-   out.push({x,y,strength:clamp((over-1)*.8+.25,0,1)*clamp(a/.12,.3,1),dirX:dirX/r,dirY:dirY/r});
+   out.push({x,y,strength:clamp((over-1)*.8+.25,0,1)*clamp(a/.12,.3,1),dirX:dirX/r,dirY:dirY/r,wall,height:a});
   }
   return out.sort((p,q)=>q.strength-p.strength).slice(0,most);
  }
