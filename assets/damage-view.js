@@ -270,7 +270,10 @@ function movePeople(dt,world,time){
   const g=world.ground(x,y),sea=world.water(x,y,time),wet=g==null||g<sea,rest=wet?sea-1.18+Math.sin(time*2+p.phase)*.07:g;
   const z=p.from[2]+(rest-p.from[2])*k+Math.sin(Math.PI*k)*2.2;
   p.m.position.set(x,z,-y);p.m.rotation.set(0,Math.atan2(p.to[1]-p.from[1],p.to[0]-p.from[0]),k<1?-Math.sin(Math.PI*k)*.9:0);p.m.visible=p.t>=0;
-  if(k>=1){p.m.userData.arm1.rotation.x=-1.4-Math.sin(time*5+p.phase)*.4*(wet?1:0);p.m.userData['arm-1'].rotation.x=1.4+Math.sin(time*5+p.phase+2)*.4*(wet?1:0);}
+  const right=p.m.userData.arm1,left=p.m.userData['arm-1'];
+  if(k>=1){right.rotation.set(-1.4-Math.sin(time*5+p.phase)*.4*(wet?1:0),0,0);left.rotation.set(1.4+Math.sin(time*5+p.phase+2)*.4*(wet?1:0),0,0);}
+  // In the air the arms swing forward over the head, as one dives clear.
+  else{const lift=Math.sin(Math.PI/2*Math.min(1,k*1.4))*2.6;right.rotation.set(-.2,0,lift);left.rotation.set(.2,0,lift);}
   if(k>=1&&wet&&!p.splashed){p.splashed=true;splash([x,y,sea],10,2.5);noise(.45,900,'bandpass',.5);}
  }
 }
@@ -360,15 +363,20 @@ function makeHole(at,side,size){
  const [band,crack]=SKIN_BREAK[skinOf]||SKIN_BREAK.laminate;
  const on=(dx,dy,out)=>{const p=skin(at.x+dx,at.y+dy,side)||new T.Vector3(at.x+dx,at.y+dy,at.z);return [p.x,p.y,p.z+out*side];};
  const paint=colour=>new T.MeshBasicMaterial({color:colour,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4});
- const ring=(scale,colour,out,tear)=>{
+ // middle: a second colour for the centre, shaded out to the edge, so the dark
+ // reads as a hollow and the edge as the broken skin's thickness.
+ const ring=(scale,colour,out,tear,middle)=>{
   // Each corner its own distance, a little like its neighbour, so the edge is torn, not a star.
   let k=1;const points=[[0,0]];
   for(let i=0;i<n;i++){k=k*.45+rnd(1-tear,1)*.55;const a=i/n*6.283,d=k*size*scale;points.push([Math.cos(a)*d*1.4,Math.sin(a)*d*.8]);}
-  const v=points.map(([dx,dy])=>on(dx,dy,out)),geo=new T.BufferGeometry(),flat=[];
-  for(let i=1;i<=n;i++)flat.push(...v[0],...v[i],...v[i%n+1]);
-  geo.setAttribute('position',new T.Float32BufferAttribute(flat,3));g.add(new T.Mesh(own(geo),paint(colour)));
+  const v=points.map(([dx,dy])=>on(dx,dy,out)),geo=new T.BufferGeometry(),flat=[],tint=[];
+  const edge=new T.Color(colour),deep=new T.Color(middle||colour);
+  for(let i=1;i<=n;i++){flat.push(...v[0],...v[i],...v[i%n+1]);tint.push(deep.r,deep.g,deep.b,edge.r,edge.g,edge.b,edge.r,edge.g,edge.b);}
+  geo.setAttribute('position',new T.Float32BufferAttribute(flat,3));
+  if(middle){geo.setAttribute('color',new T.Float32BufferAttribute(tint,3));const m=paint('#ffffff');m.vertexColors=true;g.add(new T.Mesh(own(geo),m));}
+  else g.add(new T.Mesh(own(geo),paint(colour)));
  };
- ring(1.05,band,.04,.35);ring(.62,'#08090a',.06,.55);
+ ring(1.05,band,.04,.35);ring(.66,'#4a4239',.05,.5,'#000000');ring(.5,'#0b0a09',.06,.55,'#000000');
  // Cracks in the gelcoat, out from the edge.
  const flat=[];
  for(let c=0,m=crack?5+(Math.random()*3|0):0;c<m;c++){
