@@ -26,8 +26,9 @@ function worldFor(env,boat){
  const world=A.world({
   water:(x,y,t)=>P.waveHeightAt(x,y,t,sea()),
   sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea());return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
-  // Land, quays and roofs. Below the water line nothing is ground: there it is water.
-  ground:(x,y)=>{const h=W?.heightAt?.(x,y);const roof=T?.roof?.(x,y);const top=Math.max(h??-99,roof??-99);return top>.05?top:null;},
+  // Land, the town's quays and streets (its own ground, the one the pickup drives
+  // on) and roofs. Below the water line nothing is ground: there it is water.
+  ground:(x,y)=>{const h=W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null,roof=T?.roof?.(x,y);const top=Math.max(h??-99,town??-99,roof??-99);return top>.05?top:null;},
   obstacles:null,
   wind:(x,y,t)=>{const w=P.windAt(x,y,t,now.env,10);return [w.vx,w.vy];},
   edge:bounds?(x,y)=>{const m=60;if(x<bounds.minX+m)return {nx:1,ny:0};if(x>bounds.maxX-m)return {nx:-1,ny:0};if(y<bounds.minY+m)return {nx:0,ny:1};if(y>bounds.maxY-m)return {nx:0,ny:-1};return null;}:null,
@@ -61,7 +62,10 @@ function obstacles(ground){
  return (x,y,z,r=0)=>{
   // Masts, lamp posts and beacons are thin: anything standing within the
   // rotor's reach between the skids and the hub.
-  if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&q.high>z-1.2&&q.low<z+1.6&&Math.hypot(q.x-x,q.y-y)<r+(q.r||.15))return q.high-q.low>6?'ramte en mast':'ramte en pæl';
+  // A post low beside her touches only the body; one that stands as high as the
+  // rotor or the wings touches anywhere within their reach.
+  if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&q.low<z+1.6){const d=Math.hypot(q.x-x,q.y-y)-(q.r||.15);
+   if((q.high>z+.4&&d<r)||(q.high>z-1.1&&d<1.3))return q.high-Math.max(0,q.low)>6?'ramte en mast':'ramte en pæl';}
   for(const [ux,uy] of ring){const px=x+ux*r,py=y+uy*r;
    if(houseAt(px,py,z,ground))return 'ramte et hus';
    const hit=C?.solidAt?.(px,py,z);if(hit)return 'ramte '+(hit.kind==='bridge'||hit.bridge?'broen':'en kaj eller pæl');}
@@ -164,7 +168,7 @@ function fixed(state,env,dt,game){
  if(global.FriVindLobby?.fleet?.inWorld){exit();message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return;}
  const craft=CRAFT[mode.id],s=mode.s,world=mode.world;world.now.env=env;world.now.boat=state;
  const input={...inputFrom(mode.keys,mode.stick),...(mode.pending||{})};mode.pending=null;wheelInput(input,s,dt,env.difficulty==='hard');
- craft.physics.step(s,input,world,dt,{difficulty:env.difficulty});
+ craft.physics.step(s,input,world,dt,{difficulty:env.difficulty,waveHeight:env.waveHeight,wind:env.speed});
  const ang=A.angles(s.q);
  state.time=(state.time||0)+dt;s.time=state.time;
  state.x=s.x;state.y=s.y;state.theta=ang.theta;state.vx=0;state.vy=0;state.omega=0;state.airborne=true;
@@ -184,8 +188,8 @@ function draw(scene,env,dt){
  g.quaternion.set(s.q[1],s.q[3],-s.q[2],s.q[0]);
  craft.update(mode.model,s,dt,mode);
  // The camera.
- const cam=CAMERAS[mode.camera],pos=g.position,f=new T.Vector3(Math.cos(ang.theta),0,-Math.sin(ang.theta)),c=scene.camera;
- if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(s,eye),ahead=A.pointWorld(s,[eye[0]+10,eye[1],eye[2]-.4]);
+ const cam=CAMERAS[mode.camera];mode.cockpit=!!cam.cockpit;const pos=g.position,f=new T.Vector3(Math.cos(ang.theta),0,-Math.sin(ang.theta)),c=scene.camera;
+ if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(s,eye),ahead=A.pointWorld(s,[eye[0]+10,eye[1],eye[2]-(craft.look??.4)]);
   c.position.set(p[0],p[2],-p[1]);c.up.set(...(()=>{const u=A.angles(s.q).up;return [u[0],u[2],-u[1]];})());c.lookAt(ahead[0],ahead[2],-ahead[1]);c.fov=70;}
  else{
   let want;if(cam.side){const l=new T.Vector3(-f.z,0,f.x);want=pos.clone().addScaledVector(l,-cam.side).add(new T.Vector3(0,cam.up,0));}

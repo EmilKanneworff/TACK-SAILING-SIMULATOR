@@ -17,7 +17,7 @@ function noiseBuffer(c){const b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=
 function pulseCurve(sharp){const n=1024,curve=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;curve[i]=Math.pow(Math.max(0,x),sharp);}return curve;}
 
 function create(audio,data){
- const c=audio?.ctx,out=audio?.master;if(!c||!out)return null;
+ const c=audio?.ctx,out=audio?.group?.motor||audio?.master;if(!c||!out)return null;
  const t0=c.currentTime,bus=c.createGain();bus.gain.value=0;bus.connect(out);
  const src=c.createBufferSource();src.buffer=noiseBuffer(c);src.loop=true;
  // Blade beat: noise through a band, gated by a pulse at the blade rate.

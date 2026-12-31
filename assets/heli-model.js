@@ -36,6 +36,17 @@ function build(scene){
  for(const y of [.27,-.27]){add(body,new T.BoxGeometry(.12,.42,.46),dark,-.28,y,-.1);add(body,new T.BoxGeometry(.5,.1,.44),dark,-.05,y,-.36);}
  add(body,new T.BoxGeometry(.25,.22,.7),dark,1.0,0,-.38).rotation.z=-.5;
  add(body,new T.CylinderGeometry(.015,.015,.5,5),metal,.45,0,-.3).rotation.z=.25;
+ // The pilot in the right seat, as in a two-seater flown from the right: torso,
+ // head with a helmet and headset, arms forward to the stick and the lever.
+ const suit=mat('#3d4a3f'),skin=mat('#d9a68a'),helmet=mat('#e8e6df',{roughness:.3});
+ const py=-.27,torso=add(body,new T.CapsuleGeometry(.17,.36,4,8),suit,-.12,py,.02);torso.rotation.z=.18;
+ const head=new T.Group();body.add(head);const addH=(g,m,x,y,z)=>add(head,g,m,x,y,z);
+ addH(new T.SphereGeometry(.12,12,10),skin,-.08,py,.42);
+ const hat=addH(new T.SphereGeometry(.135,12,8,0,Math.PI*2,0,Math.PI*.6),helmet,-.09,py,.45);
+ for(const y of [py+.13,py-.13])addH(new T.SphereGeometry(.05,8,6),mat(DARK),-.08,y,.42);
+ for(const y of [py+.17,py-.17]){const arm=add(body,new T.CapsuleGeometry(.05,.34,3,6),suit,.12,y,.05);arm.rotation.z=1.15;}
+ const thigh=add(body,new T.CapsuleGeometry(.075,.34,3,6),suit,.2,py,-.28);thigh.rotation.z=Math.PI/2-.12;
+ const thigh2=add(body,new T.CapsuleGeometry(.075,.34,3,6),suit,.2,py-.12,-.28);thigh2.rotation.z=Math.PI/2-.12;
  // Behind the seats: the white cowl over the gearbox, the mast, and the engine below it in the open frame.
  const cowl=add(body,new T.SphereGeometry(1,18,10),white,-.75,0,.45);cowl.scale.set(.78,.34,.3);
  add(body,new T.CylinderGeometry(.06,.1,.9,10),white,-.38,0,1.05);
@@ -68,7 +79,7 @@ function build(scene){
  const blades=[];
  for(const side of [1,-1]){const b=new T.Mesh(new T.BoxGeometry(r.radius-.15,.035,r.chord),blade);b.position.set(side*(r.radius/2+.07),0,0);b.castShadow=true;
   const hinge=new T.Group();hinge.add(b);hinge.userData.side=side;spin.add(hinge);blades.push(hinge);}
- const disc=new T.Mesh(new T.RingGeometry(.25,r.radius,48,1),new T.MeshBasicMaterial({color:'#3b4246',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));
+ const disc=new T.Mesh(new T.RingGeometry(.25,r.radius,48,1),new T.MeshBasicMaterial({color:'#5a6266',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));
  disc.rotation.x=-Math.PI/2;tilt.add(disc);
  // The tail rotor on the left of the fin.
  const tr=c.tail,tailHub=new T.Group();at(tailHub,tr.arm,.16,tr.height);body.add(tailHub);
@@ -77,10 +88,11 @@ function build(scene){
  const tailDisc=new T.Mesh(new T.CircleGeometry(tr.radius,24),disc.material.clone());tailHub.add(tailDisc);
  // Navigation light and the red beacon on top.
  const beacon=add(body,new T.SphereGeometry(.05,8,6),new T.MeshBasicMaterial({color:'#ff2a1a'}),-.35,0,.82);
- return {group:root,body,tilt,spin,blades,disc,tailSpin,tailDisc,beacon};
+ return {group:root,body,head,tilt,spin,blades,disc,tailSpin,tailDisc,beacon};
 }
 
-function update(m,s,dt){
+function update(m,s,dt,mode){
+ m.head.visible=!mode?.cockpit;
  const c=H.CARD,omega0=c.rotor.rpm*2*Math.PI/60,run=Math.min(1.2,s.rotorSpeed/omega0);
  // The disc leans with the cyclic. Craft pitch about y is the group's -z, roll about x is the group's x.
  m.tilt.rotation.set(-(s.tilt?.[1]||0),0,-(s.tilt?.[0]||0),'XZY');
@@ -89,8 +101,8 @@ function update(m,s,dt){
  const weight=c.mass*9.81,cone=Math.max(-.05,Math.min(.09,(s.thrust||0)/weight*.05))-(run<.3?.05*(1-run/.3):0);
  for(const b of m.blades)b.rotation.z=b.userData.side*cone;
  const blur=Math.max(0,Math.min(1,(run-.25)/.45));
- m.disc.material.opacity=.3*blur;for(const b of m.blades)b.children[0].material.opacity=1;
- m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.25*blur;
+ m.disc.material.opacity=.13*blur;for(const b of m.blades)b.children[0].material.opacity=1;
+ m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.16*blur;
  m.beacon.visible=s.engineOn&&Math.sin((s.time||0)*6)>.2;
 }
 
@@ -98,7 +110,7 @@ function update(m,s,dt){
 function readings(h){
  const pct=v=>Math.round(v*100)+' %';
  return [['Rotor',pct(h.rotor),h.rotor<.9||h.rotor>1.08?'warn':''],['Last',pct(h.load),h.load>1?'bad':h.load>.9?'warn':''],['Motor',h.engine?'kører':'stop',h.engine?'':'warn'],
-  ...(h.vrs>.15?[['Vortex ring','pas på','bad']]:h.groundEffect>1.03?[['Jordeffekt','ja','']]:[])];
+  ...(h.vrs>.15?[['Vortex ring','pas på','bad']]:h.overWater&&h.height<8&&!h.crashed?[['Under dig','vand','warn']]:h.groundEffect>1.03?[['Jordeffekt','ja','']]:[])];
 }
 
 global.TackAirCraft=global.TackAirCraft||{};
@@ -120,9 +132,9 @@ function spray(scene,s,world,env,dt,boat){
 function sound(voice,s,scene,mode){
  if(!voice){const audio=global.SAILING_GAME?.audio;if(!audio?.ctx||!global.TackRotorVoice)return null;
   const c=H.CARD;voice=global.TackRotorVoice.create(audio,{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail.rpm,engineRpm:c.engine.rpm||2652,cylinders:c.engine.cylinders||4});}
- voice?.update(s,mode?.camera===1?1.6:1);return voice;
+ voice?.update(s,mode?.cockpit?1.6:1);return voice;
 }
-global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,eye:[.85,.32,.25],
+global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,eye:[.02,-.27,.46],look:1.8,
  about:'Tosædet helikopter',
  help:'I starter motoren, W stiger, S synker, pilene flytter den og A/D drejer halen.',
  keys:'I motor · W/S op og ned · pile fly · A/D drej'};

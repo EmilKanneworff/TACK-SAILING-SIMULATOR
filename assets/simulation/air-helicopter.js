@@ -165,31 +165,41 @@ function controls(s,input,ang,easy,dt,c){
  // rotor at its revolutions, the nose holds the gliding speed, and near the
  // ground she flares to slow down and pulls the lever to cushion the touch.
  const auto=!s.engineOn&&!s.onGround&&s.rotorSpeed>.3*omega0,h=s.agl??99,glide=e.glide;
+ if(!auto)s.cushion=false;
  if(auto){const rpm=s.rotorSpeed/omega0;
-  const cushion=h<1.2+Math.max(0,-s.vz)*.45;
-  if(!cushion){s.climbI=clamp(s.climbI+(rpm-1.03)*dt*.6,0,.6);s.collective=ramp(s.collective,clamp(s.climbI+(rpm-1.03)*3,0,1),1.5);}
-  else s.collective=ramp(s.collective,1,2.5);}
- else if(!ready||(s.onGround&&up<=0)){s.collective=ramp(s.collective,ready?hover*.55:0,.6);s.climbI=0;}
+  // Once she starts to cushion she keeps at it down to the ground, aiming at half a metre a second.
+  s.cushion=s.cushion||h<1.2+Math.max(0,-s.vz)*.45;
+  if(!s.cushion){s.climbI=clamp(s.climbI+(rpm-1.03)*dt*.6,0,.6);s.collective=ramp(s.collective,clamp(s.climbI+(rpm-1.03)*3,0,1),1.5);}
+  else s.collective=ramp(s.collective,clamp(s.collective+(-.5-s.vz)*.6,0,1),2.5);}
+ else if(!ready||(s.onGround&&up<=0)){s.collective=ramp(s.collective,0,.6);s.climbI=0;}
  else{s.climbI=clamp(s.climbI+(wantVz-s.vz)*dt*.08,-.3,.3);s.collective=ramp(s.collective,clamp(hover+(wantVz-s.vz)*.09+s.climbI,0,1),1.2);}
  // Wanted attitude: from the stick, or to stop her drifting when the stick is let go.
  const f=[Math.cos(ang.theta),Math.sin(ang.theta)],l=[-f[1],f[0]];
  const vf=s.vx*f[0]+s.vy*f[1],vl=s.vx*l[0]+s.vy*l[1],flying=s.onGround?0:1;
- const autoPitch=h>12?clamp((vf-glide)*.06,-.5,.5):h>3?clamp(vf*.05-Math.max(0,s.vz)*.4,0,.9):0;
+ const autoPitch=h>10?clamp((vf-glide)*.06,-.5,.5):h>3?clamp(vf*.05-Math.max(0,s.vz)*.6,0,.8):0;
  // Forward stick asks for speed up to her cruise, and gives way when the lever
  // cannot hold the height.
  const short=clamp((wantVz-s.vz-1)*.4,0,.7),room=input.pitch>0?(1-smooth(.85,1,vf/e.cruise))*(1-short):1;
- const wantPitch=input.pitch?-input.pitch*e.pitchMax*room+(vf>e.cruise?(vf-e.cruise)*.02:0):auto?autoPitch*e.pitchMax:clamp(vf*.09,-.6,.6)*e.pitchMax*flying;
+ // Let go at a walking pace she keeps the spot where she was let go, so W and S
+ // alone take her straight up and down onto it.
+ const still=!input.pitch&&!input.roll&&!input.yaw&&Math.hypot(s.vx,s.vy)<3&&flying&&!auto;
+ if(s.onGround&&!auto)s.spot={x:s.x,y:s.y};else if(!still)s.spot=null;else if(!s.spot)s.spot={x:s.x,y:s.y};
+ const ex=s.spot?s.spot.x-s.x:0,ey=s.spot?s.spot.y-s.y:0,toF=clamp((ex*f[0]+ey*f[1])*.25,-1.5,1.5),toL=clamp((ex*l[0]+ey*l[1])*.25,-1.5,1.5);
+ const wantPitch=input.pitch?-input.pitch*e.pitchMax*room+(vf>e.cruise?(vf-e.cruise)*.02:0):auto?autoPitch*e.pitchMax:clamp((vf-toF)*.09,-.6,.6)*e.pitchMax*flying;
  // Drifting left she banks right to stop, and drifting right she banks left.
  // A slow memory of the drift trims out the tail rotor's push to the side.
  s.driftI=flying&&!input.roll?clamp((s.driftI||0)+vl*dt*.04,-.15,.15):(s.driftI||0)*.99;
  // With speed, A and D bank her into a turn as a pilot would, and the pedals
  // keep the nose along the way she goes.
  const fast=smooth(8,16,Math.abs(vf))*flying,yaw=clamp(input.yaw||0,-1,1),speed=Math.max(8,Math.hypot(s.vx,s.vy));
- const level=input.roll?input.roll*e.bank:(clamp(vl*.09,-.6,.6)+s.driftI)*e.bank*flying;
+ const level=input.roll?input.roll*e.bank:(clamp((vl-toL)*.09,-.6,.6)+s.driftI)*e.bank*flying;
  const wantRoll=input.roll?level:mix(level,yaw*e.turnBank,fast*Math.abs(yaw));
  // Cyclic tips the disc; pitch nose down is forward cyclic.
- s.cyclic[0]=clamp((ang.pitch-wantPitch)*3.2+s.w[1]*-.9,-1,1);
- s.cyclic[1]=clamp((wantRoll-ang.roll)*3.2-s.w[0]*.9,-1,1);
+ // Standing on the skids the stick is held in the middle: levelling the cabin
+ // on a sloping quay would tip the disc and walk her off it.
+ const standing=s.onGround&&up<=0&&!auto&&Math.hypot(s.vx,s.vy)<3;
+ s.cyclic[0]=standing?ramp(s.cyclic[0],0,2):clamp((ang.pitch-wantPitch)*3.2+s.w[1]*-.9,-1,1);
+ s.cyclic[1]=standing?ramp(s.cyclic[1],0,2):clamp((wantRoll-ang.roll)*3.2-s.w[0]*.9,-1,1);
  // Pedals: hold the turn rate asked; the integral finds the pedal that the torque needs.
  const turning=-G*Math.tan(ang.roll)/speed+clamp(vl/speed,-.3,.3)*1.5,wantYaw=mix(-yaw*e.yawRate,turning,fast),err=s.w[2]-wantYaw;
  s.yawI=clamp((s.yawI||0)-err*dt*6,-1,1);
@@ -247,7 +257,7 @@ function settleWreck(s,world,dt){
 function hud(s,world){
  const ang=A.angles(s.q),under=surfaceUnder(world,s.x,s.y,s.time),c=s.card,omega0=c.rotor.rpm*2*Math.PI/60;
  return {speed:Math.hypot(s.vx,s.vy),height:s.z-under,climb:s.vz,heading:ang.theta,pitch:ang.pitch,roll:ang.roll,
-  rotor:s.rotorSpeed/omega0,load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed};
+  rotor:s.rotorSpeed/omega0,load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed,overWater:world.ground?.(s.x,s.y)==null};
 }
 
 root.TackHelicopter={CARD,create,step,hud,bladeElement,hoverCollective};
