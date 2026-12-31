@@ -120,6 +120,14 @@ global.TackAirCraft=global.TackAirCraft||{};
 function spray(scene,s,world,env,dt,boat){
  const c=H.CARD,R=c.rotor.radius,hub=s.z+c.rotor.hub[2],x=s.x,y=s.y,t=s.time;
  if(world.ground?.(x,y)!=null)return;
+ // Down in the water: one big splash from the shared spray, for half a second.
+ if(s.crashed){
+  if(!s.splash)s.splash={left:.5,at:[x,y],way:[s.vx,s.vy]};
+  const sp=s.splash;if(sp.left<=0||!scene.shedDrops||!boat)return;sp.left-=dt;
+  const base=world.water(sp.at[0],sp.at[1],t),by={...boat,theta:Math.atan2(sp.way[1],sp.way[0]),vx:sp.way[0]*.3,vy:sp.way[1]*.3};
+  for(let i=0;i<10;i++){const a=Math.random()*Math.PI*2,r=Math.random()*R*.8,out=2+Math.random()*5;
+   scene.shedDrops(by,{x:sp.at[0]+Math.cos(a)*r,y:sp.at[1]+Math.sin(a)*r,h:base+.1,vx:Math.cos(a)*out+sp.way[0]*.25,vy:Math.sin(a)*out+sp.way[1]*.25,vh:3+Math.random()*6,ax:0,ay:0,strength:1,heft:1.25,life:2.2},4,1,.03);}
+  return;}
  const sea=world.water(x,y,t),h=hub-sea,reach=3.2*R;if(h>reach||!(s.thrust>0))return;
  const area=Math.PI*R*R,vi=Math.sqrt(s.thrust/(2*1.225*area)),near=1-h/reach,strength=Math.min(1,near**1.5*vi/7);
  if(strength<.04)return;
