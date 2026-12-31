@@ -255,7 +255,9 @@ function judge(s,world,t){
 function crash(s,why){s.crashed=why;s.events.push('havari');s.engineOn=false;}
 // After a crash she sinks in water or lies still on land; nothing breaks the numbers.
 function settleWreck(s,world,dt){
- const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),floor=g!=null&&g>water?g:water-1.2;
+ // On land she rests on her skids when upright and on her side when rolled over.
+ const ang=A.angles(s.q),up=Math.max(0,Math.cos(ang.roll)*Math.cos(ang.pitch)),rest=.6+(-s.card.skids[0][2]-.6)*up;
+ const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),floor=g!=null&&g>water?g+rest:water-1.2;
  s.vx*=.96;s.vy*=.96;s.vz=0;s.w=[0,0,0];s.rotorSpeed*=.9;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
 }
 

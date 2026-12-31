@@ -40,12 +40,14 @@ function worldFor(env,boat){
 
 // Houses of the islands and harbours as boxes in a grid of 50 m cells: each
 // record has parts of [x, y, length, width] after its eaves in decimetres and its angle.
+// A harbour's parts are measured from its middle (cx, cy), as the harbour model draws
+// them; a village's are on the map.
 let houseGrid=null;
 function houses(){
  if(houseGrid)return houseGrid;houseGrid=new Map();
- const lists=[...(global.SeaChart?.ports||[]).flatMap(p=>[p.buildings||[],p.town||[]]),...(global.IslandTowns||[]).map(t=>t.houses)];
- for(const list of lists)for(const h of list){if(!Array.isArray(h)||h.length<9)continue;const eaves=(+h[3]||30)/10,a=+h[4]||0,c=Math.cos(a),sn=Math.sin(a);
-  for(let k=5;k+3<h.length;k+=4){const box={x:h[k],y:h[k+1],l:h[k+2]/2,w:h[k+3]/2,c,s:sn,top:eaves+Math.min(h[k+2],h[k+3])*.45};
+ const lists=[...(global.SeaChart?.ports||[]).flatMap(p=>[[p.buildings||[],p.cx||0,p.cy||0],[p.town||[],p.cx||0,p.cy||0]]),...(global.IslandTowns||[]).map(t=>[t.houses,0,0])];
+ for(const [list,ox,oy] of lists)for(const h of list){if(!Array.isArray(h)||h.length<9)continue;const eaves=(+h[3]||30)/10,a=+h[4]||0,c=Math.cos(a),sn=Math.sin(a);
+  for(let k=5;k+3<h.length;k+=4){const box={x:ox+h[k],y:oy+h[k+1],l:h[k+2]/2,w:h[k+3]/2,c,s:sn,top:eaves+Math.min(h[k+2],h[k+3])*.45};
    const r=Math.hypot(box.l,box.w);for(let i=Math.floor((box.x-r)/50);i<=Math.floor((box.x+r)/50);i++)for(let j=Math.floor((box.y-r)/50);j<=Math.floor((box.y+r)/50);j++){const key=i+':'+j;(houseGrid.get(key)||houseGrid.set(key,[]).get(key)).push(box);}}}
  return houseGrid;
 }
