@@ -7,9 +7,12 @@
  * into it, h up from the pavement. */
 (function(g){
  'use strict';
+ // What the owner has yet to choose between. Set TackKanalvej16Try before this
+ // file loads to see another choice; nothing sets it in the game.
+ const pick={wood:'#47423f',laths:9,over:0,furniture:false,frame:false,...g.TackKanalvej16Try};
  const hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
  const U=[-.722,-.692],V=[.690,-.724];
- const WOOD='#47423f',DARK='#282422',ROOF='#3a3d40',MOSS='#454947',TRIM='#8d9497',FRAME='#c4c9c8',GLASS='#465a66',SKY='#8fa4b0',BLIND='#e6e5de',STEEL='#687073',ZINC='#9aa1a4';
+ const WOOD=pick.wood,DARK='#282422',ROOF='#3a3d40',MOSS='#454947',TRIM='#8d9497',FRAME='#c4c9c8',GLASS='#465a66',SKY='#8fa4b0',BLIND='#e6e5de',STEEL='#687073',ZINC='#9aa1a4';
  const EAVE=6.15,RIDGE=9.75;
  // Towards the court each house wall stands DEEP metres back, and the roof runs
  // on at its own pitch out over the balconies to posts at their outer edge.
@@ -41,23 +44,26 @@
   const roof=(u0,u1,v0,v1,inside,seed,court)=>{
    const mid=(v0+v1)/2,o=.22,pitch=(RIDGE-EAVE)/((v1-v0)/2),n=Math.max(1,Math.round((u1-u0)/6.5));
    // A point on either slope, `t` of the way from the eaves to the ridge.
-   const at=(side,u,t,lift=0)=>{const v=side<0?v0-o:v1+o,h=EAVE-pitch*o;return [u,v+(mid-v)*t,h+(RIDGE-h)*t+lift];};
+   const at=(side,u,t,lift=0)=>{const out=o+(side===court?pick.over:0),v=side<0?v0-out:v1+out,h=EAVE-pitch*out;return [u,v+(mid-v)*t,h+(RIDGE-h)*t+lift];};
    for(const side of [-1,1]){
     for(let i=0;i<n;i++){const a=u0-.12+(u1-u0+.24)*i/n,b=u0-.12+(u1-u0+.24)*(i+1)/n;quad(out,[at(side,a,0),at(side,b,0),at(side,b,1),at(side,a,1)],ROOF,CELL.seam,inside);}
     if(side===court){
      const [,v,eave]=at(side,u0,0),m=Math.round((u1-u0)/2.7);
-     for(let k=0;k<9;k++){const h=eave-.08-(eave-.08-SCREEN)*k/8;rod(k%2?extra:out,[u0,v,h],[u1,v,h],.12,LATH);}
+     for(let k=0;k<pick.laths;k++){const h=eave-.08-(eave-.08-SCREEN)*k/(pick.laths-1);rod(k%2?extra:out,[u0,v,h],[u1,v,h],.12,LATH);}
      // Thin posts carry the eaves down to the ground.
      for(let i=0;i<=m;i++){const u=u0+.08+(u1-u0-.16)*i/m;rod(out,[u,v-side*.05,0],[u,v-side*.05,eave],.11,POST);}
     }
     // Moss and lichen creep down from the ridge, thickest at the ends.
     for(let i=0,m=Math.round((u1-u0)/.9);i<m;i++){const a=u0+(u1-u0)*i/m,b=a+(u1-u0)/m,end=Math.min(a-u0,u1-b)<1.6?.16:0,t=1-(.08+.2*hash(seed+i*3+side)+1.6*end*hash(seed+i));
      if(hash(seed+i*7+side*2)<.2&&!end)continue;quad(extra,[at(side,a+.06,t,.02),at(side,b-.06,t+.16*(hash(seed+i*11+side)-.5),.02),at(side,b-.06,.99,.02),at(side,a+.06,.99,.02)],MOSS,CELL.concrete,inside,.75+.3*hash(seed+i));}
-    rod(out,[u0-.14,side<0?v0-o:v1+o,EAVE-pitch*o],[u1+.14,side<0?v0-o:v1+o,EAVE-pitch*o],.13,TRIM);
+    rod(out,at(side,u0-.14,0),at(side,u1+.14,0),.13,TRIM);
    }
    for(const u of [u0,u1]){
-    quad(out,[[u,v0,EAVE],[u,v1,EAVE],[u,mid,RIDGE-.03]],WOOD,CELL.clad,inside,.97);
-    for(const v of [v0-o,v1+o])rod(out,[u,v,EAVE-pitch*o],[u,mid,RIDGE+.02],.13,TRIM);
+    // A shorter roof cuts the gable's corner on the court side.
+    const cut=Math.max(0,-pick.over-o),high=EAVE+pitch*cut;
+    const base=!cut?[[u,v0,EAVE],[u,v1,EAVE]]:court<0?[[u,v0+cut,high],[u,v0+cut,EAVE],[u,v1,EAVE]]:[[u,v0,EAVE],[u,v1-cut,EAVE],[u,v1-cut,high]];
+    quad(out,[...base,[u,mid,RIDGE-.03]],WOOD,CELL.clad,inside,.97);
+    for(const side of [-1,1])rod(out,at(side,u,0),[u,mid,RIDGE+.02],.13,TRIM);
    }
    rod(out,[u0-.14,mid,RIDGE+.03],[u1+.14,mid,RIDGE+.03],.16,'#55595c');
    // A strip of roof light, or a grey box over part of it.
@@ -83,7 +89,7 @@
  // behind the screen. `edge` is
  // the outer face of the house, `side` points out of it, `stairs` are where the
  // stairs arrive. Each climbs along the house towards the lawn end.
- function balconies({out,extra,box,rod,rail,window,stair},u0,u1,edge,side,inside,stairs){
+ function balconies({out,extra,quad,box,rod,rail,window,stair},u0,u1,edge,side,inside,stairs){
   const wall=edge-side*DEEP,face=(a,h,d=0)=>[a,wall+side*d,h];
   box(out,(u0+u1)/2,wall+side*DEEP/2,2.82,u1-u0,.16,DEEP,'#4a3f39');
   for(const u of [u0+.05,u1-.05])rail([u,wall],[u,edge-side*.06],2.95);
@@ -96,6 +102,24 @@
    box(out,top,edge+side*.55,2.82,1.3,.16,1.1,'#565b5e');stair(top,top-4.3,edge+side*.62,2.98);
   }
   for(let u=u0+.7;u<u1-1.6;u+=2.6){window(face,u,u+1.5,3.05,5.1,inside,{wings:2});window(face,u,u+1.5,SCREEN+.3,6.95,inside,{wings:2});window(face,u,u+1.5,.85,2.15,inside);}
+  if(pick.furniture)furnish(extra,box,rod,quad,stairs[stairs.length-1]+1.5,wall+side*1.1,side);
+ }
+
+ // A table, two chairs and a parasol on a balcony.
+ function furnish(o,box,rod,quad,u,v,side){
+  box(o,u,v,3.67,.75,.05,.75,'#e4e4de');rod(o,[u,v,2.95],[u,v,3.67],.07,STEEL);
+  for(const du of [-.65,.65]){box(o,u+du,v,3.38,.42,.05,.42,'#d8dad6');box(o,u+du*1.3,v,3.43,.06,.45,.42,'#d8dad6');rod(o,[u+du,v,2.95],[u+du,v,3.38],.05,STEEL);}
+  const top=[u,v+side*.5,5.05],rim=k=>[u+.95*Math.cos(k*Math.PI/4),v+side*.5+.95*Math.sin(k*Math.PI/4),4.62];
+  rod(o,[u,v+side*.5,2.95],top,.06,STEEL);for(let k=0;k<8;k++)quad(o,[rim(k),rim(k+1),top],'#efede6',0,[u,v+side*.5,3],.9+.02*k);
+ }
+
+ // An open timber frame that carries the roof's line on past a gable end.
+ function endFrame({extra,rod},u,dir,edge,side,width){
+  const inner=edge-side*DEEP,far=u+dir*1.5,line=v=>EAVE+(edge-v)*side*(RIDGE-EAVE)/(width/2);
+  for(const v of [inner,edge]){rod(extra,[far,v,0],[far,v,line(v)],.12,POST);rod(extra,[u,v,line(v)],[far,v,line(v)],.11,LATH);}
+  for(let k=0;k<=4;k++){const v=inner+(edge-inner)*k/4;rod(extra,[u,v,line(v)],[far,v,line(v)],.08,LATH);}
+  for(const at of [.35,.7,1])rod(extra,[u+dir*1.5*at,inner,line(inner)],[u+dir*1.5*at,edge,line(edge)],.08,LATH);
+  for(let h=3.2;h<line(edge)-.2;h+=.45)rod(extra,[far,inner,h],[far,edge,h],.07,LATH);
  }
 
  // Number 16.
@@ -141,6 +165,7 @@
   window(ne,0,2.4,6.45,7.55,core,{wings:3});
   // The court side: two steel stairs up to the balconies under the roof.
   balconies(P,0,L,S,1,core,[6.4,14]);
+  if(pick.frame)endFrame(P,0,-1,S,1,S-N);
   const light=roof(0,L,N,S,core,11,1);
   light(-1,6.8,7.75,.02,.98);light(-1,11.8,12.85,.06,.46);light(-1,11.75,12.9,.46,.99,true);
   light(1,4.6,5.55,.05,.96);light(1,11.6,12.55,.05,.96);
@@ -164,6 +189,7 @@
   for(const t of [-3.8,.8]){window(ne,t,t+1.8,.95,2.1,core);window(ne,t,t+1.8,3.85,5.05,core);window(se,t-.6,t+1.2,.95,2.1,core);window(se,t-.6,t+1.2,3.85,5.05,core);}
   // The court side, facing number 16: the same balconies and a stair.
   balconies(P,W,E,N,-1,core,[2.4]);
+  if(pick.frame)endFrame(P,E,1,N,-1,S-N);
   const light=roof(W,E,N,S,core,37,-1);
   light(-1,-2.9,-1.9,.04,.96);light(-1,2.2,3.2,.04,.96);light(1,-2.4,-1.4,.3,.92);light(1,2,3,.3,.92);
  }
