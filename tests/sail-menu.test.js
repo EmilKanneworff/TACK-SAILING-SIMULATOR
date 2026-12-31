@@ -50,8 +50,8 @@ for (const [boat, dials] of Object.entries(SAILS)) test('F shows the sails of ' 
   expect(s).toMatchObject({ open: true, ring: true, dials, drawn: dials.filter(id => id !== 'sheet' && id !== 'reef').sort() });
   // Esc and F both put it away, and the dock has its own dials again.
   expect(await press(page, 'Escape')).toMatchObject({ open: false, ring: false, dials: [] });
-  // F again turns to the next three where there are more, and else shuts.
-  await press(page, 'KeyF');expect((await press(page, 'KeyF')).open).toBe(boat !== 'laser');
+  // F again turns to the next six where there are more, and else shuts (six on a page, owner 31 Dec).
+  await press(page, 'KeyF');expect((await press(page, 'KeyF')).open).toBe(dials.length > 6);
   if ((await look(page)).open) await press(page, 'Escape');
   await page.locator('#gearDials [data-dial=details]').click();
   await expect(page.locator('#telemetryPanel')).toBeVisible();
@@ -100,8 +100,7 @@ test('a sail that cannot fill here waits, and says how far to bear away', async 
   await sail(page, 'yacht', { twa: 50 });
   await page.evaluate(() => { SAILING_GAME.env.difficulty = 'easy'; });
   await press(page, 'KeyF');
-  await press(page, 'KeyF');
-  const s = await press(page, 'Digit6');
+  const s = await press(page, 'Digit9');
   expect(s.note).toMatch(/^Spiler venter\. Fald af til \d+°, så sætter besætningen sejlet\.$/);expect(s.up).not.toContain('spinnaker');
   await expect(page.locator('#gearDials [data-dial=sail-spinnaker]')).toHaveAttribute('data-hint', '');
 });
