@@ -165,6 +165,18 @@ for(const z of growths){
   return Array.from({length:n},(_,k)=>radial(z,a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n,radius));
  }));
 }
+// Where a harbour in full size knows its shore better than the quarter-scale
+// outline does, the stretch between the points nearest `from` and `to` is
+// replaced. In game metres. Avernakø: the beach and the root of the ferry pier
+// west of the western mole, from GeoDanmark's coast and quays (CC BY 4.0).
+const SHORES={avernako:{from:[160.5,-1468.3],to:[5.1,-1520.2],points:[
+ [153,-1480],[143,-1482],[135,-1479],[123,-1473],[104,-1458],[93,-1450],[80,-1452],[69,-1453],[55,-1466],[40,-1485],[26,-1503],[13,-1521]]}};
+for(const z of growths){
+ const shore=!R.lands&&SHORES[z.id];if(!shore)continue;
+ const points=z.after.points,nearest=([x,y])=>points.reduce((best,p,i)=>Math.hypot(p.x-x,p.y-y)<Math.hypot(points[best].x-x,points[best].y-y)?i:best,0);
+ const from=nearest(shore.from),to=nearest(shore.to);
+ z.after=shapeOf([...points.slice(0,from+1),...shore.points.map(([x,y])=>({x,y})),...points.slice(to)]);
+}
 // A place ashore on the old map, on the new one.
 const grown=(x,y)=>{const z=growths.find(z=>onLand(z.before,x,y,30));return z?radial(z,x,y,radius):{x,y};};
 // Where the ground under a place on the new map comes from, in metres.
