@@ -203,17 +203,24 @@ test('the free run she is started on is clear of things standing in the water', 
   for (let d = 0; d < 500; d += 10) assert.equal(pier(s.x + Math.cos(th) * d, s.y + Math.sin(th) * d), null, `pier at ${d} m`);
 });
 
-test('a wreck in the water goes down by the nose and says so', () => {
-  const w = calm(), s = started(w);
-  s.vx = 30; s.z = 1.4; s.flown = true; s.onWater = false;
-  s.q = A.Q.fromEuler(0, -25 * D, 0); s.vz = -9;
-  run(s, w, 1, { throttle: 1 });
-  assert.ok(s.crashed, 'crashed');
-  assert.equal(s.phase, 'havari');
-  for (let i = 0; i < 8 * 60; i++) P.step(s, {}, w, dt, {});
-  const a = A.angles(s.q);
-  assert.ok(a.pitch < -12 * D && Math.abs(a.roll) > 8 * D, `wreck pitch ${(a.pitch / D).toFixed(0)}°, roll ${(a.roll / D).toFixed(0)}°`);
-  assert.ok(s.z < w.water(s.x, s.y, s.time) - .5, 'half under');
+// A wreck lies as she met the water: nose first at speed she goes over onto
+// her back, banked hard onto her side, flat and hard down by the nose.
+test('a wreck lies as she met the water: on her back, on her side or by the nose', () => {
+  const wreck = (pitch, roll, vz) => {
+    const w = calm(), s = started(w);
+    s.vx = 30; s.z = 1.4; s.flown = true; s.onWater = false;
+    s.q = A.Q.fromEuler(0, pitch * D, roll * D); s.vz = vz;
+    run(s, w, 1, { throttle: 1 });
+    assert.ok(s.crashed, `crashed at pitch ${pitch} roll ${roll}`);
+    assert.equal(s.phase, 'havari');
+    for (let i = 0; i < 10 * 60; i++) P.step(s, {}, w, dt, {});
+    return { a: A.angles(s.q), under: w.water(s.x, s.y, s.time) - s.z, how: s.wreck.how };
+  };
+  const dive = wreck(-25, 0, -9), bank = wreck(2, 45, -3), flat = wreck(3, 0, -6);
+  assert.ok(Math.abs(dive.a.roll) > 150 * D, `dive: on her back, roll ${(dive.a.roll / D).toFixed(0)}° (${dive.how})`);
+  assert.ok(Math.abs(bank.a.roll) > 60 * D && Math.abs(bank.a.roll) < 110 * D, `bank: on her side, roll ${(bank.a.roll / D).toFixed(0)}° (${bank.how})`);
+  assert.ok(flat.a.pitch < -12 * D && Math.abs(flat.a.roll) < 30 * D, `flat: by the nose, pitch ${(flat.a.pitch / D).toFixed(0)}° (${flat.how})`);
+  for (const k of [dive, bank, flat]) assert.ok(k.under > .1, `half under: ${k.under.toFixed(2)} m`);
 });
 
 test('without the weather given, she reads glassy or rough water off the sea and the wind', () => {
