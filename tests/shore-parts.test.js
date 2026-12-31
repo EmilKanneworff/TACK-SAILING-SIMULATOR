@@ -1,0 +1,47 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const T=require('../assets/three-r160.min.js');
+const {createSimulation}=require('../assets/simulation/node');
+const sim=createSimulation(),{terrain:W,contact}=sim;
+// The drawing reads the same world as the simulation.
+const scope={};require('../assets/sea-chart')(scope);
+globalThis.SailingWorld=W;globalThis.SailingContact=contact;
+require('../assets/harbour-close');
+const parts=globalThis.TackShoreParts,port=scope.SeaChart.ports.find(p=>p.id==='faaborg-havn');
+
+test('a stone bank stops a hull at the water\'s edge',()=>{
+  const list=contact.banks(port);
+  assert.ok(list.length>5);
+  for(const q of list){
+    const x=(q.ax+q.bx)/2,y=(q.ay+q.by)/2;
+    assert.ok(W.heightAt(x+q.nx*3,y+q.ny*3)<0,'the normal points to the water');
+    const stones=out=>contact.shapesNear(x+q.nx*out,y+q.ny*out).filter(s=>s.what==='mole'&&s.stuff==='stone'&&
+      s.px.every((_,i)=>s.nx[i]*(x+q.nx*out-s.px[i])+s.ny[i]*(y+q.ny*out-s.py[i])<=0));
+    assert.ok(stones(.4).length,'solid where the stones are drawn');
+    assert.equal(stones(3.5).length,0,'and free further out');
+  }
+});
+
+test('a port gets its parts from its own data',()=>{
+  const made=parts.layout(port);
+  for(const kind of ['stone','tuft','gull','part','foam'])assert.ok(made[kind].length>0,kind);
+  for(const p of [...made.stone,...made.tuft,...made.gull,...made.part])assert.ok([p.x,p.y,p.h].every(Number.isFinite));
+  // A new harbour gets mole stones and jetty fittings with no code of its own.
+  const other=parts.layout({id:'new',docks:[[1,1,[[-100,-200],[-60,-200]],4],[2,0,[[0,-300],[0,-270]],2]]});
+  assert.ok(other.stone.length&&other.part.length&&!other.tuft.length);
+});
+
+test('nothing is made or drawn on Low, and only a few meshes otherwise',()=>{
+  const group=new T.Group(),plan=parts.plan(T,port),[b]=contact.banks(port);
+  plan.show(group,b.ax,b.ay,false);
+  assert.equal(group.children.length,0);
+  plan.show(group,b.ax,b.ay,true);
+  const [made]=group.children;
+  assert.ok(made.visible&&made.children.length<=5);
+  for(const mesh of made.children)if(mesh.isInstancedMesh)for(const i of [0,mesh.count-1])if(i>=0){
+    const m=new T.Matrix4();mesh.getMatrixAt(i,m);assert.ok(m.elements.every(Number.isFinite));
+  }
+  plan.show(group,b.ax,b.ay,false);
+  assert.equal(made.visible,false);
+});

@@ -101,6 +101,19 @@ er skrevet til Øresund alene. Gør den til et felt i kortets data, før kort nu
 
 Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-land-cover.cjs`; havne: `scripts/extract-harbours.cjs`.
 
+## Sådan får en havn kystdele
+
+En havn i fuld størrelse (`scale` 1) får dem selv ud fra sine data, på alle grafikniveauer undtagen Lav:
+
+- Stenmoler (`docks` med sten) får sten på skråningen med tang i vandkanten, skum og enkelte måger.
+- Træbroer (`docks` uden sten, mindst 15 m) får stige og redningskrans yderst, klamper langs siderne og et skilt ved land.
+- Fortøjede både ved broer og pæle (`piles`) får liner (kun High og Ultra).
+- Stenskråninger langs kysten skrives som linjer i spilmeter: `BANKS` i `assets/simulation/contact.js`, eller `banks` på
+  havnen i kortets data: `[{grass:true,line:[[x,y],...]}]`. `grass` giver strandgræs bagved. Båden mærker dem.
+
+Koden: `TackShoreParts` nederst i `assets/harbour-close.js`. Læg nye småting i `layout` og tegn dem som en af de
+fem samlede meshes. Test: `tests/shore-parts.test.js`.
+
 ## Sådan får et område veje
 
 `assets/roads.js` lægger alle byers veje, fortov, kantsten og parkeringspladser i husenes mesh

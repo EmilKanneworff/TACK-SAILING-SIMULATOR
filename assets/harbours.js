@@ -258,6 +258,8 @@
       if(built.mirrored!==mirrored||built.middleMesh&&built.middleMesh.layers.isEnabled(layer)!==mirrored){
        built.mirrored=mirrored;group.traverse(mesh=>{if(mesh.isMesh&&mesh!==built.smallMesh)mirrored?mesh.layers.enable(layer):mesh.layers.disable(layer);});
       }
+      // Stone banks, mole stones, jetty fittings: never on Low (shore-parts in harbour-close.js).
+      if(g.TackShoreParts){built.shore||=g.TackShoreParts.plan(T,port);built.shore.show(group,s.x,s.y,!simple&&away<60);}
       continue;
      }
      const distance=Math.hypot(port.x-s.x,port.y-s.y)-40;

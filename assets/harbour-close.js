@@ -152,6 +152,22 @@
    const to=[ashore[0],info.deck+.24,ashore[1]],sag=[(from[0]+to[0])/2,(from[1]+to[1])/2-.16,(from[2]+to[2])/2];
    out.spar(from,sag,.03,ROPE);out.spar(sag,to,.03,ROPE);
   }
+  // A jetty berth: lines from one end to the piles she lies between, and from
+  // the other to the jetty's edge.
+  const middle=at(0,0,0);
+  for(const u of [.45,-.47])for(const side of [-1,1]){
+   const cleat=edge(u,side,.06,0),out1=edge(u,side,0,1);let best=null,far=8;
+   const across=(px,pz)=>(px-cleat[0])*(out1[0]-at(u*L,0,0)[0])+(pz-cleat[2])*(out1[2]-at(u*L,0,0)[2])>0;
+   const fore=(px,pz)=>Math.hypot(px-cleat[0],pz-cleat[2])<Math.hypot(px-middle[0],pz-middle[2]);
+   for(const [px,pz] of info.piles||[]){const d=Math.hypot(px-cleat[0],pz-cleat[2]);if(d<far&&across(px,pz)&&fore(px,pz)){far=d;best=[px,1.05,pz];}}
+   if(!best)for(const [ax,az,bx,bz,half] of info.jetties||[]){
+    const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((cleat[0]-ax)*dx+(cleat[2]-az)*dz)/(dx*dx+dz*dz||1))),px=ax+dx*t,pz=az+dz*t,d=Math.hypot(cleat[0]-px,cleat[2]-pz);
+    if(d-half<3&&d>half&&fore(px,pz)){const k=(half-.15)/d;best=[px+(cleat[0]-px)*k,1.06,pz+(cleat[2]-pz)*k];break;}
+   }
+   if(!best)continue;
+   const sag=[(cleat[0]+best[0])/2,(cleat[1]+best[1])/2-.2,(cleat[2]+best[2])/2];
+   out.spar(cleat,sag,.03,ROPE);out.spar(sag,best,.03,ROPE);
+  }
   if(kind===1&&L<7.2){
    // The head of the outboard. These hulls are decked or covered over, so
    // they get no thwarts or loose oars.
@@ -246,4 +262,175 @@
   };
  }
  g.TackHarbourClose={plan,SIDE,REACH};
+})(typeof globalThis!=='undefined'?globalThis:this);
+/* What makes a shore and a harbour look used, placed from the data of any
+ * true-size port: stones on the stone banks (contact.js banks) and on the mole
+ * heaps, weed at the water's edge and foam, dune grass behind a bank, gulls,
+ * and on every jetty a ladder and a lifebuoy at the end, cleats along the
+ * sides and a board where it leaves the shore. Five meshes at the most, only
+ * what is near the player, and nothing at all on Low. Stones and ladders lie
+ * within what contact.js already stops a boat at. x east, z south, y up. */
+(function(g){
+ 'use strict';
+ const hash=(n,k=0)=>{const a=Math.sin(n*127.1+k*311.7+74.7)*43758.5453;return a-Math.floor(a);};
+ // How far from the player each kind is drawn, and the most of it at once.
+ const RANGE={stone:130,tuft:70,gull:90,part:80},MOST={stone:2600,tuft:900,gull:60,part:700};
+ // Everything a port has, worked out once. No drawing here: tests read it.
+ function layout(port){
+  const W=g.SailingWorld,out={stone:[],tuft:[],gull:[],part:[],foam:[]};let n=0;
+  // Stones strewn over a slope along a line. `face(h)` is how far out from the
+  // line the slope is at the height h; `land`: how far in over the ground.
+  const slope=(ax,ay,bx,by,nx,ny,face,top,land)=>{
+   const len=Math.hypot(bx-ax,by-ay),steps=Math.ceil(len/.62);
+   for(let i=0;i<steps;i++){
+    for(let h=-.3;h<=top;h+=.34){
+     const k=++n,t=(i+hash(k))/steps,d=face(h)+(hash(k,1)-.6)*.35,x=ax+(bx-ax)*t+nx*d,y=ay+(by-ay)*t+ny*d,r=.2+.3*hash(k,2)**2;
+     out.stone.push({x,y,h:h+(hash(k,3)-.5)*.18,r,k});
+     if(h>top-.34&&hash(k,4)<.008)out.gull.push({x,y,h:h+r*.7,turn:hash(k,5)*6.28});
+    }
+    for(let back=.6;back<land;back+=.6){
+     const k=++n,t=(i+hash(k))/steps,d=face(top)-back+(hash(k,1)-.5)*.3,x=ax+(bx-ax)*t+nx*d,y=ay+(by-ay)*t+ny*d,h=W.shownHeight(x,y);
+     if(h>-.1&&h<1.9)out.stone.push({x,y,h:h-.04,r:.18+.22*hash(k,2),k});
+    }
+   }
+   const a=face(0);
+   out.foam.push([[ax+nx*(a+.05),ay+ny*(a+.05)],[bx+nx*(a+.05),by+ny*(a+.05)],[bx+nx*(a+.7),by+ny*(a+.7)],[ax+nx*(a+.7),ay+ny*(a+.7)]]);
+  };
+  for(const q of g.SailingContact.banks(port)){
+   slope(q.ax,q.ay,q.bx,q.by,q.nx,q.ny,h=>2.3-(h+1.6)*.875,1.3,3.2);
+   if(!q.grass)continue;
+   for(let i=0;i<q.len*2.6;i++){
+    const k=++n,t=hash(k),back=2.6+7*hash(k,1)**1.4,x=q.ax+(q.bx-q.ax)*t-q.nx*back,y=q.ay+(q.by-q.ay)*t-q.ny*back,h=W.shownHeight(x,y);
+    if(h>.1&&h<2.2&&hash(Math.round(x/5),Math.round(y/5))<.7)out.tuft.push({x,y,h:h-.03,size:.6+.7*hash(k,2),turn:hash(k,3)*6.28});
+   }
+  }
+  const box=(x,y,h,w,hh,d,turn,color)=>out.part.push({x,y,h,w,hh,d,turn,color});
+  for(const [,stone,path,width=stone?1.45:.85,closed] of port.docks||[]){
+   if(closed)continue;
+   for(let i=1;i<path.length;i++){
+    const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b);if(len<1)continue;
+    const c=(u-a)/len,s=(v-b)/len,turn=Math.atan2(v-b,u-a);
+    if(stone){
+     // The drawn heap: .7 m out at 1.35 m up, width/2+1.8 m at 2 m down.
+     for(const side of [-1,1])slope(a,b,u,v,-s*side,c*side,h=>.7+(width/2+1.1)*(1.35-h)/3.35,1.2,0);
+     continue;
+    }
+   }
+   if(stone||path.length<2)continue;
+   const total=path.reduce((sum,p,i)=>i?sum+Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1]):0,0);
+   if(total<15)continue;
+   // The end that stands in deeper water is the outer one.
+   const ends=[[path[0],path[1]],[path[path.length-1],path[path.length-2]]].sort((p,q)=>W.heightAt(...p[0])-W.heightAt(...q[0]));
+   const [[ex,ey],[fx,fy]]=ends[0],back=Math.hypot(ex-fx,ey-fy),ox=(ex-fx)/back,oy=(ey-fy)/back,turn=Math.atan2(oy,ox);
+   // p metres out from the end of the jetty, q metres to the side of its middle.
+   const end=(p,q,h,w,hh,d,color)=>box(ex+ox*p-oy*q,ey+oy*p+ox*q,h,w,hh,d,turn,color);
+   for(const q of [-.24,.24])end(.07,q,-.5,.06,2,.06,'#c3c8ca');
+   for(let h=-.3;h<1.1;h+=.3)end(.07,0,h,.05,.04,.5,'#c3c8ca');
+   end(-.35,width/2-.3,1.03,.09,1.15,.09,'#e4e6dc');
+   for(const [h,q,w,hh] of [[1.98,0,.44,.11],[1.55,0,.44,.11],[1.55,-.17,.11,.54],[1.55,.17,.11,.54]])end(-.29,width/2-.3+q,h,.08,hh,w,'#d8461f');
+   const [[rx,ry],[sx,sy]]=ends[1],near=Math.hypot(sx-rx,sy-ry),ix=(sx-rx)/near,iy=(sy-ry)/near;
+   for(const q of [-.34,.34])box(rx+ix*1.2-iy*q,ry+iy*1.2+ix*q,1.04,.07,1.5,.07,Math.atan2(iy,ix),'#6b7274');
+   box(rx+ix*1.2,ry+iy*1.2,2.2,.06,.5,.85,Math.atan2(iy,ix),'#1f4f86');box(rx+ix*1.165,ry+iy*1.165,2.34,.02,.16,.55,Math.atan2(iy,ix),'#f2f1ea');
+   for(let i=1;i<path.length;i++){
+    const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),c=(u-a)/len,s=(v-b)/len;
+    for(let m=2.5;m<len-1;m+=5)for(const side of [-1,1]){
+     const q=side*(width/2-.16),x=a+c*m-s*q,y=b+s*m+c*q;
+     box(x,y,1.04,.12,.08,.09,Math.atan2(v-b,u-a),'#2c3032');box(x,y,1.11,.34,.05,.07,Math.atan2(v-b,u-a),'#2c3032');
+    }
+   }
+  }
+  return out;
+ }
+ // A gull at rest: white, grey on the back, a yellow bill and dark tail.
+ function gull(T){
+  const position=[],color=[],tint=new T.Color();
+  const tri=(a,b,c,k)=>{tint.set(k);for(const p of [a,b,c]){position.push(...p);color.push(tint.r,tint.g,tint.b);}};
+  const body=[[.17,.16,0],[-.2,.17,0],[0,.27,0],[0,.08,0],[0,.17,.09],[0,.17,-.09]];
+  for(const [a,b,c,k] of [[0,2,4,'#a9b0b5'],[0,5,2,'#a9b0b5'],[1,4,2,'#8d959b'],[1,2,5,'#8d959b'],[0,4,3,'#eeeeea'],[0,3,5,'#eeeeea'],[1,3,4,'#eeeeea'],[1,5,3,'#eeeeea']])tri(body[a],body[b],body[c],k);
+  const head=[.19,.3,0];
+  for(const [a,b] of [[[.11,.2,.045],[.22,.19,0]],[[.22,.19,0],[.11,.2,-.045]],[[.11,.2,-.045],[.11,.2,.045]]])tri(a,b,head,'#f4f4f0');
+  tri([.2,.29,.018],[.29,.27,0],[.2,.29,-.018],'#e0a52c');tri([-.16,.17,.04],[-.34,.2,0],[-.16,.17,-.04],'#33373a');
+  for(const z of [-.035,.035])tri([0,.1,z],[.02,0,z],[-.02,0,z],'#c9962f');
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));geometry.setAttribute('color',new T.Float32BufferAttribute(color,3));
+  geometry.computeVertexNormals();return geometry;
+ }
+ // A tuft of dune grass: nine thin blades leaning apart.
+ function tuft(T){
+  const position=[],color=[],low=new T.Color('#7d7a45'),high=new T.Color('#c2b476');
+  for(let i=0;i<14;i++){
+   const a=hash(i,7)*6.28,r=.16*hash(i,8),x=r*Math.cos(a),z=r*Math.sin(a),h=.28+.3*hash(i,9),w=.018;
+   for(const [p,k] of [[[x-w*Math.sin(a),0,z+w*Math.cos(a)],low],[[x+w*Math.sin(a),0,z-w*Math.cos(a)],low],[[x*2.6,h,z*2.6],high]]){position.push(...p);color.push(k.r,k.g,k.b);}
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));geometry.setAttribute('color',new T.Float32BufferAttribute(color,3));
+  const up=new Float32Array(position.length);for(let i=1;i<up.length;i+=3)up[i]=1;
+  geometry.setAttribute('normal',new T.BufferAttribute(up,3));return geometry;
+ }
+ function plan(T,port){
+  let made=null,group=null;const meshes={};
+  function build(parent){
+   made=layout(port);group=new T.Group();group.name='Kystdele i '+port.id;parent.add(group);
+   const instanced=(kind,geometry,material,name)=>{
+    if(!made[kind].length)return;
+    const mesh=meshes[kind]=new T.InstancedMesh(geometry,material,Math.min(MOST[kind],made[kind].length));
+    mesh.name=name;mesh.count=0;mesh.frustumCulled=false;mesh.setColorAt(0,new T.Color(1,1,1));group.add(mesh);
+   };
+   instanced('stone',new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({flatShading:true}),'Sten og tang');
+   instanced('tuft',tuft(T),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Strandgræs');
+   instanced('gull',gull(T),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Måger');
+   instanced('part',new T.BoxGeometry(1,1,1).translate(0,.5,0),new T.MeshLambertMaterial(),'Stiger, redningskranse og klamper');
+   if(made.foam.length){
+    // Ragged white along the water's edge: thin in patches, breathing slowly.
+    const position=[],color=[],index=[];
+    for(const [k,[a,b,c,d]] of made.foam.entries()){
+     const len=Math.hypot(b[0]-a[0],b[1]-a[1]),parts=Math.ceil(len/.8),mix=(p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];
+     for(let i=0;i<parts;i++){
+      const from=position.length/3,strength=hash(k*97+i)**2;if(strength<.06)continue;
+      for(const [p,alpha] of [[mix(a,b,i/parts),.35+.65*strength],[mix(a,b,(i+1)/parts),.25+.6*hash(i,k)],[mix(d,c,(i+1)/parts),0],[mix(d,c,i/parts),0]]){position.push(p[0],.09,-p[1]);color.push(.92,.95,.95,alpha);}
+      index.push(from,from+1,from+2,from,from+2,from+3);
+     }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));geometry.setAttribute('color',new T.Float32BufferAttribute(color,4));geometry.setIndex(index);
+    const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide});
+    meshes.foam=new T.Mesh(geometry,material);meshes.foam.name='Skum ved sten';meshes.foam.renderOrder=2;
+    meshes.foam.onBeforeRender=()=>{material.opacity=.6+.25*Math.sin(performance.now()*.0017);};
+    group.add(meshes.foam);
+   }
+  }
+  const matrix=new T.Matrix4(),at=new T.Vector3(),turn=new T.Quaternion(),size=new T.Vector3(),axis=new T.Vector3(),tone=new T.Color();
+  function fill(x,y){
+   for(const kind of Object.keys(RANGE)){
+    const mesh=meshes[kind];if(!mesh)continue;
+    const reach=RANGE[kind]**2,most=mesh.instanceMatrix.count;
+    let near=made[kind].filter(p=>(p.x-x)**2+(p.y-y)**2<reach);
+    if(near.length>most)near=near.sort((p,q)=>(p.x-x)**2+(p.y-y)**2-(q.x-x)**2-(q.y-y)**2).slice(0,most);
+    mesh.count=near.length;
+    for(const [i,p] of near.entries()){
+     at.set(p.x,p.h,-p.y);
+     if(kind==='stone'){
+      axis.set(hash(p.k,5)-.5,1,hash(p.k,6)-.5).normalize();turn.setFromAxisAngle(axis,hash(p.k,7)*6.28);size.set(p.r*1.15,p.r*(.65+.3*hash(p.k,8)),p.r);
+      // Weed on what the water reaches, pale granite above, a few reddish.
+      tone.set(p.h<.06?(hash(p.k,9)<.6?'#28361f':'#3b3c2a'):p.h<.3?'#5b5a4a':hash(p.k,9)<.18?'#9c7f70':hash(p.k,9)<.6?'#989489':'#aca79a');
+     }else{
+      axis.set(0,1,0);turn.setFromAxisAngle(axis,p.turn||0);
+      if(kind==='part')size.set(p.w,p.hh,p.d);else size.setScalar(kind==='tuft'?p.size:1.15);
+      tone.set(kind==='part'?p.color:'#ffffff');
+     }
+     mesh.setMatrixAt(i,matrix.compose(at,turn,size));mesh.setColorAt(i,tone);
+    }
+    mesh.visible=near.length>0;mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+   }
+  }
+  return {
+   // `on`: false on Low and far off, and then nothing is made or drawn.
+   show(parent,x,y,on){
+    if(on&&!group)build(parent);
+    if(!group)return;
+    group.visible=on;if(on)fill(x,y);
+   }
+  };
+ }
+ g.TackShoreParts={plan,layout,RANGE,MOST};
 })(typeof globalThis!=='undefined'?globalThis:this);
