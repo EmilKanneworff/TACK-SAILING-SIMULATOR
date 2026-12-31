@@ -386,7 +386,7 @@ function readable(a){
  const n=Math.hypot(a.p[3],a.p[4],a.p[5],a.p[6]);return n>.5&&n<1.5;
 }
 const flown=new Map();
-function forget(f){f.model.group.removeFromParent();}
+function forget(f){f.model.group.removeFromParent();if(f.plate){f.plate.removeFromParent();f.plate.material.map?.dispose();f.plate.material.dispose();}}
 // A craft seen from outside, from no more than its place and its engine: the
 // surfaces stand still and the blades turn at the speed told.
 function seen(at){
@@ -401,7 +401,9 @@ function others(scene,fleet,dt){
   const craft=CRAFT[b.air.id],c=craft.physics?.CARD||{},at=b.air.p;
   let f=flown.get(id);
   if(f&&(f.scene!==scene||f.craft!==b.air.id)){forget(f);flown.delete(id);f=null;}
-  if(!f){const model=craft.build(scene);if(model.pit)model.pit.visible=false;scene.scene.add(model.group);f={scene,craft:b.air.id,model,s:seen(at)};flown.set(id,f);}
+  if(!f){const model=craft.build(scene);if(model.pit)model.pit.visible=false;scene.scene.add(model.group);f={scene,craft:b.air.id,model,s:seen(at)};flown.set(id,f);
+   // The name above her, as above the boats, kept upright whichever way she lies.
+   if(fleet.makeNameplate){try{f.plate=fleet.makeNameplate(scene,id,b.boatId);scene.scene.add(f.plate);}catch{f.plate=null;}}}
   // Twenty words a second arrive: the craft is let glide between them.
   const s=f.s,k=1-Math.exp(-dt*12),far=Math.hypot(at[0]-s.x,at[1]-s.y,at[2]-s.z)>60;
   for(const [i,key] of ['x','y','z'].entries())s[key]=far?at[i]:s[key]+(at[i]-s[key])*k;
@@ -413,6 +415,7 @@ function others(scene,fleet,dt){
    const omega0=c.rotor.rpm*2*Math.PI/60;s.thrust=spin>.8*omega0?c.mass*9.81:0;}
   else{s.rpm=spin;s.propAngle=(s.propAngle+spin/60*2*Math.PI*dt)%(2*Math.PI);}
   const g=f.model.group;g.position.set(s.x,s.z,-s.y);g.quaternion.set(s.q[1],s.q[3],-s.q[2],s.q[0]);
+  if(f.plate){f.plate.position.set(s.x,s.z+4,-s.y);const eye=scene.camera.position;fleet.updateNameplate?.(f.plate,Math.hypot(s.x-eye.x,s.y+eye.z));}
   try{craft.update(f.model,s,dt,{cockpit:false,camera:0});}catch(e){if(!f.failed){f.failed=true;global.TackCrashLog?.record('contained',e,{part:'luft, andres fly'});}}
   near.add(id);
  }
