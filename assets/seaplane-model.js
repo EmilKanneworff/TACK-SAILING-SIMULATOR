@@ -215,6 +215,17 @@ function readings(h){
   ...(h.landing?[['Landing',h.landing,h.landing==='hård'?'warn':h.landing==='havari'?'bad':'']]:[])];
 }
 
+// The engine and propeller through the shared voice, on the game's engine bus,
+// quieter with the camera's distance and muffled from the cockpit.
+function sound(prev,s,scene){
+ const audio=global.SAILING_GAME?.audio,ctx=audio?.ctx,V=global.TackPropVoice;if(!ctx||!V)return prev;
+ const voice=prev||V.create(ctx,audio.group?.motor||audio.master||ctx.destination,{cylinders:4,blades:2,level:.9});
+ const m=global.TackAirCraft.terne._model,cam=scene?.camera,mode=global.TackAirMode?.mode;
+ const d=m&&cam?cam.position.distanceTo(m.group.position):10,inside=!!(mode&&(mode.cockpit??mode.camera===1));
+ voice.set({rpm:s.crashed?0:s.rpm,load:s.load,airspeed:s.airspeed,splash:s.spray,near:inside?1:Math.min(1,14/Math.max(6,d)),inside});
+ return voice;
+}
+
 // Her own keys answer on the game's message line, as the shared keys do.
 function say(text){const t=global.document?.getElementById('toast');if(!text||!t)return;t.textContent=text;t.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>t.hidden=true,2500);}
 
@@ -222,6 +233,7 @@ global.TackAirCraft=global.TackAirCraft||{};
 global.TackAirCraft.terne={
  physics:{...global.TackSeaplane,create:(w,o)=>global.TackSeaplane.create(w,{...o,place:true})},build,update,tap:(code,s)=>say(global.TackSeaplane.tap(code,s)),readings,eye:[.45,0,1.1],
  spray:(scene,s,world,env)=>spray(scene,s,world,env,global.TackAirCraft.terne._model),
+ sound,
  keys:'W/S gas · ↑/↓ pind (↓ = næsen op) · ←/→ krængeror · A/D sideror · F flaps · G vandror · I motor',
  help:'Tryk I for motoren, giv fuld gas med W, hold ↓ for at løfte næsen ved ca. 45 knob.',
  about:'Lille højvinget tosædet vandflyver på to pontoner. Tal fra en typisk skoleflyver: 750 kg, 110 kW (150 hk), spændvidde 10,7 m.'
