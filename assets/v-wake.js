@@ -53,7 +53,9 @@ class VWake{
     const dinghy=smooth(2.2,3.6,waterline)*(1-smooth(4.5,7,waterline));
     const strength=steepness(speed,waterline,now.planing||0,wet,fx.heaviness??0)*mix(.95,1.05,smooth(2,7,waterline))*(1+.22*dinghy)*broad(beam);
     if(strength<.012)return false;
-    const reach=limit(5.5*length+7*speed,12,150),stem=m.hullSections?.at(-1)?.[0]??length*.46;
+    // Far back the arm has died, and the few points of the track are spent on
+    // what is seen: in a turn long stretches between them were ruled lines.
+    const reach=limit(Math.min(5.5*length+7*speed,Math.max(45,9*length)),12,150),stem=m.hullSections?.at(-1)?.[0]??length*.46;
     let back=0,x=0,z=0,left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
     const track=[];
     for(let i=0;i<POINTS;i++){
@@ -128,8 +130,17 @@ const shader=`
       float wave=shape.x,slope=shape.z,cosine=inversesqrt(1.+slope*slope),sine=slope*cosine;
       // Across the arm, outward positive.
       float n=(out_-shape.w-slope*back)*cosine;
+      // Close behind her the arm is one crisp ridge. Further back it loosens,
+      // never a ruled line: it spreads, winds, breaks into short slanting
+      // crests and dies. What winds it lies in the water, not on the boat.
+      float young=max(8.,1.2*more.x),old=smoothstep(young,max(22.,3.*more.x),back),wind=0.,torn=0.;
       // The ridge spreads slowly, and is never drawn thinner than a pixel.
-      float thin=shape.y*sqrt(1.+back/(5.*more.x)),w=max(thin,.9*pixel);
+      float thin=shape.y*sqrt(1.+back/(5.*more.x))*(1.+2.*old),w=max(thin,.9*pixel);
+      if(old>0.&&n<2.8*w+2.*wave){
+        wind=sin(dot(p,vec2(.53,.31))+2.*sin(dot(p,vec2(-.17,.23))));
+        torn=sin(dot(p,vec2(-.37,.91))+1.7*sin(dot(p,vec2(.41,.13))));
+        n+=old*(.55*wind+.3*torn)*min(wave,2.5);
+      }
       // An arm far under a pixel wide shows nothing worth the sums.
       if(thin<.12*pixel)continue;
       if(n>2.8*w||n<-4.*wave-2.*w)continue;
@@ -142,17 +153,20 @@ const shader=`
         float core=close*smoothstep(-.7,-.2,aft)*(1.-smoothstep(half_,half_+.5+.25*max(0.,aft),out_))*(1.-smoothstep(.12,.45,pixel));
         broken=max(broken,core);
       }
-      float S=strength*sqrt(thin/w)*pow(1.+back/(2.5*more.x),-.42)
+      float S=strength*sqrt(thin/w)*pow(1.+back/(2.5*more.x),-.42)*exp(-max(0.,back-young)/max(22.,3.5*more.x))
         *smoothstep(0.,.3*more.x,back)*(1.-smoothstep(.65*more.w,more.w,back));
       // The ridge and its hollow are only reckoned where they reach.
       float one=n/w,two=(n+1.75*w)/w,ridge=0.,hollow=0.;
       if(n>-4.6*w){ridge=exp(-one*one);hollow=exp(-two*two);}
       // Drawn closer than the waves themselves, so several show on a short arm.
-      float k=10.5/wave,phase=k*(back*.8165-out_*.5774),sn=sin(phase),cs=cos(phase);
+      float k=10.5/wave,phase=k*(back*.8165-out_*.5774)+2.2*old*torn,sn=sin(phase),cs=cos(phase);
       // Near a motor boat the arm is lower. It is not torn up: lumps of noise on
       // the ridge mirrored the sky as a row of grey ovals.
       S*=1.-.25*close;
-      // The ridge is made up of the slanting crests that run off it.
+      // The ridge is made up of the slanting crests that run off it, and far
+      // back only those are left, some higher than others.
+      float apart=mix(1.,(.35+.75*sin(.9*phase+2.5*wind))*(1.+.5*torn),old);
+      ridge*=apart;hollow*=apart;
       float across=S*1.17*(-2.*one*ridge+1.3*two*hollow);
       float fine=1.-smoothstep(.1,.23,pixel/wave);
       float inside=0.,feather=0.,athwart=0.;
@@ -160,7 +174,7 @@ const shader=`
         inside=smoothstep(-.3*w,1.4*w,-n)*exp(min(0.,n)/(2.*wave))*smoothstep(-4.*wave-2.*w,-3.*wave,n)*fine;
         // The two arms' crests may not meet in a ruled line on the centre.
         if(stern.y>0.)inside*=(1.-.8*close)*smoothstep(0.,.7,out_);
-        feather=-1.05*S*sn*inside;
+        feather=-1.05*S*sn*inside*mix(1.,.35+.35*wind,old);
         // Athwart crests between the arms, seen only below hull speed.
         // A ship of thirty metres and more leaves a high wave astern of her too.
         float ship=smoothstep(18.,35.,more.x),deep=wave*(1.-.85*ship);

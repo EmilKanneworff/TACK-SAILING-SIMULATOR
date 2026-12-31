@@ -23,7 +23,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
 
-`sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; en motorbåd skal i `TUNABLE` for Kraft.
+`sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
 Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
 Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
@@ -32,6 +32,7 @@ Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTr
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
 og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
 `pipe({steps,caps:false})`, flade småting som `kit.box`, og færre ringe på pontoner, hvor de løber lige (`thin` i `rib-model.js`).
+Store slugere, man let overser: løse tovender i `deck-life.js` (brug 3 sider) og et skrog delt jævnt på tværs (færre trin, tættest ved kanten).
 Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens runde inspektionslem), `winch` og `raceCrew(scene,person,{seated})`: hjelm, redningsvest,
 handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
 
@@ -48,29 +49,29 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
    `sheetWinch` (skødespil med håndtag), `eye` (pullert-øje), `lifebuoy`, `discs` (ure, højttalere), `seat` (formet stol), `skin` (glat skrogskind) og `curve` (rund linje gennem punkter).
    Laver du en ny småting, som to både kan bruge, så læg den i `craft-kit.js` med det samme, ikke øverst i en modelfil.
    Nye småting lægges i bådens samlede `kit`/`metal`, så koster de ingen tegnekald.
+   Sidst i filen melder hun sig selv: `Object.assign(global.TackBoatViews??={},{<id>:global.Tack<Navn>});`.
+   Derfra tegner spillet motorbåden og hendes beslag (`fittings`); en båd, der låner en anden model, meldes samme sted.
 3. `assets/<båd>-helm.js`: kun motorbåde med egen førerplads.
 4. `assets/model-<båd>.webp`: billede til bådvalget, optaget fra spillet.
 5. `tests/<båd>.test.js`.
 
 **Skal altid med**
 6. `assets/simulation/boats.js`: `make(...)` (ca. :466), `require` øverst (:119) og listen efter :500.
-7. `assets/simulation/boat-cards.js:27` (`CARDS`): `draft` (påkrævet), udstyr, anker, fendere, `near`, `hull`, `rig`, `upright`, evt. `startSheet`. Aldrig `wake`.
+7. `assets/simulation/boat-cards.js:27` (`CARDS`): `draft` (påkrævet), udstyr, anker, fendere, `near`, `hull`, `rig`, `upright`, evt. `startSheet`, og
+   for gear-ryk `kick` (uden den får hun standardrykket). Aldrig `wake`.
    Brug kortet frem for egne linjer i lyd-, vand- og ror-filerne: 12 Metre og Hobie 16 klarede sig med 2 og 1 navneregler.
 8. `assets/simulation/boat-modules.js:7` (hvis der er en ny simulationsfil).
 9. `index.html`: script-tags (simulation før `boats.js` :966, model og helm ved :1632 og :1643) og knap i `#boatPicker` (:828).
-10. `assets/boat-details.js:208` (`BUILDERS`: beslag).
 
 **Motorbåd desuden**
-11. `index.html:1764` `motorCraft`.
-12. `assets/simulation/powerboat.js:52` `KICKS` (ellers `other`) og `:163` `TUNABLE`.
-13. `assets/others-audio.js:10` `MOTOR` og listen i `assets/sea-audio.js:117`.
-14. `assets/outboard-audio.js:12` `VOICES`, `assets/propeller-audio.js:25` `KINDS`.
-15. `assets/engine-shake.js:10` `LOOK` og `:27` `NOD`.
-16. `assets/craft-camera.js:9` `VIEWS`, `assets/helm-view.js:11` `HULLS` og `:29` `HELMS`.
-17. `assets/simulation/guests.js` (pladser til gæster).
+10. `assets/outboard-audio.js:12` `VOICES`, `assets/propeller-audio.js:25` `KINDS`. En båd i `VOICES` høres også
+    hos andre spillere. Skyderne for Kraft og Styring får alle motorbåde og sejlbåde med motor af sig selv.
+11. `assets/engine-shake.js:10` `LOOK` og `:27` `NOD`.
+12. `assets/craft-camera.js:9` `VIEWS`, `assets/helm-view.js:11` `HULLS` og `:29` `HELMS`.
+13. `assets/simulation/guests.js` (pladser til gæster).
 
 **Sejlbåd desuden**
-18. `assets/helm-view.js` `HULLS`, `assets/live-rooms.js:247` (hvilke sejlfelter flere spillere må sende),
+14. `assets/helm-view.js` `HULLS`, `assets/live-rooms.js:247` (hvilke sejlfelter flere spillere må sende),
     og søg efter forælderens navn i `sail-cloth.js`, `gear-view.js`, `trim-guide.js`, `crew-motion.js`.
 
 Tell tails kommer af sig selv på alt, der sejler (`kind` ikke `motor`, eller `sailboard`): tilstanden og ordet ved skødet
@@ -78,9 +79,9 @@ ligger i `assets/tell-tales.js`, nærbilledet i `assets/tell-tale-view.js`. Tegn
 højdernes vinkel kommer af sejlets `sections`, ellers af `sailLuff`, `boomY` og `jibTackY`. `tests/tell-tales.test.js` kører alle sejlbåde.
 
 **Test og papir**
-19. `tests/contact.test.js:10` `TOP`, `tests/browser.test.js:21-22` (navne og længder efter størrelse).
-20. Nyt felt på kortet: `KEYS` i `tests/boat-cards.test.js:7`.
-21. Lyde: `docs/LYDKILDER.md`. Billeder og data: `ASSETS.md`. README ved behov.
+15. `tests/contact.test.js:10` `TOP`, `tests/browser.test.js:21-22` (navne og længder efter størrelse).
+16. Nyt felt på kortet: `KEYS` i `tests/boat-cards.test.js:7`.
+17. Lyde: `docs/LYDKILDER.md`. Billeder og data: `ASSETS.md`. README ved behov.
 
 `node.js`, `live-worker.js` og `scripts/stresstest.cjs` læser listerne selv. Testfiler findes automatisk
 (`scripts/run-tests.cjs`): skriv dem aldrig i `package.json`.
@@ -125,6 +126,7 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Kæntring ved start: `tests/all-boats-start.test.js`. Prøv flere steder i bølgerne og mål mod main, før noget kaldes en ny fejl.
 
 **Vand og grafik**
+- Streger bag båden: V-armen (`v-wake.js`) må kun være skarp tæt på. Længere bagude skal den sno sig, brydes og dø ud, og sporets få punkter må ikke strækkes over 150 m (lige streger og knæk i sving). Test: `tests/v-wake.test.js`. Find synderen ved at tegne samme øjeblik med ét lag slået fra ad gangen.
 - Sprøjt og vand gennem skrog eller dæk: løses i den fælles vandkode med skrogets mål, ikke pr. båd.
 - Effekt skjult med `visible=false` skal vises igen (hanehalen forsvandt efter første stop): test stop og i gang igen.
 - Røg og effekter følger gashåndtag og gear, ikke omdrejninger (de stiger også, når båden planer).
@@ -146,7 +148,7 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Pickup og trailer: test hele kæden (kør, parkér, kobl, søsæt, kobl fra, kør) i én test.
 
 **Udgivelse og samarbejde**
-- Fælles lister giver konflikter (`boat-modules.js`, bådvalget, `KICKS`/`TUNABLE`, `VOICES`, `KEYS`): behold begge siders linjer.
+- Fælles lister giver konflikter (`boat-modules.js`, bådvalget, `VOICES`, `KEYS`): behold begge siders linjer.
 - Kun én opgave ad gangen ændrer `index.html`. `ASSETS.md` og kildelister konflikter også ofte.
 - Hæv ikke versionen i `assets/live-protocol.js` uden udgivelse på Render. Tilføj hellere valgfrie felter.
 - `Lydkilder/` (rå optagelser) må aldrig i git. Kun lyde med kendt licens, kreditér i `docs/LYDKILDER.md`.
@@ -181,7 +183,10 @@ Navneregler = steder uden for bådens egne filer, `boats.js` og kortet, der næv
 | Racerkat (#243) | 26 | 584 | 1 t 27 m | 14 |
 | Wakeboard 23 (denne PR) | 31 | 874 | ca. 4 t | 16 |
 
-I alt 30. dec: 431 navneregler i 44 filer (168 grene og lister, 263 tabelrækker) plus 137 tjek på bådtype.
+Efter lister fra bådens data (30. dec.) skal en ny motorbåd ikke længere skrives i `powerboat.js`, `boat-details.js`,
+`sea-audio.js`, `others-audio.js` eller `motorCraft`. Sportsfisker 54 ville have rørt cirka 19 filer i stedet for 23, med 8 navneregler i stedet for 14.
+
+I alt 30. dec, før listerne blev flyttet: 431 navneregler i 44 filer (168 grene og lister, 263 tabelrækker) plus 137 tjek på bådtype.
 Værst: `index.html` 50, `hull-water.js` 32, `helm-view.js` 31, `sea-audio.js` 31.
 
 **Ny række efter hver båd:**

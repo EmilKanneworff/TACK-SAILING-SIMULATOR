@@ -7,19 +7,20 @@ Answer with one JSON object per house, each on ONE line, and nothing else. All l
  "t":["sadel|valm|halvvalm|fladt|ensidig","#roof","tegl|skifer|pap|eternit|plade|stråtag"],
  "f":[one object per wing: {"S":side,"N":side,"E":side,"W":side}],
  "sk":[[wing,"N",x,in,b,h,"#colour"]],
- "kv":[[wing,"S",x,b,h,"flad|sadel|oeje",windows]],
+ "kv":[[wing,"S",x,b,h,"flad|sadel|oeje|toende",windows]],
+ "al":[[wing,"S",x,b,z,depth,"#rail"]],
  "ov":[[wing,"S",x_or_count,in,b,h]],
  "c":[{"0S":windows,"0N":windows},doors_and_gates,chimneys],
  "g":["path",...],
  "q":["..."]}
 
-sk = chimneys, "in" is 0 at the eaves of that facade and 1 at the ridge. kv = dormers. ov = roof windows. c = your own count of what you see, facade by facade ("0S" = wing 0, south). g = values you guessed rather than saw, e.g. "f.0.N". q = in Danish, anything unsure; say it instead of inventing. Leave out "sk", "kv", "ov", "g" and "q" when empty.
+sk = chimneys, "in" is 0 at the eaves of that facade and 1 at the ridge. kv = dormers ("toende" is a barrel vault in metal). al = balconies and roof terrace rails, z is the height of the floor, depth 0.1 for a rail alone. ov = roof windows. c = your own count of what you see, facade by facade ("0S" = wing 0, south). g = values you guessed rather than saw, e.g. "f.0.N". q = in Danish, anything unsure; say it instead of inventing. Leave out "sk", "kv", "al", "ov", "g" and "q" when empty.
 
 side = {"w":[[x,b,h,z,{options}]], "d":[[x,b,h,{options}]], "p":[[x,b,h,"#colour"]]}   windows, doors, gates
 x in "w" is a list of positions, or a whole number n for n evenly spread windows. b is width, h height.
 Window options: "bue":1 arched, "fag":2 casements, "ramme":"#frame". Door options: "farve", "glas":1, "skaerm":1 canopy, "z" threshold height.
 Other side keys: "vaeg":"#colour" if this wall differs, "gavl":"#colour" gable triangle, "bindingsvaerk":{"fra":0,"til":1,"farve":"#2e2a29","fag":1.25}, "gesims":[height].
-Other wing keys: "gavle":"N|E|S|W" a wall that carries a gable, if the ridge does not follow the long side; "kam":1 stepped gables; "tagform" or "tagfarve" or "eaves" if that wing differs.
+Other wing keys: "gavle":"N|E|S|W" a wall that carries a gable, if the ridge does not follow the long side; "kam":1 stepped gables; "kanter":8 a wing with eight walls (octagonal or round, 5-16), under a tent roof; its sides are then "N","NE","E","SE","S","SW","W","NW"; "tagform" or "tagfarve" or "eaves" if that wing differs.
 Only when needed: "gk":[{"floej":0,"side":"S","x":0.5,"b":6,"rejs":2,"frem":0.3,"tag":"sadel"}] front gables; "tb":[{"floej":0,"side":"N","x":0.5,"b":4,"dybde":3,"h":2.4,"tag":"flad|ensidig|sadel|valm","farve":"#...","w":rows,"d":doors}] annexes.
 
 Rules: only what you can see. A hidden facade gets no openings and is listed in "g". Colours as they are in daylight, not as the shadow makes them. A sadel roof has its gables on the walls where the roof comes to a point. Dormer windows are not facade windows.

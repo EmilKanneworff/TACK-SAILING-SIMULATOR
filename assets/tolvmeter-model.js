@@ -260,4 +260,5 @@
   }
 
   global.TackTolvMeter={hull,rudder,rig,sails,fittings,update};
+  Object.assign(global.TackBoatViews??={},{'12metre':global.TackTolvMeter});
 })(globalThis);
