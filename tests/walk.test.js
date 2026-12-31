@@ -139,3 +139,23 @@ test('every boat sails on without an invalid number while the helm is ashore', (
     }
   }
 });
+
+// From a low boat to a high quay he stood upright in the air before the wall:
+// his hips went up to the quay while his feet stayed on the tube, further
+// than legs reach. Whatever the heights, the feet stay within reach of the
+// hips all the way over.
+test('climbing over the side, the feet stay within reach of the hips', () => {
+  require('../assets/craft-kit');
+  const kit = global.TackCraftKit, body = kit.body;let seen;
+  kit.body = o => { seen = o; return {}; };
+  try {
+    for (const [D, Q] of [[1.1, 1.4], [.8, 1.45], [.35, 1.5], [.25, 1.9], [1.6, 1.3]]) {
+      let leg = 0;
+      for (let k = 0; k <= 1.0001; k += .01) {
+        Walk.climb(k, { D, Q, sR: .9, sE: 1.3, sL: 2.3 });
+        for (const f of seen.feet) leg = Math.max(leg, Math.hypot(f.x - seen.pelvis.x, f.y - seen.pelvis.y));
+      }
+      assert.ok(leg < 1.0, `deck ${D}, quay ${Q}: a foot ${leg.toFixed(2)} m from the hips`);
+    }
+  } finally { kit.body = body; }
+});
