@@ -126,7 +126,8 @@ function substep(s,input,world,dt,env){
  acc.moment([-torque,0,torque*.06]);
  // Wing: two halves with flaps, two aileron sections at the tips.
  const wg=c.wing,ail=wg.aileron,inner=wg.area*(1-ail.span)/2,outer=wg.area*ail.span/2;
- const height=heightAbove(s,world,t),ground=A.groundFactor(height,c.span);
+ // The wing stands high over the floats: its own height counts for ground effect.
+ const height=heightAbove(s,world,t),ground=A.groundFactor(height+c.wing.height-c.floats.keel,c.span);
  const curve=wg.curve,flap=wg.flap;let alpha=0,stalled=false;
  for(const side of [1,-1]){
   const w1=A.surface(acc,s,air,{at:[wg.x,side*2.35,wg.height],area:inner,cd0:wg.cd0,induced:wg.induced,curve,flap,...set(wg.incidence)},s.flaps,0,ground);

@@ -130,8 +130,9 @@ test('on Easy she keeps her heading on a takeoff run across the wind', () => {
   const w = calm({ wind: () => [0, -8] }), s = started(w, { theta: 0 });
   const h0 = s.easyHeading ?? A.angles(s.q).theta, off = () => Math.abs(Math.atan2(Math.sin(A.angles(s.q).theta - h0), Math.cos(A.angles(s.q).theta - h0)));
   let worst = 0;
-  // The first two seconds she is too slow for any rudder to bite.
-  run(s, w, 40, (h, _, t) => { if (!s.flown && t > 2) worst = Math.max(worst, off()); return { throttle: 1 }; });
+  // The first two seconds she is too slow for any rudder to bite. At lift-off speed the pilot raises the nose;
+  // once off the water she crabs into the wind, as she should (atan(8/28) is 16°).
+  run(s, w, 40, (h, _, t) => { if (s.onWater && !s.flown && t > 2) worst = Math.max(worst, off()); return { throttle: 1, pitch: h.airspeed > 25 ? -.6 : 0 }; });
   assert.ok(s.flown, 'she flew');
   assert.ok(worst < 15 * D, `swung ${(worst / D).toFixed(0)}°`);
 });
@@ -205,6 +206,18 @@ test('the free run she is started on is clear of things standing in the water', 
 
 // A wreck lies as she met the water: nose first at speed she goes over onto
 // her back, banked hard onto her side, flat and hard down by the nose.
+test('just over the water the wing drags less: ground effect', () => {
+  // The same glide at idle, at 30 m/s, a few metres up and high up: low down she keeps more speed.
+  const loss = z => { const w = calm(), s = flying(w, z, 30); s.rpm = 700; run(s, w, .5, { throttle: 0 }); assert.ok(!s.crashed && !s.onWater, `still flying at ${z} m`); return 30 - Math.hypot(s.vx, s.vy, s.vz); };
+  const low = loss(3.2), high = loss(80);
+  assert.ok(low < high * .97, `loses ${low.toFixed(2)} m/s low and ${high.toFixed(2)} m/s high`);
+  // The curve the FAA handbooks give, and measured from the high wing, not the keel.
+  const b = P.CARD.span;
+  assert.ok(Math.abs(A.groundFactor(b / 4, b) - .765) < .01 && Math.abs(A.groundFactor(b / 10, b) - .524) < .01 && A.groundFactor(b, b) === 1);
+  const wing = P.CARD.wing.height - P.CARD.floats.keel;
+  assert.ok(wing > 2.4, `the wing stands ${wing.toFixed(2)} m over the keel`);
+});
+
 test('a wreck that comes down on a boat slides off it into the water beside it', () => {
   // A moored hull 6 m round, with a mast, ahead of her: she flies into the mast.
   const hull = (x, y, z, r) => Math.hypot(x - 40, y) < 6 + r && z < 14 ? 'ramte en mast' : null;

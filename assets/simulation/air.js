@@ -123,9 +123,10 @@ function surface(acc,s,air,surf,deflect=0,wash=0,ground=1){
  acc.body([liftDir[0]*k*cl+dragDir[0]*k*cd,liftDir[1]*k*cl+dragDir[1]*k*cd,liftDir[2]*k*cl+dragDir[2]*k*cd],r);
  return {alpha,q,cl,cd,u};
 }
-// Ground effect on induced drag (McCormick): 1 far up, less near the surface.
-// h above the surface and b the span.
-function groundFactor(h,b){const x=16*Math.max(.05,h)/b;return x*x/(1+x*x);}
+// Ground effect on induced drag (Wieselsberger): 1 from about a span up, less
+// near the surface: 23.5 % less at a quarter span and 47.6 % at a tenth, as the
+// FAA handbooks give it. h is the wing's height above the surface, b the span.
+function groundFactor(h,b){const r=Math.max(.02,h)/b;return 1-Math.max(0,(1-1.32*r)/(1.05+7.4*r));}
 
 // A propeller giving thrust along the body x axis: from its power and the
 // airspeed, capped by the static thrust. Returns thrust in newtons.
