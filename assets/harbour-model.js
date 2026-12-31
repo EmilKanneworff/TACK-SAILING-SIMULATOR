@@ -802,6 +802,9 @@
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGround;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGround=vec3(position.x,position.z,0.);').replace('#include <project_vertex>','#include <project_vertex>\nvGround.z=-mvPosition.z;');
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGround;uniform sampler2D grain;').replace('#include <map_fragment>','#include <map_fragment>\nfloat close=1.-smoothstep(25.,110.,vGround.z);if(close>0.){vec3 fine=texture2D(grain,vGround.xy/3.1).rgb*texture2D(grain,vGround.yx/2.3).rgb;diffuseColor.rgb*=mix(vec3(1.),fine*1.06,close*.6);}');
   };
+  // Where the landscape's own ground lies at the same height, the harbour's
+  // picture is the one seen (`port.over`).
+  if(port.over)Object.assign(material,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
   const mesh=new T.Mesh(geometry,material);
   mesh.name='Havneplads';mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;return mesh;
  }
@@ -1112,19 +1115,14 @@
   };
   return {parts,middle,small,streets,trees,close,details,solid:parts[1]};
  }
- // The streets, hedges and garden trees round a village, in the same mesh as
+ // The jetties, hedges and garden trees round a village, in the same mesh as
  // its houses so that they cost no more draw calls.
- function grounds(out,{roads=[],hedges=[],trees=[],piers=[]},heightAt){
+ function grounds(out,{hedges=[],trees=[],piers=[]},heightAt){
   // Plank jetties on posts.
   for(const [ax,ay,bx,by] of piers){
    const length=Math.hypot(bx-ax,by-ay),angle=Math.atan2(by-ay,bx-ax),u=(bx-ax)/length,v=(by-ay)/length;
    out.box((ax+bx)/2,.55,-(ay+by)/2,length,.14,1.7,angle,'#8b8172',CELL.concrete,true);
    for(let t=2;t<=length;t+=3.5)for(const side of [-.7,.7])out.box(ax+u*t-v*side,-2,-(ay+v*t+u*side),.2,2.95,.2,angle,'#5f564a');
-  }
-  for(const [width,gravel,...line] of roads)for(let k=2;k<line.length;k+=2){
-   const [ax,ay,bx,by]=line.slice(k-2,k+2),length=Math.hypot(bx-ax,by-ay)||1,nx=(ay-by)/length*width/2,ny=(bx-ax)/length*width/2;
-   const at=(x,y)=>[x,heightAt(x,y)+(gravel?.1:.16),-y];
-   out.face([at(ax-nx,ay-ny),at(bx-nx,by-ny),at(bx+nx,by+ny),at(ax+nx,ay+ny)],gravel?'#978b70':'#5f605e',CELL.concrete);
   }
   for(const line of hedges)for(let k=2;k<line.length;k+=2){
    const [ax,ay,bx,by]=line.slice(k-2,k+2),x=(ax+bx)/2,y=(ay+by)/2;
@@ -1149,7 +1147,10 @@
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
   const details=[];
   for(const house of town.houses)if(far)building(solid,later,house,heightAt,0,0,false,far);else described(T,solid,later,house,heightAt,0,0,false,details,lean);
-  grounds(solid,town,heightAt);
+  // The streets and parking places, and the hedges and trees off them.
+  const laid=g.TackRoads.of(town);
+  g.TackRoads.lay(T,solid,laid,town.houses,heightAt,lean||!!far);
+  grounds(solid,g.TackRoads.clear(town,laid),heightAt);
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
   return {solid:solid.mesh(shared,'Huse i '+town.id),small,details};
  }
