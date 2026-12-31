@@ -162,8 +162,9 @@ test('a blow is the same whatever else has been run into before it', () => {
 
 test('hung up on a jetty on her side, with the boom on one side and the keel on the other, she is let down again', () => {
   // Found again with her underside on the painted waterline: at the pose recorded
-  // before, the raised hull and keel no longer hang on the jetty.
-  const s = thrown({ x: -9.6167, y: 127.1131, theta: 3.0921, heel: 1.1432, pitch: 0.2881, heave: 1.1795, boom: 1.4486 }); let fast = 0, hauled = 0;
+  // before, the raised hull and keel no longer hang on the jetty. From many poses
+  // near it she now slides free by herself, so this is one where she must be hauled.
+  const s = thrown({ x: -9.5167, y: 127.1881, theta: 3.0921, heel: 1.1432, pitch: 0.2881, heave: 1.1295, boom: 1.4486 }); let fast = 0, hauled = 0;
   for (let i = 0; i < 60 * 25; i++) { sim.stepBoat(s, BARE, { ...CALM, boatId: 'dinghy' }, dt); fast = Math.max(fast, speedOf(s)); hauled += !!s.ground?.hauled; }
   assert.ok(Math.abs(s.heel) < 10 * D, `she still heels ${(s.heel / D).toFixed(0)} degrees`); assert.ok(hauled); assert.ok(fast < 4.5, `${fast.toFixed(1)} m/s`);
 });
@@ -382,8 +383,9 @@ test('boats that are put inside each other are led apart, and not thrown', () =>
     const d = B.get(his), a = calmBoat(id, { x: -d.beam / 2 - B.get(id).beam / 2 + .3 }), b = calmBoat(his, { x: 0 });
     a.theta = b.theta = Math.PI / 2; let most = 0;
     both(a, b, 6, () => { most = Math.max(most, speedOf(a), speedOf(b)); });
-    // The Racer lies on her painted waterline, 14 cm lower than she did, and so
-    // further in under the ferry's rubbing edge: she is pushed out at .84 m/s.
+    // The Racer lies on her painted waterline, 14 cm lower than she did. Her deck
+    // edge meets the ferry's side .68 m up instead of .84, where the two hulls
+    // overlap more: she is led out at .84 m/s instead of .75.
     assert.ok(most < .9, `${id} in ${his}: ${most.toFixed(2)} m/s`);
     assert.ok(W.between(a, b) < .06, `${id} still ${W.between(a, b).toFixed(2)} m inside ${his}`);
   }

@@ -539,6 +539,13 @@ CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
    rudderRoot=hullBottom(p,p.hullSections[0][0],0);
   }
   if(p.id==='yacht'||p.id==='ferry')rudderRoot=hullBottom(p,p.rudderX,0);
+  // A rudder hung from the hull's own bottom follows a lifted underside by
+  // itself. Any other one is raised by as much, with its span as it was.
+  if(p.hullLift&&!(p.family==='laser'||p.id==='yacht'||p.id==='ferry')){
+   rudderRoot+=p.hullLift;p.rudderDepth-=p.hullLift;
+   if(p.rudderRootY!=null)p.rudderRootY=rudderRoot;
+   if(p.rudderY!=null)p.rudderY+=p.hullLift;
+  }
   if(p.family==='laser'||p.id==='yacht'||p.id==='ferry')p.rudderDepth=p.deckY-rudderRoot+p.rudderArea/(p.rudderChord*(1+taper)*.5);
   p.waterBlades={
    board:{x:p.daggerX,root:p.keelTopY??hullBottom(p,p.daggerX,0),tip:p.keelBottomY??-p.daggerDepth,chord:p.daggerChord,area:p.daggerArea,taper:.78},

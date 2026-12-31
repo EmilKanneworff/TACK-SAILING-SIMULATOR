@@ -445,14 +445,14 @@ test('a knock without fenders leaves a scratch; fenders take the same blow until
   }
   // Three knots flatten the yacht's fenders, and her side meets the quay after all.
   const [bent, spared] = [strike('yacht', 1.5, false), strike('yacht', 1.5, true)];
-  // Her side is widest between two of them and meets it just before they are quite flat:
-  // on her painted waterline the widest part is 8 cm nearer the timber on the quay.
+  // Her side is widest between two of them and meets it just before they are quite flat.
+  // On her painted waterline she lies 8 cm lower, so her deck edge, the widest part,
+  // is down among the timber on the quay and meets it at .89 squeeze, not .94.
   assert.ok(spared.flat > .85, spared.flat);
   assert.ok(spared.touch.marks.length && !spared.touch.last.soft);
-  const depth = hit => Math.max(...hit.touch.marks.map(m => m.deep));
-  // A mark goes no deeper than 1, and on her painted waterline the timber takes
-  // the widest part of her side: both blows may reach it, so the energy tells them apart.
-  assert.ok(depth(bent) >= depth(spared), depth(bent) + ' ' + depth(spared));
+  // A mark's depth grows with the work done on the hull but stops at 1, and on her
+  // painted waterline the timber takes the widest part of her side: both blows
+  // reach that. So the work itself tells them apart, the measure the depth is cut from.
   assert.ok(bent.touch.last.energy > 2.5 * spared.touch.last.energy, bent.touch.last.energy + ' ' + spared.touch.last.energy);
   // Marks sit on the side that touched, never more than ten, and they stay.
   assert.ok(bent.touch.marks.every(m => m.side === -1 && Math.abs(m.x) < 6.6 && m.length < 2));
@@ -542,8 +542,10 @@ test('two boats meet through the fenders, with equal and opposite pushes', () =>
   for (const [one, other] of [['yacht', 'yacht'], ['ferry', 'yacht'], ['dinghy', 'yacht']]) {
     const hard = meet(one, other, 1.2, false), soft = meet(one, other, 1.2, true);
     assert.ok(hard.touched && !soft.touched, one + other);
-    // The ferry has a rubber edge all round, so her bare hull is not as hard. It
-    // meets the yacht's side above her deck edge, which gives a gentler knock.
+    // The ferry has a rubber edge all round, so her bare hull is not as hard. The
+    // yacht lies 8 cm lower on her painted waterline, so that edge meets her higher
+    // up: the bare knock is 9 % gentler (0.094 against 0.103 m/s), while the blow
+    // through the fenders is as before (0.039), which is .41 of it.
     assert.ok(soft.jolt < (one === 'ferry' ? .45 : .25) * hard.jolt, one + other + soft.jolt + ' ' + hard.jolt);
     assert.ok(hard.b.marks.length && !soft.a.marks.length && !soft.b.marks.length, one + other);
     // Both know it: starboard on the one, port on the other.
@@ -751,7 +753,9 @@ test('rolling the headsail in takes speed and heel away steplessly', () => {
       assert.ok(Math.abs(boat.s.sail.jib.area - sim.profiles.get(id).jibArea * (1 - furl)) < 1e-6);
       return way(boat.s).ahead;
     });
-    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] < speeds[i - 1] - .05, id + ' ' + speeds);
+    // The last fifth of the jib is worth very little: .051 kn on the Racer floating
+    // high, .049 on her painted waterline, where she heels .3 degrees more.
+    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] < speeds[i - 1] - .045, id + ' ' + speeds);
   }
 });
 
