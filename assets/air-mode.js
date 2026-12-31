@@ -104,7 +104,7 @@ function enter(id,game){
  Object.assign(mode,{active:true,id,s,camera:0,world,game,saved,camPos:null});
  document.body.classList.add('air-on');
  hud(true);
- message(craft.physics.CARD.name+': '+(craft.help||'I starter motoren.'));
+ message(craft.physics.CARD.name+': '+(craft.help||'I starter motoren.')+(game.env().difficulty==='hard'?' Svær er uden hjælp, som i virkeligheden. Let er lettere at begynde med.':''));
  return true;
 }
 function exit(){
@@ -236,7 +236,7 @@ body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-o
   +`<div class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · H hjælp · B bådvalg</div>`;
 }
 
-function message(text){const t=document.getElementById('toast');if(t){t.textContent=text;t.hidden=false;clearTimeout(mode.toast);mode.toast=setTimeout(()=>t.hidden=true,3500);}}
+function message(text){const t=document.getElementById('toast');if(t){t.textContent=text;t.hidden=false;clearTimeout(mode.toast);mode.toast=setTimeout(()=>t.hidden=true,Math.max(3500,text.length*55));}}
 
 // The "Luft" group in the boat picker, after the boats.
 function picker(choose){
