@@ -70,7 +70,7 @@ function obstacles(ground){
    if((q.high>z+.4&&d<r)||(q.high>z-1.1&&d<1.3))return q.high-Math.max(0,q.low)>6?'ramte en mast':'ramte en pæl';}
   for(const [ux,uy] of ring){const px=x+ux*r,py=y+uy*r;
    if(houseAt(px,py,z,ground))return 'ramte et hus';
-   const hit=C?.solidAt?.(px,py,z);if(hit)return 'ramte '+(hit.kind==='bridge'||hit.bridge?'broen':'en kaj eller pæl');}
+   const hit=C?.solidAt?.(px,py,z);if(hit)return 'ramte '+(hit.id==='bridge'||hit.kind==='bridge'?'broen':'en kaj eller pæl');}
   return null;
  };
 }
