@@ -386,6 +386,13 @@ function readable(a){
  const n=Math.hypot(a.p[3],a.p[4],a.p[5],a.p[6]);return n>.5&&n<1.5;
 }
 const flown=new Map();
+// Another's rotor blows on the water and the boats as one's own does (rotor-wash.js).
+function blow(key,c,s,speed){
+ const R=global.TackRotorWash,time=global.SAILING_GAME?.state?.time;if(!R||!Number.isFinite(time))return;
+ if(!(s.thrust>0)){R.clear(key);return;}
+ const hub=A.pointWorld(s,c.rotor.hub),g=global.SailingWorld?.heightAt?.(hub[0],hub[1]),water=g==null||g<0;
+ R.set(key,{x:hub[0],y:hub[1],agl:hub[2]-(water?0:g),thrust:s.thrust,collective:.5,mass:c.mass,speed,heading:A.angles(s.q).theta,radius:c.rotor.radius,time,water});
+}
 function forget(f){f.model.group.removeFromParent();if(f.plate){f.plate.removeFromParent();f.plate.material.map?.dispose();f.plate.material.dispose();}}
 // A craft seen from outside, from no more than its place and its engine: the
 // surfaces stand still and the blades turn at the speed told.
@@ -414,12 +421,14 @@ function others(scene,fleet,dt){
   if(c.rotor){s.rotorSpeed=spin;s.rotorAngle=(s.rotorAngle+spin*dt)%(2*Math.PI);s.tailAngle=(s.tailAngle+spin*5.6*dt)%(2*Math.PI);
    const omega0=c.rotor.rpm*2*Math.PI/60;s.thrust=spin>.8*omega0?c.mass*9.81:0;}
   else{s.rpm=spin;s.propAngle=(s.propAngle+spin/60*2*Math.PI*dt)%(2*Math.PI);}
+  const moved=Math.hypot(s.x-(f.was?.[0]??s.x),s.y-(f.was?.[1]??s.y));f.was=[s.x,s.y];f.speed=(f.speed||0)+(Math.min(90,moved/Math.max(dt,1e-3))-(f.speed||0))*Math.min(1,dt*4);if(far)f.speed=0;
+  if(c.rotor)blow('mp:'+id,c,s,f.speed);
   const g=f.model.group;g.position.set(s.x,s.z,-s.y);g.quaternion.set(s.q[1],s.q[3],-s.q[2],s.q[0]);
   if(f.plate){f.plate.position.set(s.x,s.z+4,-s.y);const eye=scene.camera.position;fleet.updateNameplate?.(f.plate,Math.hypot(s.x-eye.x,s.y+eye.z));}
   try{craft.update(f.model,s,dt,{cockpit:false,camera:0});}catch(e){if(!f.failed){f.failed=true;global.TackCrashLog?.record('contained',e,{part:'luft, andres fly'});}}
   near.add(id);
  }
- for(const [id,f] of flown)if(!near.has(id)){forget(f);flown.delete(id);}
+ for(const [id,f] of flown)if(!near.has(id)){forget(f);global.TackRotorWash?.clear('mp:'+id);flown.delete(id);}
 }
 global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,fixed,draw,picker,worldFor,padNear,inputFrom,mode,pose,readable,others};
 })(globalThis);
