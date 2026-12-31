@@ -47,7 +47,7 @@ function build(scene){
  const paint=new Kit(T),metal=new Kit(T),glass=new Kit(T),shell=new Kit(T),inside=new Kit(T);
  // Fuselage: cowling, cabin, the long tapering tail cone. (Body z is model y.)
  const fus=[
-  {x:2.12,a:.30,b:.30,c:.36,p:2.2},{x:2.0,a:.40,b:.40,c:.38,p:2.4},{x:1.55,a:.44,b:.48,c:.40,p:2.8},{x:1.2,a:.44,b:.62,c:.48,p:3.2},
+  {x:2.12,a:.30,b:.30,c:.36,p:2.2},{x:2.0,a:.40,b:.40,c:.38,p:2.4},{x:1.55,a:.44,b:.44,c:.38,p:2.8},{x:1.2,a:.44,b:.53,c:.43,p:3.2},
   {x:.8,a:.46,b:.80,c:.56,p:3.6},{x:-.6,a:.45,b:.78,c:.58,p:3.6},{x:-1.4,a:.38,b:.58,c:.62,p:3.2},{x:-2.6,a:.26,b:.38,c:.62,p:2.8},
   {x:-3.8,a:.14,b:.24,c:.60,p:2.4},{x:-4.55,a:.06,b:.12,c:.62,p:2.2}];
  // The nose to the firewall is always drawn; the cabin and tail cone are a
