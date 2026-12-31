@@ -236,4 +236,5 @@
   }
 
   global.TackBeachcat={build,update,fittings};
+  Object.assign(global.TackBoatViews??={},{hobie16:global.TackBeachcat});
 })(globalThis);

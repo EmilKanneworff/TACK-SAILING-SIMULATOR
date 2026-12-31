@@ -1,0 +1,335 @@
+/* A small two-seat high-wing seaplane on two floats. Her numbers stand on a
+ * typical light trainer of that kind on floats (sources and which numbers are
+ * estimates: docs/LUFT.md); she carries no maker's name.
+ *
+ * On the water each float is sampled at points along its keel. Every point
+ * gives buoyancy from the water above it, a planing force from the water
+ * flowing under its bottom, skin friction and side resistance. Taxi, plowing,
+ * the hump, getting on the step and lifting off come out of those and the wing.
+ * Porpoising is the one thing added on top: the FAA handbook's band of safe
+ * planing attitudes, outside which a pitching swing grows.
+ * In the air: two wing halves with flaps, two aileron sections, a tailplane
+ * with elevator, a fin with rudder, the propeller and its slipstream, the
+ * engine's torque, and ground effect over the water.
+ *
+ * Frames as in air.js: body x forward, y left, z up; the centre of mass at 0. */
+(function(install){
+ if(typeof module!=='undefined'&&module.exports)module.exports=install;
+ else install(globalThis);
+})(function(root){
+'use strict';
+const A=root.TackAir,{D,G,RHO_AIR,RHO_WATER,clamp,mix,smooth,V}=A;
+// A surface set at an incidence: its chord and normal tilted nose up by i.
+const set=i=>({chord:[Math.cos(i),0,Math.sin(i)],normal:[-Math.sin(i),0,Math.cos(i)]});
+
+const CARD={
+ id:'terne',name:'Terne',kind:'air',type:'seaplane',
+ // Two aboard and some fuel; empty on floats about 540 kg, full 806 kg.
+ mass:750,inertia:[1450,1250,2400],
+ length:7.0,span:10.73,height:3.2,
+ // The cambered wing is set at 4 degrees: it lifts at a level body, as in cruise.
+ wing:{area:16.58,height:1.25,x:.05,cd0:.012,induced:.061,incidence:4*D,
+  curve:{slope:4.9,stall:16.5*D,clMax:1.4},
+  // Flap notches 0, 25 and 50 degrees as 0, .5 and 1.
+  flap:{lift:.7,alpha:10*D,drag:.06,stall:2*D},notches:[0,.5,1],
+  aileron:{span:.28,y:4.55,lift:.55,alpha:9*D}},
+ tail:{at:[-4.35,0,.55],area:2.75,slope:3.9,cd0:.012,incidence:-1.5*D,elevator:{lift:.75,alpha:14*D}},
+ fin:{at:[-4.5,0,1.05],area:1.45,slope:3.2,cd0:.012,rudder:{lift:.7,alpha:16*D}},
+ // Parasite drag of fuselage, struts and floats as areas (m²): forward, side, down.
+ drag:{front:.78,side:5.5,down:9},
+ engine:{power:110000,rpm:2700,idle:.07,prop:{at:[2.25,0,.35],radius:1.0,statik:3200,eta:.8}},
+ floats:{count:2,y:1.0,length:5.36,width:.74,height:.58,bow:2.5,step:-.25,stepHeight:.10,
+  keel:-1.45,top:-.87,afterbody:7*D,rocker:.40,points:11,displacement:1054,
+  rudder:{x:-2.8,area:.035,downBelow:7}},
+ tips:[[0,5.3,1.25],[0,-5.3,1.25]],
+ // The planing attitudes the FAA handbook calls safe (degrees of keel trim).
+ planing:{low:2*D,high:8*D,best:5*D,glassy:1.15},
+ limits:{soft:.9,hard:2.2,crash:3.3,roll:38*D,pitch:30*D,noseDown:-2*D},
+ easy:{pitchMax:14*D,bank:30*D,climbPitch:8*D,planing:5*D}
+};
+
+// The keel line and beam of a float at x (body), and the depth it can hold.
+function keel(c,x){
+ const f=c.floats;
+ if(x>=f.step){const t=smooth(f.bow-1.2,f.bow,x);return {z:f.keel+f.rocker*t,w:f.width*(1-.55*t)};}
+ const back=f.step-x;return {z:f.keel+f.stepHeight+back*Math.tan(f.afterbody),w:f.width*(1-.6*smooth(0,f.length*.55,back))};
+}
+// Sample points on both floats, with the share of volume each holds, scaled
+// so that a float under water displaces what its maker says.
+function floatPoints(c){
+ const f=c.floats,n=f.points,dx=f.length/n,out=[];let volume=0;
+ for(let i=0;i<n;i++){const x=f.bow-dx*(i+.5),k=keel(c,x);volume+=k.w*(f.top-k.z)*dx;}
+ const fill=f.displacement/RHO_WATER/volume;
+ for(const side of [1,-1])for(let i=0;i<n;i++){const x=f.bow-dx*(i+.5),k=keel(c,x);
+  out.push({r:[x,side*f.y,k.z],x,side,w:k.w,h:f.top-k.z,dx,fill,after:x<f.step,slope:clamp((keel(c,x+dx*.5).z-keel(c,x-dx*.5).z)/dx,-.5,.5)});}
+ return out;
+}
+
+// Open water near (x,y), clear of land for a wingspan around, and a heading
+// with a free run of 500 m for the takeoff: the one closest to into the wind,
+// as a pilot would take off, or the longest when it is calm. Null when none.
+function openWater(world,x,y,card=CARD){
+ if(!world.ground)return null;
+ const dry=(px,py)=>world.ground(px,py)!=null,clear=(px,py)=>{if(dry(px,py))return false;for(let k=0;k<8;k++){const a=k*Math.PI/4;if(dry(px+Math.cos(a)*card.span,py+Math.sin(a)*card.span))return false;}return true;};
+ const run=(px,py,a)=>{let d=0;for(;d<600;d+=20)if(dry(px+Math.cos(a)*d,py+Math.sin(a)*d))break;return d;};
+ for(let r=0;r<=900;r+=20){const n=r?Math.max(8,Math.round(r/8)):1;let best=null;
+  for(let k=0;k<n;k++){const b=k/n*Math.PI*2,px=x+Math.cos(b)*r,py=y+Math.sin(b)*r;if(!clear(px,py))continue;
+   const wv=world.wind?.(px,py,0)||[0,0],into=Math.atan2(-wv[1],-wv[0]),windy=Math.hypot(wv[0],wv[1])>1;
+   for(let j=0;j<16;j++){const a=j/16*Math.PI*2,d=run(px,py,a);if(d<500)continue;
+    const off=windy?Math.abs(Math.atan2(Math.sin(a-into),Math.cos(a-into))):-d;
+    if(!best||off<best.off)best={x:px,y:py,theta:a,run:d,off};}}
+  if(best)return best;
+ }
+ return null;
+}
+
+function create(world,{x=0,y=0,z,theta=0,card=CARD,place=false}={}){
+ // Put in the game (place): on open water, as a seaplane cannot start on a
+ // quay or among moored boats, facing a free run into the wind.
+ if(place&&z==null&&world.ground){const w=openWater(world,x,y,card);if(w){x=w.x;y=w.y;theta=w.theta;}}
+ const g=world.ground?.(x,y),water=world.water(x,y,0);
+ const s=A.createBody(card,{x,y,z:z??(g!=null&&g>water?g:water)+1.2,theta});
+ Object.assign(s,{kind:'seaplane',points:floatPoints(card),throttle:0,engineOn:false,engineStart:0,rpm:0,propAngle:0,
+  flaps:0,notch:0,surfaces:{elevator:0,aileron:0,rudder:0},waterRudder:true,
+  onWater:true,airborne:false,stall:false,alpha:0,airspeed:0,thrust:0,load:0,wet:0,support:1,
+  phase:'tomgang',porpoise:0,porpoisePhase:0,trim:0,landing:null,touch:null,glassy:false,rough:0,spray:0,
+  easyI:0});
+ return s;
+}
+
+function step(s,input,world,dt,env={}){
+ if(s.crashed){settleWreck(s,world,dt);return s;}
+ const sub=4,h=dt/sub;
+ for(let i=0;i<sub&&!s.crashed;i++)substep(s,input||{},world,h,env);
+ if(s.crashed){s.airspeed=0;s.stall=false;}
+ s.time+=dt;
+ return s;
+}
+
+function substep(s,input,world,dt,env){
+ const c=s.card,t=s.time,air=A.airOf(world,t),acc=A.accumulator(s),easy=env.difficulty!=='hard';
+ const ang=A.angles(s.q);
+ engine(s,input,dt,c);
+ const vAir=acc.toBody(V.sub([s.vx,s.vy,s.vz],air.at([s.x,s.y,s.z+1])));
+ s.airspeed=Math.max(0,vAir[0]);
+ controls(s,input,ang,vAir,easy,dt,c);
+ // Propeller: thrust along the nose, its slipstream over the tail, its torque.
+ const e=c.engine,power=s.engineOn?mix(e.idle,1,s.throttle)*e.power*s.engineStart:0;
+ const thrust=power>0?A.propThrust(power,s.airspeed,{statik:e.prop.statik*Math.cbrt(power/e.power)**2,eta:e.prop.eta}):0;
+ s.thrust=thrust;s.load=power/e.power;
+ acc.body([thrust,0,0],e.prop.at);
+ const disc=Math.PI*e.prop.radius**2,wash=thrust>0?(Math.sqrt(s.airspeed**2+2*thrust/(RHO_AIR*disc))-s.airspeed)*.7:0;
+ const omega=Math.max(20,s.rpm*2*Math.PI/60),torque=power/omega;
+ // A propeller turning clockwise seen from the seat rolls her left and pulls the nose left.
+ acc.moment([-torque,0,torque*.06]);
+ // Wing: two halves with flaps, two aileron sections at the tips.
+ const wg=c.wing,ail=wg.aileron,inner=wg.area*(1-ail.span)/2,outer=wg.area*ail.span/2;
+ const height=heightAbove(s,world,t),ground=A.groundFactor(height,c.span);
+ const curve=wg.curve,flap=wg.flap;let alpha=0,stalled=false;
+ for(const side of [1,-1]){
+  const w1=A.surface(acc,s,air,{at:[wg.x,side*2.35,wg.height],area:inner,cd0:wg.cd0,induced:wg.induced,curve,flap,...set(wg.incidence)},s.flaps,0,ground);
+  const w2=A.surface(acc,s,air,{at:[wg.x,side*ail.y,wg.height],area:outer,cd0:wg.cd0,induced:wg.induced,curve,flap:{lift:ail.lift,alpha:ail.alpha,drag:.02},...set(wg.incidence)},side*s.surfaces.aileron,0,ground);
+  alpha+=(w1.alpha||0)/2;if((w1.alpha||0)>curve.stall-(flap.stall*s.flaps)||(w2.alpha||0)>curve.stall)stalled=true;
+ }
+ s.alpha=alpha;s.stall=stalled&&s.airspeed>5&&!s.onWater;
+ // Tail: tailplane with elevator, fin with rudder, both in the slipstream.
+ const tl=c.tail,fn=c.fin;
+ A.surface(acc,s,air,{at:tl.at,area:tl.area,cd0:tl.cd0,...set(tl.incidence),curve:{slope:tl.slope,stall:16*D,clMax:1.1},flap:tl.elevator},s.surfaces.elevator,wash);
+ A.surface(acc,s,air,{at:fn.at,area:fn.area,cd0:fn.cd0,normal:[0,1,0],curve:{slope:fn.slope,stall:18*D,clMax:1},flap:fn.rudder},s.surfaces.rudder,wash);
+ // Fuselage, struts and floats in the air.
+ const q=.5*RHO_AIR,dr=c.drag;
+ acc.body([-q*dr.front*vAir[0]*Math.abs(vAir[0]),-q*dr.side*vAir[1]*Math.abs(vAir[1]),-q*dr.down*vAir[2]*Math.abs(vAir[2])],[-.3,0,.2]);
+ // Rates are damped a little by everything the surfaces do not catch.
+ acc.moment([-s.w[0]*300,-s.w[1]*400,-s.w[2]*500]);
+ water(s,acc,world,dt,t,input,env);
+ A.integrate(s,acc,c.mass,c.inertia,dt);
+ A.limits(s,world);
+ judge(s,world,t,env);
+}
+
+function heightAbove(s,world,t){
+ const g=world.ground?.(s.x,s.y),w=world.water(s.x,s.y,t);
+ return s.z+s.card.floats.keel-(g!=null&&g>w?g:w);
+}
+
+function engine(s,input,dt,c){
+ if(input.engine==='start'&&!s.engineOn){s.engineOn=true;s.engineStart=0;}
+ if(input.engine==='stop')s.engineOn=false;
+ s.engineStart=s.engineOn?Math.min(1,s.engineStart+dt/2.5):Math.max(0,s.engineStart-dt/3);
+ // The lever: Easy and Hard both move it with W/S and it stays where it is left.
+ if(input.throttle!=null)s.throttle=clamp(input.throttle,0,1);
+ else s.throttle=clamp(s.throttle+(input.climb||0)*.5*dt,0,1);
+ // A fixed-pitch propeller turns faster with the lever and with speed through the air.
+ const want=s.engineOn?clamp(mix(650,2350,s.throttle)+s.airspeed*9*mix(.4,1,s.throttle),0,c.engine.rpm*1.05)*s.engineStart:0;
+ s.rpm+=(want-s.rpm)*(1-Math.exp(-dt/.6));
+ s.propAngle=(s.propAngle+s.rpm*2*Math.PI/60*dt)%(Math.PI*2);
+}
+
+function controls(s,input,ang,vAir,easy,dt,c){
+ const ramp=(v,want,rate)=>v+clamp(want-v,-rate*dt,rate*dt),sf=s.surfaces;
+ const pitch=clamp(input.pitch||0,-1,1),roll=clamp(input.roll||0,-1,1),yaw=clamp(input.yaw||0,-1,1);
+ s.flaps=ramp(s.flaps,c.wing.notches[s.notch]??0,.25);
+ // Water rudders go up by themselves once she is fast enough to steer with the air rudder.
+ s.waterRudder=s.waterRudderUp?false:(s.onWater&&Math.hypot(s.vx,s.vy)<c.floats.rudder.downBelow);
+ if(!easy){
+  sf.elevator=ramp(sf.elevator,pitch,4);sf.aileron=ramp(sf.aileron,roll,5);sf.rudder=ramp(sf.rudder,yaw,4);
+  return;
+ }
+ // Easy: the stick asks for an attitude and a bank, the rudder follows the turn.
+ const e=c.easy;
+ if(s.onWater){
+  // On the water: stick held back at taxi, as the handbook says; on the step
+  // she holds the best planing attitude herself, so she does not porpoise;
+  // pulling lifts her off.
+  if(pitch)sf.elevator=pitch;
+  else if(s.airspeed>7){const err=s.trim-e.planing;sf.elevator=clamp(err*14-s.w[1]*2,-1,1);}
+  else sf.elevator=-.8;
+  s.easyHold=ang.pitch;
+  // With the pedals let go she keeps her heading: the pilot holds her against weathervaning.
+  if(yaw||s.easyHeading==null){s.easyHeading=ang.theta;s.easyYaw=0;}
+ }else{
+  s.easyHeading=null;
+  // In the air the stick moves the attitude she holds, and she keeps it when
+  // the stick is let go. Near the stall she lowers the nose herself.
+  let hold=(s.easyHold??ang.pitch)-pitch*10*D*dt;
+  if(s.alpha>c.wing.curve.stall-c.wing.flap.stall*s.flaps-3.5*D)hold-=12*D*dt;
+  s.easyHold=hold=clamp(hold,-e.pitchMax,e.pitchMax+4*D);
+  sf.elevator=clamp((ang.pitch-hold)*8-s.w[1]*2.5,-1,1);
+ }
+ const bank=roll*e.bank,rollErr=bank-ang.roll;
+ sf.aileron=s.onWater?roll:clamp(rollErr*2.6-s.w[0]*.8,-1,1);
+ // Coordinated: the rudder takes out the slip; on the water it is the pilot's.
+ const slip=vAir[1]/Math.max(5,Math.abs(vAir[0]));
+ if(s.onWater){const err=Math.atan2(Math.sin(ang.theta-s.easyHeading),Math.cos(ang.theta-s.easyHeading));
+  s.easyYaw=yaw?0:clamp((s.easyYaw||0)+err*2*dt,-.7,.7);sf.rudder=yaw||clamp(err*4+s.w[2]*1.5+s.easyYaw,-1,1);}
+ else sf.rudder=clamp(yaw-slip*3,-1,1);
+}
+
+// The floats on the water (or on land), the water rudders and porpoising.
+function water(s,acc,world,dt,t,input,env){
+ const c=s.card,f=c.floats,pl=c.planing,sea=world.sea||((x,y,tt)=>({height:world.water(x,y,tt),slopeX:0,slopeY:0,vx:0,vy:0,vz:0}));
+ const dbg={friction:0,hump:0,bow:0,planing:0,wetPoints:0};s.drag=dbg;let wet=0,support=0,buoyancy=0,touching=false,ground=false,deep=0,bowDeep=0,wetArea=0;
+ s.contacts.length=0;
+ const ang=A.angles(s.q);
+ // Keel trim: the forebody's angle to the water, about the body's pitch.
+ s.trim=ang.pitch;
+ const rough=env.waveHeight??0;s.rough=rough;s.glassy=rough<.05&&(env.wind??0)<1.5;
+ for(const p of s.points){
+  const wp=A.pointWorld(s,p.r),g=world.ground?.(wp[0],wp[1]),sw=sea(wp[0],wp[1],t);
+  if(g!=null&&g>sw.height-.02){
+   const hit=A.groundContact(acc,s,world,p.r,{k:40000,c:5000,mu:.35});
+   if(hit){ground=true;touching=true;s.contacts.push({at:hit.p,v:hit.v,ground:true});}
+   continue;
+  }
+  const depth=sw.height-wp[2];if(depth<=0)continue;
+  const d=Math.min(depth,p.h),v=A.pointVelocity(s,p.r),rel=[v[0]-sw.vx,v[1]-sw.vy,v[2]-sw.vz],vb=acc.toBody(rel);
+  touching=true;wet+=d*p.w*p.dx;wetArea+=(p.w+2*d)*p.dx;deep=Math.max(deep,depth);if(p.x>f.bow-1)bowDeep=Math.max(bowDeep,depth);
+  // Buoyancy, square to the water's surface.
+  const lift=RHO_WATER*G*p.w*p.fill*d*p.dx,n=V.norm([-sw.slopeX,-sw.slopeY,1]);
+  acc.at(V.scale(n,lift),p.r);support+=lift;buoyancy+=lift;
+  // Heave and roll damping of the water around the float.
+  acc.at([0,0,-rel[2]*720*p.w*p.dx*smooth(0,.06,d)],p.r);
+  // Planing: water flowing under the bottom at an angle lifts it.
+  const u=Math.max(0,vb[0]),tau=Math.atan2(-vb[2],Math.max(.3,u))+p.slope;
+  if(u>.5&&tau>0){
+   const N=.5*RHO_WATER*u*u*p.w*p.dx*1.5*Math.sin(Math.min(tau,25*D))*smooth(0,.05,d);
+   acc.body([0,0,N],p.r);support+=N;dbg.planing+=N;
+  }
+  // Skin friction along the float, more on glassy water.
+  const cf=.0032*(s.glassy?pl.glassy:1);
+  const fr=.5*RHO_WATER*vb[0]*Math.abs(vb[0])*cf*(p.w*smooth(0,.05,d)+2*d)*p.dx;acc.body([-fr,0,0],p.r);dbg.friction+=fr;dbg.wetPoints++;
+  // Side resistance: the floats are keels, which is why she weathervanes.
+  acc.body([0,-.5*RHO_WATER*vb[1]*Math.abs(vb[1])*1.1*d*p.dx-vb[1]*30*d*p.dx,0],p.r);
+ }
+ s.wet=wet;s.support=support/(c.mass*G);s.buoyancy=buoyancy/(c.mass*G);s.onWater=touching&&!ground;
+ // The hump: making waves costs most between plowing and the step.
+ const vf=acc.toBody([s.vx,s.vy,s.vz])[0],x=Math.max(0,vf)/9.5;
+ if(touching&&!ground&&wet>0){
+  const hump=x*x*Math.exp(1-x*x),buoyant=Math.min(1,s.buoyancy);
+  const drag=.17*c.mass*G*hump*buoyant*(s.glassy?pl.glassy:1)*(1+rough*1.2);
+  acc.body([-drag*Math.sign(vf||1),0,0],[-.6,0,f.keel]);dbg.hump=drag;
+  // Plowing: the water's pressure moves back, the sterns sink and the nose rises.
+  acc.moment([0,-drag*1.9*smooth(.2,.6,x)*(1-smooth(1,1.4,x)),0]);
+  // Slow through the water the floats push a bow wave too.
+  const bw=(Math.sign(vf)*vf*vf*15+vf*30)*buoyant*buoyant;acc.body([-bw,0,0],[0,0,f.keel]);dbg.bow=bw;
+ }
+ // Water rudders behind the floats.
+ if(s.waterRudder){
+  const vb=acc.toBody([s.vx,s.vy,s.vz]),u=Math.max(.6,Math.abs(vb[0])),k=.5*RHO_WATER*u*u*f.rudder.area*2*Math.PI*25*D;
+  for(const side of [1,-1])acc.body([0,s.surfaces.rudder*k*Math.sign(vb[0]||1),0],[f.rudder.x,side*f.y,f.keel+.2]);
+ }
+ // Porpoising: on the step with the keel outside the safe band, a pitching
+ // swing grows; inside it dies away.
+ const onStep=s.onWater&&vf>8&&s.support<1.4;
+ const outside=onStep?Math.max(pl.low-s.trim,s.trim-pl.high,0):0;
+ s.porpoise=clamp(s.porpoise+(outside>1.5*D?outside*2.2:-.6*s.porpoise-.05)*dt,0,1);
+ if(s.porpoise>0){
+  s.porpoisePhase+=dt*2*Math.PI*1.4;
+  acc.moment([0,Math.sin(s.porpoisePhase)*s.porpoise*c.mass*G*.55,0]);
+ }
+ // Nose low on the step: the bows dig in and drag.
+ if(onStep&&bowDeep>.12&&s.trim<pl.low)acc.body([-c.mass*G*.25*smooth(.12,.4,bowDeep),0,0],[f.bow,0,f.keel]);
+ // The phase the instruments and the sound show.
+ const was=s.airborne;
+ s.airborne=!touching&&heightAbove(s,world,t)>.3;
+ if(!touching)s.phase=s.stall?'stall':'i luften';
+ else if(ground)s.phase='på land';
+ else if(vf<3.5)s.phase='tomgang';
+ else if(s.support>.75&&vf<11)s.phase='pløjer';
+ else s.phase='på trinet';
+ s.spray=touching?clamp((vf-2)/16,0,1)*Math.min(1,wetArea/3):0;
+ // A touchdown: remember how she met the water.
+ if(touching&&!s.touch&&s.flown){
+  const sink=-s.vz;s.touch={sink,speed:vf,pitch:s.trim,time:t};
+  const k=1-.3*smooth(0,.6,rough),lim=c.limits;
+  s.landing=sink>lim.crash*k?'havari':sink>lim.hard*k?'hård':sink>lim.soft?'fast':'blød';
+  s.events.push('landing:'+s.landing);
+  if(s.landing==='havari')crash(s,ground?'for hårdt ned på land':'for hårdt ned på vandet');
+  else if(!ground&&vf>15&&s.trim<lim.noseDown)crash(s,'næsen gravede i vandet');
+ }
+ if(!touching&&heightAbove(s,world,t)>1.5)s.flown=true;
+ if(!touching)s.touch=null;
+ if(was&&touching)s.events.push('nedsat');
+}
+
+// Capsizing, a wing tip or the propeller in the water, hitting things.
+function judge(s,world,t){
+ if(s.crashed)return;
+ const c=s.card,ang=A.angles(s.q);
+ // Running into a quay, a beach or a roof at speed: floats are not wheels.
+ if(s.contacts.some(k=>k.ground)&&Math.hypot(s.vx,s.vy)>6)return crash(s,'ramte land');
+ if(s.onWater||s.contacts.length){
+  if(Math.abs(ang.roll)>c.limits.roll)return crash(s,'kæntret');
+  if(Math.abs(ang.pitch)>c.limits.pitch&&s.wet>0)return crash(s,'slog kolbøtte');
+ }
+ for(const tip of c.tips){const p=A.pointWorld(s,tip),w=world.water(p[0],p[1],t),g=world.ground?.(p[0],p[1]);
+  if(p[2]<(g!=null&&g>w?g:w)+.05)return crash(s,'vingespidsen ramte '+(g!=null&&g>w?'jorden':'vandet'));}
+ if(s.rpm>300){const pr=c.engine.prop,bottom=A.pointWorld(s,[pr.at[0],0,pr.at[2]-pr.radius]),w=world.water(bottom[0],bottom[1],t);
+  if(bottom[2]<w)return crash(s,'propellen ramte vandet');}
+ const nose=A.pointWorld(s,c.engine.prop.at),gn=world.ground?.(nose[0],nose[1]);
+ if(gn!=null&&nose[2]<gn)return crash(s,'fløj ind i land');
+ if(world.obstacles){const hit=world.obstacles(s.x,s.y,s.z,c.span/2);if(hit)return crash(s,hit);}
+}
+function crash(s,why){if(s.crashed)return;s.crashed=why;s.events.push('havari');s.engineOn=false;s.throttle=0;s.airspeed=0;s.stall=false;}
+function settleWreck(s,world,dt){
+ const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),floor=g!=null&&g>water?g+.3:water-.4;
+ s.vx*=.95;s.vy*=.95;s.vz=0;s.w=[0,0,0];s.rpm*=.9;s.airspeed=0;s.alpha=0;s.stall=false;s.spray=0;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
+}
+
+// Keys of her own: F flaps one notch further (round to up), G water rudders up or down.
+function tap(code,s){
+ if(code==='KeyF'){s.notch=(s.notch+1)%s.card.wing.notches.length;return 'Flaps '+['op','25°','50°'][s.notch];}
+ if(code==='KeyG'){s.waterRudderUp=!s.waterRudderUp;return s.waterRudderUp?'Vandror oppe':'Vandror nede';}
+ return null;
+}
+
+function hud(s,world){
+ const ang=A.angles(s.q),g=world.ground?.(s.x,s.y),w=world.water(s.x,s.y,s.time);
+ return {speed:Math.hypot(s.vx,s.vy),airspeed:s.airspeed,height:Math.max(0,heightAbove(s,world,s.time)),climb:s.vz,heading:ang.theta,
+  pitch:ang.pitch,roll:ang.roll,rpm:s.rpm,throttle:s.throttle,load:s.load,engine:s.engineOn,flaps:['op','25°','50°'][s.notch],
+  stall:s.stall,phase:s.phase,waterRudder:s.waterRudder,porpoise:s.porpoise,landing:s.landing,crashed:s.crashed,
+  surface:g!=null&&g>w?'land':'vand'};
+}
+
+root.TackSeaplane={CARD,create,step,hud,tap,keel,floatPoints,openWater};
+});

@@ -158,6 +158,8 @@ class Landscape{
     let before=-1;
     for(let n=1;n<line.length;n++){
       const [ax,ay]=line[n-1],[bx,by]=line[n],length=Math.hypot(bx-ax,by-ay),pieces=Math.max(1,Math.round(length/3.4)),nx=-(by-ay)/length,ny=(bx-ax)/length;
+      // The map has some points twice; a stretch of no length has no sides.
+      if(!length)continue;
       for(let s=n>1?1:0;s<=pieces;s++){
         const x=ax+(bx-ax)*s/pieces,y=ay+(by-ay)*s/pieces,h=this.groundAt(x,y),first=at.length/3;
         if(h<.9||this.inHarbour(x,y)){before=-1;continue;}

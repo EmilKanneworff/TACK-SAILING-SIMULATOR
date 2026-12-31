@@ -1,0 +1,246 @@
+/* The seaplane "Terne" as drawn in the game, and what she shows and says: a
+ * high-wing two-seater on two floats, after photographs of small trainers on
+ * floats (no maker's name or marks). Everything that does not move is merged
+ * into a few meshes (paint, metal, glass); the propeller, flaps, ailerons,
+ * elevator, rudder and water rudders are their own and follow the physics.
+ * Spray and a wake from the floats are drawn here too.
+ *
+ * Model space: x forward, y up, z to the right (body y is -z), centre of mass at 0. */
+(function(global){
+'use strict';
+const D=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
+const WHITE='#eeebe2',RED='#9e2a2b',DARK='#2a3034',ALU='#b9c0c3',ALU_DARK='#8f989c',BLACK='#15191b',SEAT='#3b3f42',SKIN='#d9a98a',JACKET='#36506a';
+
+// A body lofted through stations along x: each a rounded section with half
+// width a, half height b, centre height c and squareness p.
+function lofted(T,stations,{sides=20,caps=true}={}){
+ const pos=[],index=[],row=sides+1;
+ for(const s of stations)for(let j=0;j<=sides;j++){
+  const t=j/sides*Math.PI*2,ct=Math.cos(t),st=Math.sin(t),k=2/(s.p||2.4);
+  const y=Math.sign(st)*Math.abs(st)**k*s.b,z=Math.sign(ct)*Math.abs(ct)**k*s.a;
+  // A V below the chine for the floats: the bottom comes to a keel.
+  pos.push(s.x,s.c+(st<0&&s.vee?Math.max(y,-s.b+Math.abs(z)/s.a*s.vee*s.b):y),z);
+ }
+ for(let i=0;i<stations.length-1;i++)for(let j=0;j<sides;j++){const a=i*row+j,b=a+row;index.push(a,b,a+1,a+1,b,b+1);}
+ if(caps)for(const [i,flip] of [[0,true],[stations.length-1,false]]){const c=pos.length/3,s=stations[i];pos.push(s.x,s.c,0);
+  for(let j=0;j<sides;j++){const a=i*row+j;flip?index.push(c,a+1,a):index.push(c,a,a+1);}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(index);g.computeVertexNormals();return g;
+}
+// A wing or tail panel: an airfoil of chord c (leading edge at x0) swept along
+// z from z0 to z1, thickness t of the chord, at height y; rounded ends.
+function panel(T,{x0,c,z0,z1,y=0,t=.12,n=10,vertical=false,taper=1,sweep=0}){
+ const pos=[],index=[],ring=n*2;
+ const section=(z,k,back=0)=>{const cc=c*k,lead=x0-back,out=[];for(let i=0;i<n;i++){const u=i/(n-1),x=lead-u*cc,h=t*cc*(.5*Math.sqrt(u)*(1-u)*2.4+.004);out.push([x,y+h,z]);}
+  for(let i=n-1;i>=0;i--){const u=i/(n-1),x=lead-u*cc,h=t*cc*(.5*Math.sqrt(u)*(1-u)*1.1+.004);out.push([x,y-h,z]);}return out;};
+ const rows=[section(z0,1),section(z1,taper,sweep)];
+ for(const r of rows)for(const p of r)pos.push(...(vertical?[p[0],p[2],-(p[1]-y)+0]:p));
+ for(let j=0;j<ring;j++){const a=j,b=(j+1)%ring;index.push(a,ring+a,b,b,ring+a,ring+b);}
+ for(const base of [0,ring])for(let j=1;j<ring-1;j++)base?index.push(base,base+j,base+j+1):index.push(base,base+j+1,base+j);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(index);g.computeVertexNormals();
+ if(vertical)g.translate(0,y,0);
+ return g;
+}
+
+function build(scene){
+ const T=scene.T,Kit=global.SailingBoatDetails.Kit,P=global.TackSeaplane,c=P.CARD,f=c.floats;
+ const group=new T.Group();group.name='seaplane';
+ const paint=new Kit(T),metal=new Kit(T),glass=new Kit(T),shell=new Kit(T),inside=new Kit(T);
+ // Fuselage: cowling, cabin, the long tapering tail cone. (Body z is model y.)
+ const fus=[
+  {x:2.12,a:.30,b:.30,c:.36,p:2.2},{x:2.0,a:.40,b:.40,c:.38,p:2.4},{x:1.55,a:.44,b:.44,c:.38,p:2.8},{x:1.2,a:.44,b:.53,c:.43,p:3.2},
+  {x:.8,a:.46,b:.80,c:.56,p:3.6},{x:-.6,a:.45,b:.78,c:.58,p:3.6},{x:-1.4,a:.38,b:.58,c:.62,p:3.2},{x:-2.6,a:.26,b:.38,c:.62,p:2.8},
+  {x:-3.8,a:.14,b:.24,c:.60,p:2.4},{x:-4.55,a:.06,b:.12,c:.62,p:2.2}];
+ // The nose to the firewall is always drawn; the cabin and tail cone are a
+ // shell hidden from the cockpit camera, which sits inside them.
+ paint.add(lofted(T,fus.slice(0,4),{sides:22}),WHITE);shell.add(lofted(T,fus.slice(3),{sides:22}),WHITE);
+ // A red cheat line along the side and a red cowling ring.
+ for(const side of [1,-1]){const st=fus.slice(2);for(let i=0;i<st.length-1;i++){const a=st[i],b=st[i+1];
+  (a.x>1.2?paint:shell).quad([a.x,a.c-.05,side*(a.a+.004)],[b.x,b.c-.05,side*(b.a+.004)],[b.x,b.c+.04,side*(b.a+.004)],[a.x,a.c+.04,side*(a.a+.004)],RED);}}
+ paint.add(lofted(T,[{x:2.13,a:.31,b:.31,c:.36,p:2.2},{x:1.96,a:.415,b:.415,c:.38,p:2.4}],{sides:22,caps:false}),RED);
+ // Spinner and the cowling's cheeks.
+ paint.place(new T.ConeGeometry(.17,.34,16),DARK,2.32,.36,0,0,0,-Math.PI/2);
+ for(const side of [1,-1])metal.place(new T.CylinderGeometry(.035,.035,.32,8),ALU_DARK,1.75,.02,side*.28,0,0,Math.PI/2-.2);
+ // Windows: windshield, door and rear side windows, skylight; the frame shows through.
+ for(const side of [1,-1]){
+  glass.quad([1.12,.9,side*.452],[.28,.96,side*.462],[.28,1.28,side*.455],[1.0,1.22,side*.448],'#9fb6c0');
+  glass.quad([.22,.96,side*.462],[-.62,.94,side*.455],[-.62,1.24,side*.452],[.22,1.28,side*.455],'#9fb6c0');
+ }
+ glass.quad([1.48,.8,-.36],[1.48,.8,.36],[1.12,1.26,.40],[1.12,1.26,-.40],'#9fb6c0');
+ // Seats and the pilot seen through the glass.
+ paint.box(.35,.42,0,.4,.12,.46,SEAT);paint.box(.12,.72,0,.1,.55,.46,SEAT);
+ shell.box(.42,.82,0,.28,.42,.34,JACKET);shell.ball(.44,1.15,0,.11,.13,.11,SKIN,10);shell.ball(.42,1.21,0,.12,.07,.12,DARK,10);
+ // The cockpit as the pilot sees it: panel and glare shield, the dials, the
+ // stick, door sills and the window frames, the cabin sides below the glass.
+ // A small panel low ahead, as in a light high-wing two-seater: five dials, a compass on top.
+ inside.box(1.16,.74,0,.06,.18,.62,DARK);inside.box(1.12,.845,0,.12,.025,.64,'#1d2326');
+ for(let i=0;i<5;i++){const z=-.2+i*.1,y=.75+(i%2)*.01;inside.place(new T.CylinderGeometry(.032,.032,.01,14),'#0c0f10',1.128,y,z,0,0,Math.PI/2);inside.place(new T.TorusGeometry(.033,.004,5,14),'#c9ced0',1.126,y,z,0,Math.PI/2,0);
+  inside.box(1.122,y+.012,z,.004,.024,.003,'#f2f2ee');}
+ inside.place(new T.SphereGeometry(.03,10,8),'#22282a',1.1,.88,0);
+ inside.rod([.7,.3,0],[.78,.66,0],.016,DARK,6);inside.ball(.78,.68,0,.03,.03,.03,DARK,8);
+ for(const side of [1,-1]){
+  inside.quad([1.2,.3,side*.44],[-.62,.3,side*.44],[-.62,.94,side*.45],[1.12,.9,side*.445],SEAT);
+  inside.rod([1.12,.9,side*.445],[1.0,1.24,side*.44],.018,WHITE,6);inside.rod([.25,.95,side*.455],[.25,1.28,side*.45],.022,WHITE,6);
+  inside.rod([1.0,1.24,side*.44],[-.62,1.25,side*.44],.02,WHITE,6);inside.rod([1.12,.92,side*.445],[-.62,.95,side*.455],.02,WHITE,6);
+ }
+ inside.quad([1.0,1.26,-.42],[-.62,1.27,-.42],[-.62,1.27,.42],[1.0,1.26,.42],'#d9dcd8');
+ // Wing: two halves, the flap and aileron cut-outs drawn as their own meshes.
+ const wy=c.wing.height,chord=1.55,le=.82,flapC=.32,span=c.span/2;
+ for(const side of [1,-1]){
+  paint.add(panel(T,{x0:le,c:chord-flapC,z0:side*.42,z1:side*span,y:wy,t:.15}),WHITE);
+  paint.place(new T.SphereGeometry(1,10,6),WHITE,le-(chord-flapC)/2,wy,side*span,0,0,0,(chord-flapC)/2,.07,.08);
+  // Red wing tips.
+  paint.add(panel(T,{x0:le+.002,c:chord-flapC+.004,z0:side*(span-.45),z1:side*(span+.005),y:wy,t:.152}),RED);
+ }
+ paint.add(panel(T,{x0:le,c:chord,z0:-.42,z1:.42,y:wy,t:.14}),WHITE);
+ // Struts: a V from the lower fuselage to the wing each side, with jury struts.
+ for(const side of [1,-1]){
+  metal.rod([.25,-.15,side*.42],[.55,wy-.04,side*3.05],.035,ALU,8);metal.rod([.05,-.15,side*.42],[-.3,wy-.04,side*3.05],.035,ALU,8);
+  metal.rod([.42,.6,side*1.85],[.42,wy-.05,side*1.85],.015,ALU,6);
+ }
+ // Tail: tailplane and fin (their movable parts are separate).
+ const tl=c.tail,fn=c.fin;
+ for(const side of [1,-1])paint.add(panel(T,{x0:-3.85,c:.62,z0:side*.08,z1:side*1.6,y:tl.at[2]+.02,t:.09,taper:.8}),WHITE);
+ // The fin's leading edge sweeps back; its hinge line stays straight for the rudder.
+ paint.add(panel(T,{x0:-3.55,c:1.0,z0:.55,z1:1.75,y:0,t:.09,vertical:true,taper:.5,sweep:.5}),WHITE);
+ paint.add(panel(T,{x0:-3.88,c:.68,z0:1.42,z1:1.76,y:0,t:.092,vertical:true,taper:.73,sweep:.18}),RED);
+ for(const side of [1,-1])metal.rod([-4.0,.5,side*.12],[-4.2,.6,side*1.0],.012,ALU,5);
+ // Floats: lofted along their keel line with a V bottom, chines and the step.
+ for(const side of [1,-1]){
+  const st=[],n=22;
+  for(let i=0;i<=n;i++){const x=f.bow-i/n*f.length,k=P.keel(c,x),top=f.top+(x>f.bow-.5?(x-(f.bow-.5))*.12:0)-(x<f.bow-f.length+.4?((f.bow-f.length+.4)-x)*.25:0);
+   st.push({x,a:Math.max(.05,k.w/2),b:Math.max(.04,(top-k.z)/2),c:(top+k.z)/2,p:3.0});}
+  const g=lofted(T,st,{sides:18});g.translate(0,0,side*f.y);paint.add(g,ALU);
+  // A dark rubbing strip along the chine, a deck cleat and bow eye.
+  for(let i=0;i<n;i++){const a=st[i],b=st[i+1];paint.quad([a.x,a.c-a.b*.35,side*f.y+a.a+.003],[b.x,b.c-b.b*.35,side*f.y+b.a+.003],[b.x,b.c-b.b*.2,side*f.y+b.a+.003],[a.x,a.c-a.b*.2,side*f.y+a.a+.003],DARK);}
+  metal.place(new T.TorusGeometry(.04,.012,5,10),ALU_DARK,f.bow-.12,f.top+.03,side*f.y,0,Math.PI/2,0);
+  metal.box(-.2,f.top+.02,side*f.y,.16,.03,.05,ALU_DARK);
+ }
+ // Float struts (N-struts) and the two spreader bars between the floats.
+ for(const side of [1,-1]){
+  metal.rod([1.25,f.top,side*f.y],[1.1,-.22,side*.36],.032,ALU,8);metal.rod([-.55,f.top,side*f.y],[-.4,-.22,side*.36],.032,ALU,8);
+  metal.rod([1.25,f.top,side*f.y],[-.4,-.22,side*.36],.02,ALU_DARK,6);
+ }
+ metal.rod([1.25,f.top+.04,-f.y],[1.25,f.top+.04,f.y],.03,ALU,8);metal.rod([-.55,f.top+.04,-f.y],[-.55,f.top+.04,f.y],.03,ALU,8);
+ // Exhaust stack.
+ metal.rod([1.7,-.02,.3],[1.55,-.16,.36],.025,'#5b5450',6);
+ const mat=(o={})=>new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.05,...o});
+ const shellMesh=shell.build(mat({roughness:.45})),insideMesh=inside.build(mat({roughness:.7,side:T.DoubleSide}));insideMesh.visible=false;
+ group.add(paint.build(mat({roughness:.45})),metal.build(mat({roughness:.35,metalness:.55})),shellMesh,insideMesh);
+ const glassMesh=glass.build(mat({transparent:true,opacity:.42,roughness:.08,metalness:.1,side:T.DoubleSide}));glassMesh.castShadow=false;group.add(glassMesh);
+ // Moving parts, each hinged at its own axis.
+ const hinge=(x,y,z,make,color,o)=>{const k=new Kit(T);make(k);const m=k.build(mat(o));const g=new T.Group();g.position.set(x,y,z);m.position.set(-x,-y,-z);g.add(m);group.add(g);return g;};
+ const te=le-chord+flapC;
+ const flaps=[1,-1].map(side=>hinge(te,wy,0,k=>k.add(panel(T,{x0:te,c:flapC,z0:side*.42,z1:side*2.95*1.06,y:wy,t:.1}),WHITE),WHITE));
+ const ailerons=[1,-1].map(side=>hinge(te,wy,0,k=>k.add(panel(T,{x0:te,c:flapC,z0:side*3.15,z1:side*(span-.02),y:wy,t:.1}),WHITE),WHITE));
+ const elevator=hinge(-4.47,tl.at[2]+.02,0,k=>{for(const s of [1,-1])k.add(panel(T,{x0:-4.47,c:.42,z0:s*.08,z1:s*1.5,y:tl.at[2]+.02,t:.08,taper:.8}),WHITE);});
+ const rudder=hinge(-4.55,0,0,k=>{k.add(panel(T,{x0:-4.55,c:.45,z0:.5,z1:1.85,y:0,t:.08,vertical:true,taper:.85}),WHITE);k.add(panel(T,{x0:-4.548,c:.454,z0:1.55,z1:1.852,y:0,t:.082,vertical:true}),RED);});
+ const waterRudders=[1,-1].map(side=>hinge(f.rudder.x-.1,P.keel(c,f.rudder.x).z+.18,-side*f.y,k=>{k.box(f.rudder.x-.2,P.keel(c,f.rudder.x).z+.02,-side*f.y,.2,.2,.015,ALU_DARK);},ALU_DARK,{metalness:.5}));
+ // Propeller: two blades, and a pale disc that shows when it is a blur.
+ const prop=new T.Group();prop.position.set(c.engine.prop.at[0],c.engine.prop.at[2],0);
+ const blades=new Kit(T);for(const s of [1,-1]){blades.place(new T.BoxGeometry(.05,.92,.13),DARK,0,s*.5,0,0,0,s*.14);blades.box(-.001,s*.92,0,.052,.08,.132,'#d8c64a');}
+ const bladeMesh=blades.build(mat({roughness:.4}));prop.add(bladeMesh);
+ const disc=new T.Mesh(new T.CircleGeometry(c.engine.prop.radius,40),new T.MeshBasicMaterial({color:'#c9cdcf',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));
+ disc.rotation.y=Math.PI/2;prop.add(disc);group.add(prop);
+ group.traverse(o=>{if(o.isMesh&&o!==disc&&o!==glassMesh)o.castShadow=o.receiveShadow=true;});
+ const wake=makeWake(scene);
+ return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,wake,spray:makeSpray(scene),shell:shellMesh,inside:insideMesh,glass:glassMesh};
+}
+
+function update(model,s,dt,mode){
+ const sf=s.surfaces;
+ // From the cockpit: the cabin seen from inside, and clearer glass.
+ const inCockpit=!!(mode&&(mode.cockpit??mode.camera===1));
+ if(model.inside.visible!==inCockpit){model.inside.visible=inCockpit;model.shell.visible=!inCockpit;model.glass.material.opacity=inCockpit?.14:.42;}
+ for(const g of model.flaps)g.rotation.z=s.flaps*50*D;
+ model.ailerons[0].rotation.z=sf.aileron*18*D;model.ailerons[1].rotation.z=-sf.aileron*18*D;
+ // Elevator: +1 is the stick forward, the trailing edge down.
+ model.elevator.rotation.z=sf.elevator*24*D;
+ model.rudder.rotation.y=sf.rudder*25*D;
+ for(const g of model.waterRudders){g.rotation.z=s.waterRudder?0:65*D;g.rotation.y=s.waterRudder?sf.rudder*30*D:0;}
+ model.prop.rotation.x=-s.propAngle;
+ const blur=clamp((s.rpm-600)/900,0,1);model.disc.material.opacity=.22*blur;model.bladeMesh.visible=blur<.97||Math.random()<.3;
+}
+
+// White water: a short-lived cloud of drops thrown from the floats.
+function makeSpray(scene){
+ const T=scene.T,n=360,pos=new Float32Array(n*3),vel=new Float32Array(n*3),life=new Float32Array(n);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));
+ const m=new T.PointsMaterial({color:'#f4f8fa',size:.16,transparent:true,opacity:.75,depthWrite:false,sizeAttenuation:true});
+ const points=new T.Points(g,m);points.frustumCulled=false;scene.scene.add(points);
+ return {points,pos,vel,life,next:0,n,acc:0};
+}
+// The floats' wake: two foam strips laid on the water behind them.
+function makeWake(scene){
+ const T=scene.T,n=80,pos=new Float32Array(n*2*2*3),alpha=new Float32Array(n*2*2),idx=[];
+ for(const f of [0,1])for(let i=0;i<n-1;i++){const a=(f*n+i)*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('alpha',new T.BufferAttribute(alpha,1));g.setIndex(idx);
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'attribute float alpha;varying float a;void main(){a=alpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying float a;void main(){gl_FragColor=vec4(.95,.97,.98,a*.55);}'});
+ const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;scene.scene.add(mesh);
+ return {mesh,pos,alpha,n,trail:[[],[]],last:0};
+}
+
+function spray(scene,s,world,env,model){
+ if(!model)return;
+ const A=global.TackAir,sp=model.spray,c=s.card,f=c.floats,dt=1/60;
+ // New drops where the floats meet the water, more with speed.
+ const speed=Math.hypot(s.vx,s.vy);
+ sp.acc+=s.spray*(speed>3?140:30)*dt;
+ while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,x=mix(f.step-.2,f.bow-.6,Math.random()**1.5),p=A.pointWorld(s,[x,side*f.y,f.keel+.1]);
+  const fw=[Math.cos(A.angles(s.q).theta),Math.sin(A.angles(s.q).theta)],out=[-fw[1]*side,fw[0]*side],k=sp.next;
+  sp.pos[k*3]=p[0];sp.pos[k*3+1]=world.water(p[0],p[1],s.time)+.05;sp.pos[k*3+2]=-p[1];
+  const v=speed*(.12+Math.random()*.22),up=1.2+speed*.12*Math.random();
+  sp.vel[k*3]=s.vx*.4+out[0]*v;sp.vel[k*3+1]=up;sp.vel[k*3+2]=-(s.vy*.4+out[1]*v);sp.life[k]=.6+Math.random()*.6;sp.next=(k+1)%sp.n;}
+ for(let i=0;i<sp.n;i++){if(sp.life[i]<=0){sp.pos[i*3+1]=-999;continue;}sp.life[i]-=dt;sp.vel[i*3+1]-=9.81*dt;
+  for(let k=0;k<3;k++)sp.pos[i*3+k]+=sp.vel[i*3+k]*dt;}
+ sp.points.geometry.attributes.position.needsUpdate=true;
+ // Wake: a point behind each float's step every few metres while it is wet.
+ const wk=model.wake;
+ for(const [fi,side] of [[0,1],[1,-1]]){
+  const p=A.pointWorld(s,[f.step-.6,side*f.y,f.keel]),wet=s.wet>0&&p[2]<world.water(p[0],p[1],s.time)+.15,tr=wk.trail[fi],last=tr[tr.length-1];
+  if(!last||Math.hypot(p[0]-last.x,p[1]-last.y)>1.2){tr.push({x:p[0],y:p[1],t:s.time,wet,theta:A.angles(s.q).theta,v:speed});if(tr.length>wk.n)tr.shift();}
+  for(let i=0;i<wk.n;i++){const q=tr[Math.max(0,tr.length-1-i)],k=((fi*wk.n+i)*2);
+   const age=q?s.time-q.t:99,half=q?.35+age*.35:0,nx=q?-Math.sin(q.theta):0,ny=q?Math.cos(q.theta):0,h=q?world.water(q.x,q.y,s.time)+.03:-999;
+   const a=q&&q.wet?clamp(1-age/14,0,1)*clamp(q.v/6,0,1):0;
+   wk.pos[k*3]=q?q.x+nx*half:0;wk.pos[k*3+1]=h;wk.pos[k*3+2]=q?-(q.y+ny*half):0;
+   wk.pos[k*3+3]=q?q.x-nx*half:0;wk.pos[k*3+4]=h;wk.pos[k*3+5]=q?-(q.y-ny*half):0;
+   wk.alpha[k]=a;wk.alpha[k+1]=a;}
+ }
+ wk.mesh.geometry.attributes.position.needsUpdate=true;wk.mesh.geometry.attributes.alpha.needsUpdate=true;
+}
+
+function readings(h){
+ const KNOT=1.943844;
+ return [['Lufthast.',Math.round(h.airspeed*KNOT)+' kn',h.stall?'bad':''],['Omdr.',Math.round(h.rpm/10)*10+' o/min',''],
+  ['Gas',Math.round(h.throttle*100)+' %',''],['Flaps',h.flaps,''],['På vandet',h.phase,h.porpoise>.2?'warn':''],
+  ...(h.stall?[['STALL','sænk næsen','bad']]:[]),...(h.porpoise>.2?[['Marsvin','ret næsen','warn']]:[]),
+  ...(h.landing?[['Landing',h.landing,h.landing==='hård'?'warn':h.landing==='havari'?'bad':'']]:[])];
+}
+
+// The engine and propeller through the shared voice, on the game's engine bus,
+// quieter with the camera's distance and muffled from the cockpit.
+function sound(prev,s,scene,given){
+ const audio=global.SAILING_GAME?.audio,ctx=audio?.ctx,V=global.TackPropVoice;if(!ctx||!V)return prev;
+ const voice=prev||V.create(ctx,audio.group?.motor||audio.master||ctx.destination,{cylinders:4,blades:2,level:.9});
+ const m=global.TackAirCraft.terne._model,cam=scene?.camera,mode=given||global.TackAirMode?.mode;
+ const d=m&&cam?cam.position.distanceTo(m.group.position):10,inside=!!(mode&&(mode.cockpit??mode.camera===1));
+ voice.set({rpm:s.crashed?0:s.rpm,load:s.load,airspeed:s.airspeed,splash:s.spray,near:inside?1:Math.min(1,14/Math.max(6,d)),inside});
+ return voice;
+}
+
+// Her own keys answer on the game's message line, as the shared keys do.
+function say(text){const t=global.document?.getElementById('toast');if(!text||!t)return;t.textContent=text;t.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>t.hidden=true,2500);}
+
+global.TackAirCraft=global.TackAirCraft||{};
+global.TackAirCraft.terne={
+ physics:{...global.TackSeaplane,create:(w,o)=>global.TackSeaplane.create(w,{...o,place:true})},build,update,tap:(code,s)=>say(global.TackSeaplane.tap(code,s)),readings,eye:[.45,0,1.1],
+ spray:(scene,s,world,env)=>spray(scene,s,world,env,global.TackAirCraft.terne._model),
+ sound,
+ keys:'W/S gas · ↑/↓ pind (↓ = næsen op) · ←/→ krængeror · A/D sideror · F flaps · G vandror · I motor',
+ help:'Tryk I for motoren, giv fuld gas med W, hold ↓ for at løfte næsen ved ca. 45 knob.',
+ about:'Lille højvinget tosædet vandflyver på to pontoner. Tal fra en typisk skoleflyver: 750 kg, 110 kW (150 hk), spændvidde 10,7 m.'
+};
+// air-mode builds the model once; keep it so the spray can find its particles.
+const plainBuild=build;global.TackAirCraft.terne.build=scene=>(global.TackAirCraft.terne._model=plainBuild(scene));
+global.TackSeaplaneModel={build:plainBuild,update,lofted,panel};
+})(globalThis);

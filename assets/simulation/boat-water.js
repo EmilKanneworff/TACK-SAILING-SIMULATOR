@@ -284,6 +284,8 @@ class BoatWater{
   this.streams=[0,1].map(()=>({u:new Float32Array(cells),v:new Float32Array(cells),live:false}));
   // The sailor's own boat, and the other hulls that press this water.
   this.main=null;this.peers=[];this.readers=new WeakMap();
+  // The surf waves the others pull now (wakes.js): too tall for the field.
+  this.surfs=[];
   // Extra patches of pressure, such as a towed tube: {x,y,heading,length,beam,draught,u}.
   this.pads=null;
   this.reset();
@@ -302,7 +304,7 @@ class BoatWater{
   this.own.clear();this.others.clear();this.past.clear();this.bin.fill(254);this.clearStreams();
   for(const f of [this.own,this.others,this.past])f.motor=f.tracked=false;
   this.i0=null;this.j0=null;this.off={x:0,y:0};this.wave=null;this.planed=0;this.was=undefined;this.brake=0;this.jolt=0;this.lag={x:0,y:0};this.time=null;this.steps=0;this.memory=0;this.selfShare=0;this.seen=null;
-  this.padded=false;this.lead={x:0,y:0};this.flows=new WeakMap();this.squat=null;this.piled=[];
+  this.surfs=[];this.padded=false;this.lead={x:0,y:0};this.flows=new WeakMap();this.squat=null;this.piled=[];
  }
  // How far the water has dropped along the ferry's sides, forward and aft: she
  // lies that much lower, so the sea stays at her waterline and her bottom
@@ -651,6 +653,8 @@ class BoatWater{
    this.settle(own,others);return;
   }
   this.at.x=own.x;this.at.y=own.y;
+  this.surfs=[];
+  for(const s of others){const wave=s!==own&&root.SailingWakes?.surfOf(s);if(wave&&Math.hypot(s.x-own.x,s.y-own.y)<60)this.surfs.push(wave);}
   // The speed her own waves were made at, forgotten over some ten seconds.
   const speed=Math.hypot(own.vx-(own.waterX||0),own.vy-(own.waterY||0)),dt=Math.max(0,time-(this.seen??time));
   this.seen=time;
@@ -978,6 +982,11 @@ class BoatWater{
    const {ux,uy,speed,age}=this.wave,go=speed*Math.exp(-age/4)*STEP;
    rise+=(this.followAt(x-ux*go,y-uy*go)-here)/STEP;
   }
+  for(const wave of this.surfs){
+   const shape=root.SailingWakes.surfShape,time=this.time??0,here=shape(wave,time,x,-y);
+   if(!here)continue;
+   height+=here;dx+=(shape(wave,time,x+.2,-y)-here)/.2;dy+=(shape(wave,time,x,-(y+.2))-here)/.2;
+  }
   this.drift(x,y,own,out);
   const flowX=out[4],flowY=out[5];
   if(!height&&!dx&&!dy&&!flowX&&!flowY)return null;
@@ -999,10 +1008,11 @@ class BoatWater{
   const sunk=own&&this.squat;
   if(sunk){const along=clamp(((x-sunk.x)*sunk.c+(y-sunk.y)*sunk.s)/sunk.half,-1,1);height+=(1-this.selfShare)*(sunk.fore*(1+along)+sunk.aft*(1-along))/2;}
   if(this.wave)height+=this.followAt(x,y);
+  for(const wave of this.surfs)height+=root.SailingWakes.surfShape(wave,this.time??0,x,-y);
   return height;
  }
  // The highest the hulls' waves stand anywhere.
- get crest(){return this.own.max+this.others.max+this.past.max+(this.wave?.height??0);}
+ get crest(){return this.own.max+this.others.max+this.past.max+(this.wave?.height??0)+this.surfs.reduce((sum,w)=>sum+w.size[1]+w.size[2],0);}
 }
 
 /* The hulls' water for every boat: `at(x,y)` gives height h, slope sx and sy,

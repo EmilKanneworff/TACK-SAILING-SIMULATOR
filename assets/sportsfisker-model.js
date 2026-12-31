@@ -404,4 +404,5 @@
     return {vane:false,vaneAt:[-1.4,9.7,0],vaneSize:.01,staff:[-7.8,1.2,-2.0],flag:[.75,.5]};
   }
   global.TackSportsfisker={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{sportsfisker:global.TackSportsfisker});
 })(globalThis);

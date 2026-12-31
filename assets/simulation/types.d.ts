@@ -58,6 +58,9 @@ export interface FieldInputs {
   difficulty?: Difficulty;
   forceDiagnostics?: boolean;
   boatId?: BoatId;
+  /** The other boats' stern waves, where no water grid holds them (wakes.js). */
+  wakes?: { reader(state: BoatState): unknown };
+  hullWater?: unknown;
   crewPose?: CrewPose;
   autoBalance?: boolean;
   autoRecovery?: boolean;
@@ -174,6 +177,7 @@ export interface RuntimeComponents {
     step(state: BoatState, field: FieldInputs, dt: number): object;
   };
   SailingWind: { prepare(direction: number): boolean };
+  SailingWakes: { Wakes: new () => { record(states: object[], time: number): void; reader(state: object): unknown } };
   SailingRecovery: {
     update(state: BoatState, field: FieldInputs, nowMs: number): object;
     safeLocation(state: BoatState, profile: object, heading: number): { x: number; y: number };
