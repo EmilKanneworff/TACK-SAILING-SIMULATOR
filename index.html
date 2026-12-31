@@ -1703,6 +1703,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/crest-spray.js"></script>
 <script src="assets/slow-wake.js"></script>
 <script src="assets/rotor-wash-view.js"></script>
+<script src="assets/float-wake.js"></script>
 <script src="assets/spray-sheet.js"></script>
 <script src="assets/bow-roller.js"></script>
 <script src="assets/film.js"></script>
@@ -6718,12 +6719,14 @@ class SailingScene {
       else this.contactFoam.geometry.setDrawRange(0,0);
     }
     this.contactFoam.material.visible=!this.foamMap.covers(this);
-    const foaming=[];
+    const foaming=[],floats=global.TackFloatWake.show(this,s.time,global.TackAirMode);
+    if(floats&&!floats.fx.recovering&&floats.fx.state.floats.length)foaming.push({actor:floats.actor,s:floats.fx.state,fx:floats.fx});
+    if(floats)floats.actor.foamTime=s.time;
     for(const fx of this.hullWater.actors.values()){
       if(!this.foamMap.draws(fx.actor)||Math.abs(s.time-fx.time)>.4||Math.hypot(fx.x-s.x,fx.y-s.y)>60||!fx.local&&!this.foamMap.holds(fx.x,fx.y))continue;
       fx.actor.foamTime=s.time;foaming.push({actor:fx.actor,s:fx.state,fx});
     }
-    this.foamMap.update(s,foaming,env);this.slowWake.update(s,this);this.vWake.update(s,this.hullWater,this.graphicsProfile.id);global.TackRotorWashView.show(this,s,env);
+    this.foamMap.update(s,foaming,env);this.slowWake.update(s,this);this.vWake.update(s,global.TackFloatWake.among(this.hullWater,floats),this.graphicsProfile.id);global.TackRotorWashView.show(this,s,env);
     if(this.foamPoints.visible){this.updateSprayGeometry(s,env);this.spraySheet.update(s.time);}
     else if(this.spray.length){this.sprayPool.push(...this.spray);this.spray.length=0;this.foamPoints.geometry.setDrawRange(0,0);}
     this.updateLensDrops(s,options);
