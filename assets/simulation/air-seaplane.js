@@ -114,6 +114,7 @@ function substep(s,input,world,dt,env){
  engine(s,input,dt,c);
  const vAir=acc.toBody(V.sub([s.vx,s.vy,s.vz],air.at([s.x,s.y,s.z+1])));
  s.airspeed=Math.max(0,vAir[0]);
+ s.easyLow=easy&&!s.onWater?heightAbove(s,world,t):null;
  controls(s,input,ang,vAir,easy,dt,c);
  // Propeller: thrust along the nose, its slipstream over the tail, its torque.
  const e=c.engine,power=s.engineOn?mix(e.idle,1,s.throttle)*e.power*s.engineStart:0;
@@ -126,7 +127,8 @@ function substep(s,input,world,dt,env){
  acc.moment([-torque,0,torque*.06]);
  // Wing: two halves with flaps, two aileron sections at the tips.
  const wg=c.wing,ail=wg.aileron,inner=wg.area*(1-ail.span)/2,outer=wg.area*ail.span/2;
- const height=heightAbove(s,world,t),ground=A.groundFactor(height,c.span);
+ // The wing stands high over the floats: its own height counts for ground effect.
+ const height=heightAbove(s,world,t),ground=A.groundFactor(height+c.wing.height-c.floats.keel,c.span);
  const curve=wg.curve,flap=wg.flap;let alpha=0,stalled=false;
  for(const side of [1,-1]){
   const w1=A.surface(acc,s,air,{at:[wg.x,side*2.35,wg.height],area:inner,cd0:wg.cd0,induced:wg.induced,curve,flap,...set(wg.incidence)},s.flaps,0,ground);
@@ -194,7 +196,11 @@ function controls(s,input,ang,vAir,easy,dt,c){
   // In the air the stick moves the attitude she holds, and she keeps it when
   // the stick is let go. Near the stall she lowers the nose herself.
   let hold=(s.easyHold??ang.pitch)-pitch*10*D*dt;
-  if(s.alpha>c.wing.curve.stall-c.wing.flap.stall*s.flaps-3.5*D)hold-=12*D*dt;
+  // Low over the water she flares herself, unless the pilot pushes: from about
+  // two seconds above it the nose comes up as the sink should die away, to touch at about half a metre a
+  // second. The stall guard below still has the last word.
+  const low=s.easyLow;if(low!=null&&low<Math.max(8,-s.vz*2.2)&&pitch<=0){const want=-(.3+low*.3);if(s.vz<want)hold+=Math.min(12,(want-s.vz)*10)*D*dt;}
+  if(s.alpha>c.wing.curve.stall-c.wing.flap.stall*s.flaps-(low!=null&&low<3?2:3.5)*D)hold-=12*D*dt;
   s.easyHold=hold=clamp(hold,-e.pitchMax,e.pitchMax+4*D);
   sf.elevator=clamp((ang.pitch-hold)*8-s.w[1]*2.5,-1,1);
  }
