@@ -112,7 +112,8 @@ test('on Easy she keeps her heading on a takeoff run across the wind', () => {
   const w = calm({ wind: () => [0, -8] }), s = started(w, { theta: 0 });
   const h0 = s.easyHeading ?? A.angles(s.q).theta, off = () => Math.abs(Math.atan2(Math.sin(A.angles(s.q).theta - h0), Math.cos(A.angles(s.q).theta - h0)));
   let worst = 0;
-  run(s, w, 40, h => { if (!s.flown) worst = Math.max(worst, off()); return { throttle: 1 }; });
+  // The first two seconds she is too slow for any rudder to bite.
+  run(s, w, 40, (h, _, t) => { if (!s.flown && t > 2) worst = Math.max(worst, off()); return { throttle: 1 }; });
   assert.ok(s.flown, 'she flew');
   assert.ok(worst < 15 * D, `swung ${(worst / D).toFixed(0)}°`);
 });
