@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert');
-for(const file of ['regions','archipelago','sea-chart','sea-depth-data','region-apply','island-towns','archipelago-relief','outer-map-data','outer-map','outer-towns','coast-data','coast','land-cover-data','land-cover','landscape','outer-view','helipad-data','helipads','simulation/terrain']){
+for(const file of ['regions','archipelago','sea-chart','sea-depth-data','region-apply','island-towns','archipelago-relief','outer-map-data','outer-map','outer-towns','road-data','roads','coast-data','coast','land-cover-data','land-cover','landscape','outer-view','helipad-data','helipads','simulation/terrain']){
  const made=require('../assets/'+file+'.js');if(typeof made==='function')made(globalThis);
 }
 const {SailingWorld:W,TackHelipads:H,SailingLandCover:L,TackOuterView:O}=globalThis;
@@ -42,7 +42,9 @@ test('no house, tree, hedge or road within its radius',()=>{
   for(const town of globalThis.IslandTowns){
    for(const h of town.houses)for(let k=5;k+3<h.length;k+=4)assert.ok(Math.hypot(h[k]-x,h[k+1]-y)-Math.hypot(h[k+2],h[k+3])/2>radius,id+' house '+h[0]);
    for(const [tx,ty] of town.trees||[])assert.ok(Math.hypot(tx-x,ty-y)>radius,id+' town tree');
-   for(const [list,from] of [[town.roads,2],[town.hedges,0]])for(const q of list||[])for(let k=from+2;k+1<q.length;k+=2)
+   const laid=globalThis.TackRoads.of(town);
+   for(const ring of laid.paved)for(let k=0;k<ring.length;k+=2)assert.ok(Math.hypot(ring[k]-x,ring[k+1]-y)>radius,id+' parking in '+town.id);
+   for(const [list,from] of [[laid.roads,3],[town.hedges,0]])for(const q of list||[])for(let k=from+2;k+1<q.length;k+=2)
     assert.ok(segment(x,y,q[k-2],q[k-1],q[k],q[k+1])>radius,id+' road or hedge in '+town.id);
   }
   for(const road of W.ROADS)for(let k=1;k<road.points.length;k++){const a=road.points[k-1],b=road.points[k];assert.ok(segment(x,y,a.x,a.y,b.x,b.y)>radius,id+' road');}

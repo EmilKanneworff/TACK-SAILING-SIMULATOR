@@ -9,7 +9,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const OUT=path.join(__dirname,'../assets/helipad-data.js');
 // The world as the page loads it, in the same order.
-const WORLD=['regions','archipelago','sea-chart','sea-depth-data','region-apply','island-towns','archipelago-relief','outer-map-data','outer-map','outer-towns','simulation/terrain','coast-data','coast','land-cover-data','land-cover','outer-view','landscape'];
+const WORLD=['regions','archipelago','sea-chart','sea-depth-data','region-apply','island-towns','archipelago-relief','outer-map-data','outer-map','outer-towns','road-data','roads','simulation/terrain','coast-data','coast','land-cover-data','land-cover','outer-view','landscape'];
 const g=globalThis;
 for(const file of WORLD){const made=require('../assets/'+file+'.js');if(typeof made==='function')made(g);}
 const RADIUS=15,HOUSE_MARGIN=6,APART=700,MOST=2,NEAR=450,REACH=900,STEP=6,SHORE=34,SLOPE=4,HILLY=5,BOX=32;
@@ -34,7 +34,13 @@ function obstacles(){
  const line=(p,half)=>{for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k];stretch(a.x??a[0],a.y??a[1],b.x??b[0],b.y??b[1],half);}};
  for(const town of g.IslandTowns||[]){
   for(const h of town.houses)for(let k=5;k+3<h.length;k+=4)round(h[k],h[k+1],Math.hypot(h[k+2],h[k+3])/2+HOUSE_MARGIN);
-  for(const road of town.roads||[])flat(road,2,road[0]/2);
+  // The roads as they are drawn, with room for a pavement, and the parking places.
+  const laid=g.TackRoads.of(town);
+  for(const road of laid.roads)flat(road,3,road[0]/2+(road[2]?2:0));
+  for(const ring of laid.paved){
+   const xs=ring.filter((_,k)=>!(k%2)),ys=ring.filter((_,k)=>k%2),mx=(Math.min(...xs)+Math.max(...xs))/2,my=(Math.min(...ys)+Math.max(...ys))/2;
+   round(mx,my,Math.max(...xs.map((x,k)=>Math.hypot(x-mx,ys[k]-my))));
+  }
   for(const hedge of town.hedges||[])flat(hedge,0,1.5);
   for(const [x,y,size] of town.trees||[])round(x,y,size||3);
   for(const [x,y] of town.piers||[])round(x,y,4);

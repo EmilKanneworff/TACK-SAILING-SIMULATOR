@@ -113,6 +113,24 @@ Ingen koordinater skrives ind: den nærmeste flade mark uden huse, træer, hegn,
 Nye slags ting på land, man kan ramme, skal meldes i `obstacles()` i scriptet, ellers kan pladsen havne oven i dem.
 `tests/helipads.test.js` har listen over øer: tilføj den nye dér. Kun det sydfynske kort har pladser.
 
+## Sådan får et område veje
+
+`assets/roads.js` lægger alle byers veje, fortov, kantsten og parkeringspladser i husenes mesh
+(intet ekstra tegnekald). Data kommer fra GeoDanmark: vejmidte (hvor, og om der er sti langs vejen),
+vejkant (bredden) og parkering. Ingen særregler pr. vej eller by.
+
+1. En ny by på første kort: den skal stå i `VILLAGES`/`AREAS` i `extract-island-towns.cjs` eller
+   `extract-outer-map.cjs`. Så: `node scripts/bake-roads.cjs fetch <mappe> <nøglefil>` og
+   `node scripts/bake-roads.cjs faaborg <mappe>`.
+2. Et nyt kort: hent GeoPackage-ark, der dækker det (CRS84), og føj kortets navn til `bake-roads.cjs`;
+   filen skal hedde `assets/<id>-roads.js` (`regions.js` henter den selv). Byer uden bagte veje får de
+   gamle fra bydata.
+3. Ark og nøgle holdes uden for repoet. Test: `node --test tests/landscape-roads.test.js`
+   (på jorden, ingen NaN, trekanter under grænsen, også på Lav).
+
+Kendt hul: langs Svendborgvej er afstandene trykket sammen til en fjerdedel, mens huse har fuld
+størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem.
+
 ## Sådan tilføjer du huse (husfabrikken)
 
 `node scripts/husfabrik.cjs <område|e0,n0,e1,n1> [flere] [--liste] [--spil]`
