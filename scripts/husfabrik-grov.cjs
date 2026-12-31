@@ -13,8 +13,8 @@ const fs=require('node:fs'),path=require('node:path');
 const {check}=require('./husfabrik-beskriv.cjs');
 const WALL={white:['#ece9e1','puds'],cream:['#e4d9ba','puds'],yellow:['#dcbb6a','puds'],grey:['#a3a29c','puds'],
  redbrick:['#9c5643','mursten'],yellowbrick:['#c3a46c','mursten'],whitebrick:['#e6e3da','mursten'],
- brown:['#6a4a3a','brædder'],black:['#35322f','brædder'],redwood:['#8c3f33','brædder'],frame:['#e8e4d8','bindingsværk']};
-const ROOF={red:'#a85a42',orange:'#c0714a',brown:'#7c5b4a',black:'#3a3c3f',grey:'#80817e',thatch:'#7d705a'};
+ brown:['#6a4a3a','brædder'],black:['#35322f','brædder'],green:['#66735a','brædder'],redwood:['#8c3f33','brædder'],frame:['#e8e4d8','bindingsværk']};
+const ROOF={red:'#a85a42',orange:'#c0714a',brown:'#7c5b4a',black:'#3a3c3f',grey:'#80817e',dark:'#565759',rust:'#93563d',green:'#6f8570',light:'#c4c6c3',thatch:'#7d705a'};
 function read(line,date){
  const [id,k,wall,roof,form,e,mat,door,sk,...more]=line.trim().split(/\s+/);
  const paint=WALL[wall]||[wall,'puds'],r={i:id,s:+id,d:date,k,v:paint,t:[form,ROOF[roof]||roof,mat],e:+e,do:door,sk:+sk};
