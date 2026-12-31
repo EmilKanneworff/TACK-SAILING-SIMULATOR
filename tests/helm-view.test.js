@@ -16,7 +16,7 @@ async function sail(page, boat, size = { width: 1440, height: 840 }) {
   await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
   await page.locator('#startButton').click();
   await page.waitForFunction(() => SAILING_GAME.state.time > .15);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1500));
 }
 // Flat, open water with the wind at a fixed angle to the bow.
 const place = (page, angle, extra = {}) => page.evaluate(([angle, extra]) => {
