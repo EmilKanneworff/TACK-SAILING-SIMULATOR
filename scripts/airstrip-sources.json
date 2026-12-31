@@ -1,0 +1,14 @@
+{
+ "note": "Half-done: input for a future scripts/bake-airstrips.cjs. Positions are [lat, lon] from OpenStreetMap (ODbL), looked up 31 Dec 2026; DK-numbers are OurAirports.",
+ "inside_map": [
+  {"id": "bjorno", "name": "Bjørnø Flyveplads", "ref": "DK-0038, OSM way 899259851", "surface": "grass", "runway": "11/29", "length": 570, "ends": [[55.068627, 10.239026], [55.066799, 10.247142]]},
+  {"id": "drejo", "name": "Drejø Airstrip", "ref": "DK-0047, OSM way 1198119418", "surface": "grass", "ends": [[54.976632, 10.39169], [54.972906, 10.3986]], "via": [54.974139, 10.396313]},
+  {"id": "kaleko", "name": "Kaleko Flyveplads", "ref": "DK-0043, OSM way 462649797", "width": 18, "ends": [[55.09875, 10.271289], [55.098538, 10.266364]]},
+  {"id": "vester-aaby", "name": "Vester Åby (private)", "ref": "DK-0048, OSM way 879499878", "surface": "grass", "ends": [[55.092455, 10.365437], [55.09257, 10.370616]]}
+ ],
+ "outside_map": [
+  {"id": "aeroe", "ref": "EKAE, OSM way 26323587", "surface": "grass", "length": 789, "width": 30},
+  {"id": "taasinge", "ref": "EKST, OSM way 94148208", "surface": "grass", "length": 900, "width": 23},
+  {"id": "voejstrup", "ref": "EKFS glider field"}
+ ]
+}
