@@ -81,6 +81,9 @@ Filer: `assets/simulation/air-seaplane.js` (kort og fysik, `TackSeaplane`), `ass
 Bygget efter en typisk tosædet højvinget skoleflyver på pontoner: 750 kg, 110 kW, spændvidde 10,7 m, vingeareal 16,6 m², to pontoner på 5,4 m med trin. Alle tal ligger i `CARD`.
 
 - **Pontonerne** er 11 punkter hver langs kølen. Hvert punkt giver opdrift vinkelret på vandet, dæmpning, planing (½ρu²·bredde·sin τ), friktion over den våde flade og sidemodstand. Over trinet bærer kun forkroppen; bag trinet løfter agterkroppen sig fri, når farten kommer.
+- **V-bund:** hvert snit er et V op til kanten (`floats.deadrise`, 22°) og lodrette sider derover. Opdriften og den våde bredde, planingen regnes over, vokser derfor som på en rigtig ponton: langsomt først og så hurtigere. Den våde bredde er V'ets bredde gange π/2 for vandet, der stuver sig op langs siderne (Wagner).
+- **Slag i krap sø:** møder et V vandet hurtigere, end vandet kan vige, skubber vandet med en kraft, der vokser med hastigheden i anden (von Kármán og Wagner), indtil kanten er våd. Det er det, der får pontonerne til at banke på en kort krap sø. `s.slam` og `s.slamPeak` (det hårdeste i en frame) er slaget i flyets egen vægt. Et slag kaster et sprøjt ud til siden og lyder gennem bådenes fælles skroglyd (`TackHullAudio`) som en hul aluminiumstromle.
+- **Til kølvandet:** `s.floatWet` er en liste med op til to rækker `{side, y, length, x, beam, draft}`, én pr. våd ponton, i kroppens akser. `s.wetArea` er den våde flade i m².
 - **Faserne** følger af tallene: tomgang, pløjer (næsen op og stor modstand), på trinet, i luften, stall og på land. Puklen er modstanden ved overgangen mellem pløjning og planing.
 - **Marsvin** (porpoising) vokser, når næsens vinkel er uden for planingsbåndet 2-8°. Svingningen er 1,4 Hz.
 - **Vandror** går selv op over 7 m/s; G løfter og sænker dem.
@@ -96,11 +99,21 @@ Bygget efter en typisk tosædet højvinget skoleflyver på pontoner: 750 kg, 110
   - Nær stall sænker det selv næsen.
   - Krængerorene laver en banket drejning med koordineret sideror.
   - Flyet flader selv ud over vandet, medmindre man skubber pinden frem.
-  - Flyet letter ikke af sig selv på gas alene. Man trækker pinden ved letfart.
+  - Flyet letter ikke af sig selv på gas alene. Man trækker pinden ved letfart. Feltet "Fart: nok: ↓ for at lette" kommer ved 1,1 × stallfarten med de flaps, der er sat (`hud().liftoff`): 49 kn uden flaps og 44 kn med ét hak.
 - **Jordeffekt** regnes fra vingen, ikke fra pontonerne, efter Wieselsberger-kurven: 23,5 % mindre induceret modstand ved b/4 og 47,6 % ved b/10 (FAA-håndbogen). Kun vandflyveren bruger `groundFactor`, for helikopteren har sin egen (Cheeseman).
 - **Svær:** alle ror virker direkte. Ingen hjælp.
+- **Animation:** rattet på sin søjle ud af panelet og gasknappen under det bevæger sig med rorene som i en Cessna 172. Rattet skubbes ind for næsen ned og drejes for krængning. Pilotens arme følger med, venstre hånd på rattet og højre på gassen. Propellen ses som to blade ved lave omdrejninger. Ved høje omdrejninger bliver den en lys skive med et svagt spøgelse af bladene, der driver langsomt rundt, sådan som et kamera ser den.
+- **Panel:** som en Cessna 172 på pontoner. Fartmåleren har hvid bue 33-85 kn, grøn 44-127 kn, gul op til den røde streg ved 160 kn, sådan som pontontillægget beholder dem fra landflyet. Omdrejningstælleren er grøn fra 2100 til 2700.
 - **Lyd:** tændingstonen er omdrejninger/60 × cylindre/2, og propelslagene er omdrejninger/60 × blade. Til det kommer propelspidsernes sus efter belastning, fartvind efter lufthastighed og vand efter sprøjt. Fra cockpittet tager kabinen toppen af. Lyden er regnet ud, så der er ingen lydfiler.
 - **Lyd i cockpittet:** her falder overtonerne stejlere, og kabinen dæmper alt over ca. 300 Hz. Det er sammenlignet med en CC0-optagelse inde i en Cessna 172E (Freesound 322321 af JLWSound), som kun er brugt til sammenligning og ikke ligger i projektet. Under stigning er tonerne i optagelsen 82, 163 og 245 Hz, 89 % af energien ligger under 200 Hz, og tyngdepunktet er 127 Hz. Terne giver 82, 164 og 246 Hz, 86 % og 111 Hz.
+
+Sammenlignet med Cessna 172P's pontontillæg (Edo 89-2000, 2220 lb), som ligger på manualslib.com:
+- **Stigning:** 740 fod/min ved 64 KIAS ved havets overflade. Terne giver ca. 940 fod/min ved 58-66 kn, men hun er lettere, 750 kg mod 1007 kg.
+- **Marchfart:** 92 KTAS ved 72 %. Terne giver 84 kn ved 75 % gas og 93 kn ved fuld gas.
+- **Glidning:** 65 KIAS. Terne giver 65 kn og glidetal 8,4.
+- **Løft:** 45-60 KIAS. Terne letter ved 46 kn med ét hak flaps og ved 50-53 kn uden flaps.
+- **Glassy-landing:** ca. 200 fod/min synk.
+Tillægget giver ikke startløbet i en tabel, der kan læses.
 
 Kilder: FAA, *Seaplane, Skiplane, and Float/Ski Equipped Helicopter Operations Handbook* (FAA-H-8083-23), kapitel 1, 3 og 4 (pontoner, trin, pukkel, planing, marsvin, vejrhane, step turns, blankt vand og landinger). Typiske tal for en let skoleflyver på pontoner (startløb 240-360 m, stall 19-22 m/s, stigning 3-4 m/s).
 

@@ -84,13 +84,12 @@ function build(scene){
  paint.box(.35,.42,0,.4,.12,.46,SEAT);paint.box(.12,.72,0,.1,.55,.46,SEAT);
  shell.box(.42,.82,0,.28,.42,.34,JACKET);shell.ball(.44,1.15,0,.11,.13,.11,SKIN,10);shell.ball(.42,1.21,0,.12,.07,.12,DARK,10);
  // The cockpit as the pilot sees it: panel and glare shield, the dials, the
- // stick, door sills and the window frames, the cabin sides below the glass.
+ // door sills and the window frames, the cabin sides below the glass.
  // A small panel low ahead, as in a light high-wing two-seater: five dials, a compass on top.
  inside.box(1.16,.74,0,.06,.18,.62,DARK);inside.box(1.12,.845,0,.12,.025,.64,'#1d2326');
  for(let i=0;i<5;i++){const z=-.2+i*.1,y=.75+(i%2)*.01;inside.place(new T.CylinderGeometry(.032,.032,.01,14),'#0c0f10',1.128,y,z,0,0,Math.PI/2);inside.place(new T.TorusGeometry(.033,.004,5,14),'#c9ced0',1.126,y,z,0,Math.PI/2,0);
   inside.box(1.122,y+.012,z,.004,.024,.003,'#f2f2ee');}
  inside.place(new T.SphereGeometry(.03,10,8),'#22282a',1.1,.88,0);
- inside.rod([.7,.3,0],[.78,.66,0],.016,DARK,6);inside.ball(.78,.68,0,.03,.03,.03,DARK,8);
  for(const side of [1,-1]){
   inside.quad([1.2,.3,side*.44],[-.62,.3,side*.44],[-.62,.94,side*.45],[1.12,.9,side*.445],SEAT);
   inside.rod([1.12,.9,side*.445],[1.0,1.24,side*.44],.018,WHITE,6);inside.rod([.25,.95,side*.455],[.25,1.28,side*.45],.022,WHITE,6);
@@ -161,15 +160,30 @@ function build(scene){
  // Propeller: two blades, and a pale disc that shows when it is a blur.
  const prop=new T.Group();prop.position.set(c.engine.prop.at[0],c.engine.prop.at[2],0);
  const blades=new Kit(T);for(const s of [1,-1]){blades.place(new T.BoxGeometry(.05,.92,.13),DARK,0,s*.5,0,0,0,s*.14);blades.box(-.001,s*.92,0,.052,.08,.132,'#d8c64a');}
- const bladeMesh=blades.build(mat({roughness:.4}));prop.add(bladeMesh);
- const disc=new T.Mesh(new T.CircleGeometry(c.engine.prop.radius,40),new T.MeshBasicMaterial({color:'#c9cdcf',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));
- disc.rotation.y=Math.PI/2;prop.add(disc);group.add(prop);
- group.traverse(o=>{if(o.isMesh&&o!==disc&&o!==glassMesh)o.castShadow=o.receiveShadow=true;});
+ const bladeMesh=blades.build(mat({roughness:.4,transparent:true}));prop.add(bladeMesh);
+ // Dark, as the black blades smeared round, with the yellow of the tips as a ring.
+ const disc=new T.Mesh(new T.CircleGeometry(c.engine.prop.radius*.92,40),new T.MeshBasicMaterial({color:'#262b2e',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));
+ disc.rotation.y=Math.PI/2;prop.add(disc);
+ const tipRing=new T.Mesh(new T.RingGeometry(c.engine.prop.radius*.92,c.engine.prop.radius,48),new T.MeshBasicMaterial({color:'#d8c64a',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));
+ tipRing.rotation.y=Math.PI/2;prop.add(tipRing);group.add(prop);
+ // The control wheel on its column out of the panel and the throttle knob
+ // below it, as in a Cessna 172, and the pilot's arms to them: the left hand
+ // on the wheel, the right on the throttle. They move as the controls do.
+ const yoke=new T.Group(),yokeMat=new T.MeshStandardMaterial({color:'#1b1f21',roughness:.55}),skin=new T.MeshStandardMaterial({color:SKIN,roughness:.75}),sleeve=new T.MeshStandardMaterial({color:JACKET,roughness:.8});
+ const column=new T.Mesh(new T.CylinderGeometry(.014,.014,.3,8),yokeMat);column.rotation.z=Math.PI/2;column.position.x=.15;yoke.add(column);
+ const wheel=new T.Group();yoke.add(wheel);
+ const bar=new T.Mesh(new T.BoxGeometry(.035,.03,.26),yokeMat);wheel.add(bar);
+ for(const z of [-.13,.13]){const horn=new T.Mesh(new T.CylinderGeometry(.016,.016,.1,8),yokeMat);horn.position.set(-.005,.035,z);wheel.add(horn);}
+ group.add(yoke);
+ const throttle=new T.Mesh(new T.SphereGeometry(.022,10,8),new T.MeshStandardMaterial({color:'#151819',roughness:.6}));throttle.position.set(1.06,.76,.06);group.add(throttle);
+ const limb=(m,r)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r*.9,1,8),m);group.add(o);return o;};
+ const arms=[1,-1].map(side=>({side,upper:limb(sleeve,.036),fore:limb(sleeve,.03),hand:(()=>{const h=new T.Mesh(new T.SphereGeometry(.03,10,8),skin);group.add(h);return h;})()}));
+ group.traverse(o=>{if(o.isMesh&&o!==disc&&o!==tipRing&&o!==glassMesh)o.castShadow=o.receiveShadow=true;});
  const wake=makeWake(scene),sheets=makeSheets(T,group,f);
  const sprayFx=makeSpray(scene);
  // Spray and wake lie in the scene, not on the plane: take them away with her.
  group.addEventListener('removed',()=>{for(const o of [sprayFx.points,wake.mesh]){o.parent?.remove(o);o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
- return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,wake,spray:sprayFx,shell:shellMesh,inside:insideMesh,glass:glassMesh,sheets};
+ return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,tipRing,yoke,wheel,throttle,arms,wake,spray:sprayFx,shell:shellMesh,inside:insideMesh,glass:glassMesh,sheets};
 }
 
 function update(model,s,dt,mode){
@@ -179,12 +193,31 @@ function update(model,s,dt,mode){
  if(model.inside.visible!==inCockpit){model.inside.visible=inCockpit;model.shell.visible=!inCockpit;model.glass.material.opacity=inCockpit?.14:.42;}
  for(const g of model.flaps)g.rotation.z=s.flaps*50*D;
  model.ailerons[0].rotation.z=sf.aileron*18*D;model.ailerons[1].rotation.z=-sf.aileron*18*D;
- // Elevator: +1 is the stick forward, the trailing edge down.
+ // Elevator: +1 is the wheel pushed in, the trailing edge down.
  model.elevator.rotation.z=sf.elevator*24*D;
  model.rudder.rotation.y=sf.rudder*25*D;
  for(const g of model.waterRudders){g.rotation.z=s.waterRudder?0:65*D;g.rotation.y=s.waterRudder?sf.rudder*30*D:0;}
- model.prop.rotation.x=-s.propAngle;
- const blur=clamp((s.rpm-600)/900,0,1);model.disc.material.opacity=.22*blur;model.bladeMesh.visible=blur<.97||Math.random()<.3;
+ // The propeller: blades you can follow when it turns slowly; fast, a pale
+ // disc with a ghost of the blades in it that drifts slowly round, forwards
+ // or back, as a camera sees it (the blades passing against 30 pictures a
+ // second), fainter the faster it turns.
+ const blur=clamp((s.rpm-600)/900,0,1),pass=s.rpm/60*2,alias=pass-30*Math.round(pass/30);
+ model.ghost=(model.ghost||0)+alias/2*.35*2*Math.PI*(dt||1/60);
+ model.prop.rotation.x=-(blur<.5?s.propAngle:model.ghost);
+ model.disc.material.opacity=.16*blur;model.tipRing.material.opacity=.3*blur;model.bladeMesh.material.opacity=1-.62*blur;model.bladeMesh.material.depthWrite=blur<.5;
+ // The wheel: pushed in for the nose down, turned for a roll; the throttle
+ // in for power. The pilot's arms follow: left hand on the wheel's left horn,
+ // right hand on the throttle.
+ model.yoke.position.set(.93+sf.elevator*.07,.8,0);model.wheel.rotation.x=sf.aileron*50*D;
+ model.throttle.position.x=1.0+s.throttle*.07;
+ model.yoke.updateMatrix();model.wheel.updateMatrix();const T=model.yoke.position.constructor,up=new T(0,1,0);
+ const horn=new T(-.02,.06,-.13).applyMatrix4(model.wheel.matrix).applyMatrix4(model.yoke.matrix);
+ for(const a of model.arms){
+  const shoulder=new T(.44,1.0,a.side*.16),hand=a.side<0?horn:model.throttle.position.clone().add(new T(-.035,.01,0));
+  const elbow=shoulder.clone().lerp(hand,.45).add(new T(-.04,-.17,a.side*.13));
+  for(const [m,p,q] of [[a.upper,shoulder,elbow],[a.fore,elbow,hand]]){const d=q.clone().sub(p),l=d.length();m.position.copy(p).addScaledVector(d,.5);m.scale.set(1,l,1);m.quaternion.setFromUnitVectors(up,d.divideScalar(l));}
+  a.hand.position.copy(hand);a.upper.visible=!inCockpit;
+ }
 }
 
 // White water: a short-lived cloud of drops thrown from the floats.
@@ -359,9 +392,20 @@ function say(text){const t=global.document?.getElementById('toast');if(!text||!t
 global.TackAirCraft=global.TackAirCraft||{};
 global.TackAirCraft.terne={
  physics:{...global.TackSeaplane,create:(w,o)=>global.TackSeaplane.create(w,{...o,place:true})},build,update,tap:(code,s)=>say(global.TackSeaplane.tap(code,s)),readings,eye:[.45,0,1.1],
+ // From the seat the eye rests a little low, as in cockpit films: the panel and the wheel in the picture.
+ look:1.4,
  spray:(scene,s,world,env,dt,boat)=>spray(scene,s,world,env,global.TackAirCraft.terne._model,boat),
  sound,
  keys:'W/S gas · ↑/↓ pind (↓ = næsen op) · ←/→ krængeror · A/D sideror · F flaps · G vandror · I motor',
+ // Her panel as a Cessna 172's on floats: the airspeed arcs are the ones the
+ // floatplane supplement keeps from the landplane (white 33-85 kn with flaps,
+ // green 44-127, yellow to the red line at 160), the tachometer's green 2100-2700.
+ panel:{gauges:[
+  {kind:'asi',max:180,step:20,arcs:[[33,85,'white'],[44,127,'green'],[127,160,'yellow']],red:160,title:'Fart gennem luften, knob'},
+  {kind:'attitude'},{kind:'altimeter'},{kind:'turn'},{kind:'heading'},{kind:'vsi',max:2},
+  {kind:'tach',max:35,arcs:[[21,27,'green']],red:27,title:'Omdrejninger, o/min ÷ 100'}],
+  lights:[{label:'STALL',tone:'red',title:'Stallvarsel',when:h=>h.stall}],
+  covers:['Lufthast.','Omdr.']},
  help:'Tryk I for motoren, giv fuld gas med W, hold ↓ for at løfte næsen ved ca. 45 knob.',
  about:'Lille højvinget tosædet vandflyver på to pontoner. Tal fra en typisk skoleflyver: 750 kg, 110 kW (150 hk), spændvidde 10,7 m.'
 };
