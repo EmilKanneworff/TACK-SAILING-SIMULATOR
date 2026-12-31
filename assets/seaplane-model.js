@@ -44,16 +44,18 @@ function panel(T,{x0,c,z0,z1,y=0,t=.12,n=10,vertical=false,taper=1,sweep=0}){
 function build(scene){
  const T=scene.T,Kit=global.SailingBoatDetails.Kit,P=global.TackSeaplane,c=P.CARD,f=c.floats;
  const group=new T.Group();group.name='seaplane';
- const paint=new Kit(T),metal=new Kit(T),glass=new Kit(T);
+ const paint=new Kit(T),metal=new Kit(T),glass=new Kit(T),shell=new Kit(T),inside=new Kit(T);
  // Fuselage: cowling, cabin, the long tapering tail cone. (Body z is model y.)
  const fus=[
   {x:2.12,a:.30,b:.30,c:.36,p:2.2},{x:2.0,a:.40,b:.40,c:.38,p:2.4},{x:1.55,a:.44,b:.48,c:.40,p:2.8},{x:1.2,a:.44,b:.62,c:.48,p:3.2},
   {x:.8,a:.46,b:.80,c:.56,p:3.6},{x:-.6,a:.45,b:.78,c:.58,p:3.6},{x:-1.4,a:.38,b:.58,c:.62,p:3.2},{x:-2.6,a:.26,b:.38,c:.62,p:2.8},
   {x:-3.8,a:.14,b:.24,c:.60,p:2.4},{x:-4.55,a:.06,b:.12,c:.62,p:2.2}];
- paint.add(lofted(T,fus,{sides:22}),WHITE);
+ // The nose to the firewall is always drawn; the cabin and tail cone are a
+ // shell hidden from the cockpit camera, which sits inside them.
+ paint.add(lofted(T,fus.slice(0,4),{sides:22}),WHITE);shell.add(lofted(T,fus.slice(3),{sides:22}),WHITE);
  // A red cheat line along the side and a red cowling ring.
  for(const side of [1,-1]){const st=fus.slice(2);for(let i=0;i<st.length-1;i++){const a=st[i],b=st[i+1];
-  paint.quad([a.x,a.c-.05,side*(a.a+.004)],[b.x,b.c-.05,side*(b.a+.004)],[b.x,b.c+.04,side*(b.a+.004)],[a.x,a.c+.04,side*(a.a+.004)],RED);}}
+  (a.x>1.2?paint:shell).quad([a.x,a.c-.05,side*(a.a+.004)],[b.x,b.c-.05,side*(b.a+.004)],[b.x,b.c+.04,side*(b.a+.004)],[a.x,a.c+.04,side*(a.a+.004)],RED);}}
  paint.add(lofted(T,[{x:2.13,a:.31,b:.31,c:.36,p:2.2},{x:1.96,a:.415,b:.415,c:.38,p:2.4}],{sides:22,caps:false}),RED);
  // Spinner and the cowling's cheeks.
  paint.place(new T.ConeGeometry(.17,.34,16),DARK,2.32,.36,0,0,0,-Math.PI/2);
@@ -66,7 +68,19 @@ function build(scene){
  glass.quad([1.48,.8,-.36],[1.48,.8,.36],[1.12,1.26,.40],[1.12,1.26,-.40],'#9fb6c0');
  // Seats and the pilot seen through the glass.
  paint.box(.35,.42,0,.4,.12,.46,SEAT);paint.box(.12,.72,0,.1,.55,.46,SEAT);
- paint.box(.42,.82,0,.28,.42,.34,JACKET);paint.ball(.44,1.15,0,.11,.13,.11,SKIN,10);paint.ball(.42,1.21,0,.12,.07,.12,DARK,10);
+ shell.box(.42,.82,0,.28,.42,.34,JACKET);shell.ball(.44,1.15,0,.11,.13,.11,SKIN,10);shell.ball(.42,1.21,0,.12,.07,.12,DARK,10);
+ // The cockpit as the pilot sees it: panel and glare shield, the dials, the
+ // stick, door sills and the window frames, the cabin sides below the glass.
+ inside.box(1.08,.84,0,.1,.2,.86,DARK);inside.box(1.02,.96,0,.16,.035,.84,'#1d2326');
+ for(let i=0;i<6;i++){const z=-.3+i*.12;inside.place(new T.CylinderGeometry(.045,.045,.012,14),'#0c0f10',1.025,.83+(i%2)*.0,z,0,0,Math.PI/2);inside.place(new T.TorusGeometry(.046,.006,5,14),'#c9ced0',1.02,.83,z,0,Math.PI/2,0);}
+ inside.place(new T.SphereGeometry(.05,10,8),'#22282a',1.03,1.0,0);
+ inside.rod([.7,.3,0],[.78,.66,0],.016,DARK,6);inside.ball(.78,.68,0,.03,.03,.03,DARK,8);
+ for(const side of [1,-1]){
+  inside.quad([1.2,.3,side*.44],[-.62,.3,side*.44],[-.62,.94,side*.45],[1.12,.9,side*.445],SEAT);
+  inside.rod([1.12,.9,side*.445],[1.0,1.24,side*.44],.018,WHITE,6);inside.rod([.25,.95,side*.455],[.25,1.28,side*.45],.022,WHITE,6);
+  inside.rod([1.0,1.24,side*.44],[-.62,1.25,side*.44],.02,WHITE,6);inside.rod([1.12,.92,side*.445],[-.62,.95,side*.455],.02,WHITE,6);
+ }
+ inside.quad([1.0,1.26,-.42],[-.62,1.27,-.42],[-.62,1.27,.42],[1.0,1.26,.42],'#d9dcd8');
  // Wing: two halves, the flap and aileron cut-outs drawn as their own meshes.
  const wy=c.wing.height,chord=1.55,le=.82,flapC=.32,span=c.span/2;
  for(const side of [1,-1]){
@@ -108,7 +122,8 @@ function build(scene){
  // Exhaust stack.
  metal.rod([1.7,-.02,.3],[1.55,-.16,.36],.025,'#5b5450',6);
  const mat=(o={})=>new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.05,...o});
- group.add(paint.build(mat({roughness:.45})),metal.build(mat({roughness:.35,metalness:.55})));
+ const shellMesh=shell.build(mat({roughness:.45})),insideMesh=inside.build(mat({roughness:.7,side:T.DoubleSide}));insideMesh.visible=false;
+ group.add(paint.build(mat({roughness:.45})),metal.build(mat({roughness:.35,metalness:.55})),shellMesh,insideMesh);
  const glassMesh=glass.build(mat({transparent:true,opacity:.42,roughness:.08,metalness:.1,side:T.DoubleSide}));glassMesh.castShadow=false;group.add(glassMesh);
  // Moving parts, each hinged at its own axis.
  const hinge=(x,y,z,make,color,o)=>{const k=new Kit(T);make(k);const m=k.build(mat(o));const g=new T.Group();g.position.set(x,y,z);m.position.set(-x,-y,-z);g.add(m);group.add(g);return g;};
@@ -126,11 +141,14 @@ function build(scene){
  disc.rotation.y=Math.PI/2;prop.add(disc);group.add(prop);
  group.traverse(o=>{if(o.isMesh&&o!==disc&&o!==glassMesh)o.castShadow=o.receiveShadow=true;});
  const wake=makeWake(scene);
- return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,wake,spray:makeSpray(scene)};
+ return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,wake,spray:makeSpray(scene),shell:shellMesh,inside:insideMesh,glass:glassMesh};
 }
 
-function update(model,s,dt){
+function update(model,s,dt,mode){
  const sf=s.surfaces;
+ // From the cockpit: the cabin seen from inside, and clearer glass.
+ const inCockpit=!!(mode&&(mode.cockpit??mode.camera===1));
+ if(model.inside.visible!==inCockpit){model.inside.visible=inCockpit;model.shell.visible=!inCockpit;model.glass.material.opacity=inCockpit?.14:.42;}
  for(const g of model.flaps)g.rotation.z=s.flaps*50*D;
  model.ailerons[0].rotation.z=sf.aileron*18*D;model.ailerons[1].rotation.z=-sf.aileron*18*D;
  // Elevator: +1 is the stick forward, the trailing edge down.
