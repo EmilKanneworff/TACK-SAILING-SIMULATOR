@@ -109,6 +109,11 @@ function substep(s,input,world,dt,env){
  acc.body(V.scale(axis,thrust),r.hub);
  // The disc's own drag in edgewise flow and damping of the fuselage's rates.
  const damp=thrust*.02;acc.moment([-s.w[0]*damp*8,-s.w[1]*damp*8,-s.w[2]*120]);
+ // Through translational lift (about 3-14 m/s across the disc) the rear of the
+ // disc meets air already pushed down: less lift there, and with the blades'
+ // lag the disc rolls her to the right (transverse flow), and she shudders.
+ s.etl=smooth(2.5,5,vAcross)*(1-smooth(9,14,vAcross))*smooth(.5,1,thrust/(c.mass*G));
+ acc.moment([(c.transverse??90)*s.etl,0,0]);
  // Tail rotor: driven off the main rotor, its thrust pushes the tail to the right.
  const tr=c.tail,tOmega=s.rotorSpeed*tr.rpm/r.rpm,tTip=tOmega*tr.radius,tArea=Math.PI*tr.radius**2;
  const tPitch=mix(tr.pitch.low,tr.pitch.high,(s.pedal+1)/2);

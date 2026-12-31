@@ -8,7 +8,8 @@
  * Played into the game's own mixer, so its volume and mute apply.
  *
  * TackRotorVoice.create(audio, data) → {update(s, near), stop()}. data:
- * {blades, rpm, tailBlades, tailRpm, engineRpm, cylinders}.
+ * {blades, rpm, tailBlades, tailRpm, engineRpm, cylinders, tach}; tach is the
+ * rotor's revolutions at 100 % on the tachometer, for the low-rpm horn.
  */
 (function(global){
 'use strict';
@@ -38,7 +39,11 @@ function create(audio,data){
  const tail=c.createOscillator();tail.type='triangle';const tailBand=c.createBiquadFilter();tailBand.type='bandpass';tailBand.Q.value=3;
  const tailGain=c.createGain();tailGain.gain.value=0;tail.connect(tailBand);tailBand.connect(tailGain);tailGain.connect(bus);
  const whine=c.createOscillator();whine.type='sine';const whineGain=c.createGain();whineGain.gain.value=0;whine.connect(whineGain);whineGain.connect(bus);
- for(const o of [src,lfo,thump,eng,eng2,tail,whine])o.start(t0);
+ // The low-rpm horn in the cabin: a steady two-tone beep while the rotor is
+ // below 97 % with the lever up.
+ const horn=c.createOscillator();horn.type='square';horn.frequency.value=620;const hornLow=c.createBiquadFilter();hornLow.type='lowpass';hornLow.frequency.value=1800;
+ const hornGain=c.createGain();hornGain.gain.value=0;horn.connect(hornLow);hornLow.connect(hornGain);hornGain.connect(bus);
+ for(const o of [src,lfo,thump,eng,eng2,tail,whine,horn])o.start(t0);
  const set=(p,v,tc=.08)=>p.setTargetAtTime(v,c.currentTime,tc);
  return {
   update(s,near=1){
@@ -54,9 +59,11 @@ function create(audio,data){
    set(tail.frequency,Math.max(10,data.tailBlades*data.tailRpm/60*run));set(tailBand.frequency,Math.max(30,data.tailBlades*data.tailRpm/60*run*2));
    set(tailGain.gain,.05*Math.min(1,run));
    set(whine.frequency,Math.max(50,1250*run));set(whineGain.gain,.012*Math.min(1,run)*near);
+   const low=data.tach&&!s.crashed&&(s.collective||0)>.05&&s.rotorSpeed*30/Math.PI<.97*data.tach;
+   set(hornGain.gain,low?.035*(near>1?1.4:.7):0,.02);
    set(bus.gain,.9,.2);
   },
-  stop(){const t=c.currentTime;bus.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{for(const o of [src,lfo,thump,eng,eng2,tail,whine])try{o.stop();}catch{}bus.disconnect();},400);}
+  stop(){const t=c.currentTime;bus.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{for(const o of [src,lfo,thump,eng,eng2,tail,whine,horn])try{o.stop();}catch{}bus.disconnect();},400);}
  };
 }
 global.TackRotorVoice={create};
