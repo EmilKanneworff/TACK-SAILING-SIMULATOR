@@ -165,7 +165,10 @@ function update(model,s,dt,mode){
 function makeSpray(scene){
  const T=scene.T,n=360,pos=new Float32Array(n*3),vel=new Float32Array(n*3),life=new Float32Array(n);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));
- const m=new T.PointsMaterial({color:'#f4f8fa',size:.16,transparent:true,opacity:.75,depthWrite:false,sizeAttenuation:true});
+ // Round, soft drops: a small radial texture, not the square points WebGL draws by itself.
+ let map=null;const doc=global.document;if(doc){const c=doc.createElement('canvas');c.width=c.height=32;const g2=c.getContext('2d'),gr=g2.createRadialGradient(16,16,0,16,16,16);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.45,'rgba(255,255,255,.75)');gr.addColorStop(1,'rgba(255,255,255,0)');g2.fillStyle=gr;g2.fillRect(0,0,32,32);map=new T.CanvasTexture(c);}
+ const m=new T.PointsMaterial({color:'#f4f8fa',size:.22,map,transparent:true,opacity:.8,depthWrite:false,sizeAttenuation:true});
  const points=new T.Points(g,m);points.frustumCulled=false;scene.scene.add(points);
  return {points,pos,vel,life,next:0,n,acc:0};
 }
