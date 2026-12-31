@@ -121,7 +121,7 @@ function clocks(mode){
   const specs=mode.id==='libel'
     ?[{kind:'gps',title:'Fart over jord, knob'},{kind:'altimeter',title:'Højde, fod'},{kind:'vsi',max:2,title:'Stig og synk'},{kind:'dualTach',max:120,scale:100/104,arcs:[[97,104,'green']],title:'Motor og rotor, procent'}]
     :[{kind:'asi',max:180,step:20,arcs:[[33,85,'white'],[44,127,'green'],[127,160,'yellow']],red:160,title:'Fart i luften, knob'},{kind:'altimeter',title:'Højde, fod'},{kind:'vsi',max:2,title:'Stig og synk'},{kind:'tach',max:35,arcs:[[21,27,'green']],red:27,title:'Omdrejninger ÷ 100'}];
-  const panel=global.TackAirPanel.create(root,{size:global.innerWidth<600?52:66,gauges:specs});let last=0;
+  const panel=global.TackAirPanel.create(root,{size:global.innerWidth<600?52:58,gauges:specs});let last=0;
   return {root,set(h){const now=performance.now(),dt=Math.min(.5,(now-(last||now-90))/1000);last=now;panel.draw(h,dt,now);}};
 }
 // The pickup's: the speed large, lamps beside it, the arrows and the dials.
@@ -143,7 +143,7 @@ function dash(mode){
 const extra=part=>(part.root.classList.add('ad-extra'),part);
 const VARIANTS={
   a:mode=>{const r=readings([0,1,2,3,4,5]),g=throttle(mode),p=pad(mode),d=dials(mode),k=keyLine(mode);return {bar:[r,extra({root:make('div',{class:'ad-mid'},g.root,p.root),set(h){g.set(h);p.set();}}),d],below:[extra(k)]};},
-  b:mode=>{const r=readings([3,4,5]),c=clocks(mode),g=throttle(mode),p=pad(mode),d=dials(mode),k=keyLine(mode);return {bar:[r,extra({root:make('div',{class:'ad-mid'},c.root,g.root),set(h){c.set(h);g.set(h);}}),extra(p),d],below:[extra(k)]};},
+  b:mode=>{const r=readings([3,5]),c=clocks(mode),g=throttle(mode),p=pad(mode),d=dials(mode),k=keyLine(mode);return {bar:[r,extra({root:make('div',{class:'ad-mid'},c.root,g.root),set(h){c.set(h);g.set(h);}}),extra(p),d],below:[extra(k)]};},
   c:mode=>({bar:[readings([0,1,2,3,4]),dials(mode)],below:[]}),
   d:mode=>{const b=dash(mode),g=throttle(mode),p=pad(mode),d=dials(mode),r=readings([2,3,4,5]);return {bar:[b,extra({root:make('div',{class:'ad-mid'},p.root,g.root),set(h){p.set();g.set(h);}}),d],below:[extra(r)]};},
   e:mode=>({bar:[readings([0,1,2,3,4,5])],below:[keyLine(mode,true)]})
