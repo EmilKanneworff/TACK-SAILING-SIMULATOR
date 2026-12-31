@@ -215,7 +215,10 @@ function water(s,acc,world,dt,t,input,env){
  const ang=A.angles(s.q);
  // Keel trim: the forebody's angle to the water, about the body's pitch.
  s.trim=ang.pitch;
- const rough=env.waveHeight??0;s.rough=rough;s.glassy=rough<.05&&(env.wind??0)<1.5;
+ // How rough the water is: given by the game, or read off the sea around her.
+ let rough=env.waveHeight;if(rough==null){let lo=Infinity,hi=-Infinity;for(const [dx,dy] of [[0,0],[3,0],[-3,0],[0,3],[0,-3],[2,2],[-2,-2]]){const h=world.water(s.x+dx,s.y+dy,t);lo=Math.min(lo,h);hi=Math.max(hi,h);}rough=hi-lo;}
+ const wind=env.wind??Math.hypot(...(world.wind?.(s.x,s.y,t)||[0,0]));
+ s.rough=rough;s.glassy=rough<.05&&wind<1.5;
  for(const p of s.points){
   const wp=A.pointWorld(s,p.r),g=world.ground?.(wp[0],wp[1]),sw=sea(wp[0],wp[1],t);
   if(g!=null&&g>sw.height-.02){
@@ -338,7 +341,7 @@ function hud(s,world){
  return {speed:Math.hypot(s.vx,s.vy),airspeed:s.airspeed,height:Math.max(0,heightAbove(s,world,s.time)),climb:s.vz,heading:ang.theta,
   pitch:ang.pitch,roll:ang.roll,rpm:s.rpm,throttle:s.throttle,load:s.load,engine:s.engineOn,flaps:['op','25°','50°'][s.notch],
   stall:s.stall,phase:s.phase,waterRudder:s.waterRudder,porpoise:s.porpoise,landing:s.landing,crashed:s.crashed,
-  surface:g!=null&&g>w?'land':'vand'};
+  surface:g!=null&&g>w?'land':'vand',glassy:s.glassy,rough:s.rough};
 }
 
 root.TackSeaplane={CARD,create,step,hud,tap,keel,floatPoints,openWater};

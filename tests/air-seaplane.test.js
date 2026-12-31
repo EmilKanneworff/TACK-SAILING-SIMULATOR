@@ -199,3 +199,19 @@ test('a wreck in the water goes down by the nose and says so', () => {
   assert.ok(a.pitch < -12 * D && Math.abs(a.roll) > 8 * D, `wreck pitch ${(a.pitch / D).toFixed(0)}°, roll ${(a.roll / D).toFixed(0)}°`);
   assert.ok(s.z < w.water(s.x, s.y, s.time) - .5, 'half under');
 });
+
+test('without the weather given, she reads glassy or rough water off the sea and the wind', () => {
+  const flat = calm(), choppy = calm({ water: (x, y, t) => .15 * Math.sin(x * 1.3 + t * 2) + .1 * Math.sin(y * 1.1) }), windy = calm({ wind: () => [5, 0] });
+  const look = w => { const s = started(w); run(s, w, 1, { throttle: 0 }); return s.glassy; };
+  assert.equal(look(flat), true); assert.equal(look(choppy), false); assert.equal(look(windy), false);
+});
+
+test('the height limit and the map edge hold her in', () => {
+  const w = calm({ ceiling: 300, edge: (x, y) => x > 2000 ? { nx: -1, ny: 0 } : null });
+  const s = started(w); s.z = 299; s.vx = 35; s.flown = true; s.onWater = false; s.rpm = 2600; s.engineOn = true; s.easyHold = 10 * D;
+  const seen = new Set(); let top = 0;
+  for (let i = 0; i < 60 * 90 && !s.crashed; i++) { P.step(s, { throttle: 1, roll: 0 }, w, dt, {}); for (const e of s.events.splice(0)) seen.add(e); top = Math.max(top, s.z); }
+  assert.ok(seen.has('loft'), 'told of the ceiling');
+  assert.ok(top < 330, `stayed near the ceiling: ${top.toFixed(0)} m`);
+  assert.ok(seen.has('kant') && s.x < 2100, `held at the edge, x ${s.x.toFixed(0)}`);
+});
