@@ -289,22 +289,14 @@ function sternShape({at,size,keep},time,x,z){
   return [(line+lumps)*across*w,w];
 }
 
-// The boats that pull a surf wave now, and how high it stands at their way
-// through the water: it builds from 6 to 9 knots, is gone by 15, comes back as
-// the towing wake from 14 to 17 knots and dies away above 21.
+// The boats that pull a surf wave now (simulation/wakes.js).
 function surfs(water){
   const list=[];
-  for(const s of water?.main?[water.main,...(water.peers||[])]:[]){
+  for(const state of water?.main?[water.main,...(water.peers||[])]:[]){
     if(list.length===SURFS)break;
-    if(!s||s.airborne||s.capsized||list.length&&s===water.main)continue;
-    const m=root.SailPhysics.configFor(s),load=root.SailingBoatCards.surf(m,s);
-    if(!(load?.height>0))continue;
-    const cos=Math.cos(s.theta),sin=Math.sin(s.theta),aft=m.hullSections[0][0];
-    const way=((s.vx||0)-(s.waterX||0))*cos+((s.vy||0)-(s.waterY||0))*sin;
-    const surf=load.height*smooth(2.8,4.6,way)*(1-smooth(6,7.6,way));
-    const tow=.85*load.height*smooth(6.8,8.6,way)*(1-smooth(11,14,way));
-    if(surf+tow<.01)continue;
-    list.push({at:[s.x+aft*cos,-(s.y+aft*sin),cos,-sin],size:[(m.hullBeam??m.beam)/2,surf,tow,load.side]});
+    if(list.length&&state===water.main)continue;
+    const wave=root.SailingWakes?.surfOf(state);
+    if(wave)list.push(wave);
   }
   return list;
 }
@@ -343,23 +335,7 @@ vec4 surfLook(vec2 p){
 }
 `;
 // The shader's surfShape, for what reads the drawn height in the program.
-const surfFace=q=>q<0?Math.exp(-(Math.sqrt(q*q+.04)-.2)/.62):Math.exp(-q*q/1.21);
-function surfShape({at,size},time,x,z){
-  const [half,high,towed,side]=size,dx=x-at[0],dz=z-at[1];
-  const d=-(dx*at[2]+dz*at[3]),lat=dz*at[2]-dx*at[3];
-  if(d<0||d>26||Math.abs(lat)>half+4+.45*d)return 0;
-  const hole=Math.exp(-((d-1.8)**2)/4.8)*Math.exp(-lat*lat/(half*half))*smooth(0,.7,d);
-  let h=-(.38*high+.3*towed)*hole;
-  const surf=high*smooth(0,2.2,d)*Math.exp(-(Math.max(d-3.5,0)**2)/42),tow=towed*smooth(0,2,d)*Math.exp(-(Math.max(d-4,0)**2)/81);
-  for(const one of [-1,1]){
-    const across=lat*one,q=across-(.85*half+.29*d),share=side===0?.75:one*side>0?1:.22;
-    let crest=share*surf*surfFace(q);
-    if(share<.5)crest*=1+.8*Math.sin(d*2.3+lat*1.7+time*3)*Math.sin(lat*3.1-d*1.1+time*5);
-    const t=across-(.8*half+.34*d);
-    h+=crest+tow*Math.exp(-t*t/.56);
-  }
-  return h;
-}
+const surfShape=(wave,time,x,z)=>root.SailingWakes.surfShape(wave,time,x,z);
 
 // A small inflatable is too narrow for the shared water grid, so the water
 // round her is laid as short stretches of wave. Positions are metres: x forward,
@@ -565,6 +541,12 @@ class HullWater {
     }
     // The following wave is not in any field.
     if(water.wave)for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){const h=water.followAt((i0+i)*cell+late.x,(j0+j)*cell+late.y);height[k]+=h;every[k]+=h;}
+    // The surf wave astern of a fast boat also rocks the moored boats she passes.
+    for(const wave of this.surfs){
+      const reach=Math.ceil((28+wave.size[0])/cell),ci=Math.round((wave.at[0]-late.x)/cell)-i0,cj=Math.round((-wave.at[1]-late.y)/cell)-j0;
+      for(let j=Math.max(1,cj-reach);j<=Math.min(size-2,cj+reach);j++)for(let i=Math.max(1,ci-reach);i<=Math.min(size-2,ci+reach);i++)
+        every[j*size+i]+=surfShape(wave,this.uniforms.sternTime.value,(i0+i)*cell+late.x,-((j0+j)*cell+late.y));
+    }
     for(let j=1;j<size-1;j++)for(let i=1,k=j*size+1;i<size-1;i++,k++){
       data[k*4]=half(height[k]);data[k*4+3]=half(every[k]);
       data[k*4+1]=half((height[k+1]-height[k-1])/(2*cell));

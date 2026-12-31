@@ -14,7 +14,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 
 | Emne | Her bor det (assets/) |
 | --- | --- |
-| Vand, hækbølge | `hull-water.js`, `fast-water.js`, `foam-map.js`, `v-wake.js`, `simulation/boat-water.js`, `simulation/prop-wash.js` |
+| Vand, hækbølge | `hull-water.js`, `fast-water.js`, `foam-map.js`, `v-wake.js`, `simulation/boat-water.js`, `simulation/wakes.js`, `simulation/prop-wash.js` |
 | Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
 | Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
 | Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
@@ -27,7 +27,8 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
 Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
 Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
-Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, form, grøn flade og hvid kam i `hull-water.js`, `surf`).
+Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, højden i `wakes.js`, grøn flade og hvid kam i `hull-water.js`).
+Andre både mærker hækbølgen af sig selv: spillerens båd i vandnettet (`boat-water.js`), både uden net (computerbåde, gæster hos værten) gennem `wakes.js`. Den, der stepper flere både, kalder `wakes.record(både, tid)` og giver `wakes` til `stepFleetBoat`.
 
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
 og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
@@ -110,6 +111,7 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Tagfarver: `scripts/husfabrik-tag.py`. Den kræver `husstil.py` fra grenen `update/husstil`.
 - Undtagelser: `scripts/husfabrik-rettelser.json` (pr. husnummer, med `hvorfor`). Ret en regel før du tilføjer en undtagelse.
 - `data/husfabrik/beskyttet.json` laves af scriptet: huse målt eller bygget i hånden røres ikke.
+- Aflæsning: nogle huse er sløret i skråfotos; spring dem over. Alt, en aflæsning må nævne (fx hver tagform), skal kunne bygges uden flere oplysninger; `tests/house-details.test.js` prøver det.
 - Nøglen til Dataforsyningen ligger uden for repoet og må aldrig skrives ud eller i git.
 - Test: `node --test tests/house-factory.test.js`. Mål billeder pr. sekund og tegnekald før og efter.
 - Fabrikken dækker kun første kort.
