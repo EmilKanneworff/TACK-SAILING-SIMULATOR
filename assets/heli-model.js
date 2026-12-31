@@ -174,14 +174,17 @@ function sound(voice,s,scene,mode){
 // A 100 % on her tachometer is 510 o/min of the rotor; she flies at 102 %, and
 // the low-rpm horn and lamp come at 97 %.
 const TACH=H.CARD.rotor.rpm/510;
-const panel={gauges:[
+// In two rows as in her pod: speed, horizon, revolutions and climb above,
+// height, heading and manifold pressure below.
+const panel={size:76,gauges:[
  {kind:'asi',max:120,step:20,arcs:[[0,102,'green']],red:102,title:'Fart gennem luften, knob'},
  {kind:'attitude',title:'Kunstig horisont'},
  {kind:'dualTach',max:120,scale:TACH,arcs:[[60,70,'yellow'],[97,104,'green'],[104,110,'yellow']],title:'Motor og rotor, procent'},
  {kind:'vsi',max:2,title:'Stig og synk, 100 fod i minuttet'},
- {kind:'altimeter',title:'Højde, fod'},
- {kind:'heading',title:'Kurs'},
- {kind:'manifold',min:10,max:30,arcs:[[15,23.5,'green'],[23.5,25.4,'yellow']],red:25.4,title:'Manifold-tryk, tommer kviksølv'}],
+ // Lower row: height, heading and the manifold pressure.
+ {kind:'altimeter',row:1,title:'Højde, fod'},
+ {kind:'heading',row:1,title:'Kurs'},
+ {kind:'manifold',row:1,min:10,max:30,arcs:[[15,23.5,'green'],[23.5,25.4,'yellow']],red:25.4,title:'Manifold-tryk, tommer kviksølv'}],
  lights:[
   {label:'LOW RPM',tone:'red',title:'Rotoren drejer for langsomt',when:h=>h.rotor*TACH<.97&&h.collective>.05&&!h.crashed},
   {label:'CLUTCH',title:'Koblingen strammer remmene',when:h=>h.clutch},
