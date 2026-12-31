@@ -127,3 +127,16 @@ test('at the edge of the map she is turned back in', () => {
   assert.ok(far < 560, `went to ${far.toFixed(0)} m`);
   assert.ok(s.events.includes('kant') || far < 560);
 });
+
+test('on Easy she hovers and lands back on the pad in a strong wind from any side', () => {
+  for (const [speed, from] of [[12, 0], [12, 90], [15, 45], [15, 180]]) {
+    const a = from * D, gusty = A.world({ water: () => 0, wind: () => [speed * Math.cos(a), speed * Math.sin(a)],
+      ground: (x, y) => Math.abs(x) < 20 && Math.abs(y) < 20 ? 1 : null });
+    const s = H.create(gusty, { x: 0, y: 0 });
+    let drift = 0;
+    fly(s, gusty, [[0, { engine: 'start' }], [11, { climb: 1 }], [15, {}], [30, { climb: -1 }]], 50, 'easy',
+      s => { drift = Math.max(drift, Math.hypot(s.x, s.y)); });
+    assert.equal(s.crashed, null, `${speed} m/s from ${from}°: ${s.crashed}`);
+    assert.ok(s.onGround && drift < 8, `${speed} m/s from ${from}°: drift ${drift.toFixed(1)} m`);
+  }
+});
