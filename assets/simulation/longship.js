@@ -55,7 +55,7 @@ const config=()=>({
  // them sit at the oars on both sides and count as fixed weight; the dozen
  // who can move up to windward are the crew mass that shifts.
  hullMass:8500,rigMass:1100,equipmentMass:7100,equipmentCGX:0,equipmentCGY:.75,ballastMass:6000,crewMass:1000,hullCGX:0,hullCGY:.05,rigCGY:6.0,
- ballastX:0,ballastY:-.55,ballastVolume:2.2,keelBottomY:-.95,keelTopY:-.50,keelChord:20,keelArea:5.6,
+ ballastX:0,ballastY:-.55,ballastVolume:2.2,keelBottomY:-.95,keelTopY:-.62,keelChord:20,keelArea:5.6,
  // One square sail of 112 m2, 11 m on the yard and 10.2 m deep, hoisted on a
  // mast amidships. It draws well from abeam to dead downwind, and poorly close
  // to the wind: the yard cannot be braced in further than about 30 degrees.

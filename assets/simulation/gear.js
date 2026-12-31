@@ -789,10 +789,12 @@ function fenderForce(f,squeeze,closing){
  return pressure*Math.PI/2*f.across*(f.length-f.across/3)*s*(1+(closing>0?LOSS:RETURN_LOSS)*clamp(closing/.1,-1,1));
 }
 // Where they hang: the skin of the hull behind each fender, port side first.
+// A fender is hung for its height over the water, so on a hull that lies lower
+// on her lifted underside it is made fast that much higher.
 const hung=new Map();
 function fenderPlaces(c){
  if(!hung.has(c.id)){
-  const f=FENDER[c.id],y=c.kind==='motor'&&!c.vee?c.hullCGY:c.deckY*.4;
+  const f=FENDER[c.id],y=c.kind==='motor'&&!c.vee?c.hullCGY:c.deckY*.4+(c.hullLift||0);
   hung.set(c.id,f?[-1,1].flatMap(side=>f.at.map(at=>({x:at*c.length,y,side,beam:root.SailingBoats.sideBeamAt(c,at*c.length)}))):[]);
  }
  return hung.get(c.id);

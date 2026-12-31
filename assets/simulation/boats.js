@@ -75,6 +75,10 @@
  }
  function make(id,name,description,v){
   const p={...COMMON,id,name,label:name,description,...v};p.hullRigMass=p.hullMass+p.rigMass+p.equipmentMass+(p.ballastMass||0)+2*(p.armMass||0);p.mass=p.hullRigMass+p.crewMass;
+  // A lifted underside takes what sits in the shell with it: the weights, the
+  // ballast and the keel keep their places against the bottom, so only her
+  // height on the water changes and not her stability or her draught.
+  if(p.hullLift)for(const key of ['hullCGY','rigCGY','ballastY','keelTopY','keelBottomY'])if(p[key]!=null)p[key]+=p.hullLift;
   if(v.lines){
    // Every column of the table is faired by itself, at the same places.
    const fair=[1,2,3,4,5].map(k=>fairLine(v.lines.map(row=>[row[0],row[k]]),80));
@@ -219,8 +223,8 @@
    // the hull's own length/volume and beam/draught ratios, 7.3 and 5.3.
    // The shell balances at the centroid of its own plan, and winches and
    // rudder gear sit in the cockpit. She then floats level with the crew aboard.
-   hullMass:700,rigMass:130,equipmentMass:124,equipmentCGX:-.85,ballastMass:760,crewMass:320,hullCGX:-.55,hullCGY:.24,rigCGY:4.54,
-   ballastX:.10,ballastY:-1.98,ballastVolume:.096,keelBottomY:-2.13,keelTopY:-.26,keelChord:.80,keelArea:1.35,
+   hullMass:700,rigMass:130,equipmentMass:124,equipmentCGX:-.85,ballastMass:760,crewMass:320,hullCGX:-.55,hullCGY:.10,rigCGY:4.4,
+   ballastX:.10,ballastY:-2.12,ballastVolume:.096,keelBottomY:-2.27,keelTopY:-.40,keelChord:.80,keelArea:1.35,
    sailFloggingCD:.04,boomSwingRate:2.8,mastDragArea:.54,railDragArea:.17,broachYaw:.0032,sailArea:66.2,mainArea:42.6,jibArea:23.6,mastX:1.20,mastTop:13.6,boomY:1.30,boomLength:4.72,sailLuff:12.1,
    sailCPChord:1.90,sailCPHeight:5.85,mainCPX:-.62,mainCPHeight:5.85,jibCPX:1.65,jibCPHeight:5.15,
    jibTackX:4.55,jibTackY:.77,jibHeadX:1.20,jibHeadY:12.5,jibLuff:12.20,
@@ -254,7 +258,7 @@
    // she floats on her lines.
    hullMass:5200,rigMass:400,equipmentMass:900,equipmentCGX:-2.3,ballastMass:2800,crewMass:300,hullCGX:-.52,hullCGY:.18,rigCGY:6.5,
    // Residuary resistance: ORC VPP 2023 at length/volume 5.9, beam/draught 3.0.
-   ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.417,keelChord:1.65,keelArea:2.90,
+   ballastX:.25,ballastY:-1.88,ballastVolume:.265,keelBottomY:-2.15,keelTopY:-.50,keelChord:1.65,keelArea:2.90,
    sailFloggingCD:.04,boomSwingRate:1.9,mastDragArea:1.8,railDragArea:.34,broachYaw:.0052,sailArea:80,mainArea:48,jibArea:32,extraSails:['code0','gennaker','spinnaker'],code0Area:90,gennakerArea:130,spinnakerArea:145,mastX:1.5,mastTop:18.2,boomY:2.0,boomLength:5.7,sailLuff:16.0,
    // No class: an asymmetric of 130 m² as a 43-foot cruiser carries it, with
    // the leech .88 of the luff and the foot and half width .53 of it.

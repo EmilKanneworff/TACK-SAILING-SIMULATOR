@@ -55,8 +55,11 @@ test('Stop while it is still falling leaves only just enough to reach the bottom
 test('scope decides: two times the depth drags far in a hard wind, five and seven times set and hold', () => {
   const lie = scope => {
     const boat = anchoring(16);
+    // Scope is the line against the depth from the roller, so it follows how
+    // high her bow stands on the water.
+    const roller = 10 + P0.bodyPoint(boat.s, boat.sim.gear.bowPoint(boat.sim.profiles.get('yacht'))).z;
     let landed = null;
-    const a = boat.run({ anchor: true, rode: scope * 11.3 }, 150, () => { const g = boat.s.gear.anchor; if (!landed && g.fall == null) landed = { x: g.x, y: g.y }; });
+    const a = boat.run({ anchor: true, rode: scope * roller }, 150, () => { const g = boat.s.gear.anchor; if (!landed && g.fall == null) landed = { x: g.x, y: g.y }; });
     return { ...a, moved: Math.hypot(a.x - landed.x, a.y - landed.y) };
   };
   const [short, five, seven] = [2, 5, 7].map(lie);
