@@ -35,7 +35,6 @@ function build(scene){
  // Two seats, a centre post, the stick and a small panel seen through the glass.
  for(const y of [.27,-.27]){add(body,new T.BoxGeometry(.12,.42,.46),dark,-.28,y,-.1);add(body,new T.BoxGeometry(.5,.1,.44),dark,-.05,y,-.36);}
  add(body,new T.BoxGeometry(.25,.22,.7),dark,1.0,0,-.38).rotation.z=-.5;
- add(body,new T.CylinderGeometry(.015,.015,.5,5),metal,.45,0,-.3).rotation.z=.25;
  // The pilot in the right seat, as in a two-seater flown from the right: torso,
  // head with a helmet and headset, arms forward to the stick and the lever.
  const suit=mat('#3d4a3f'),skin=mat('#d9a68a'),helmet=mat('#e8e6df',{roughness:.3});
@@ -44,7 +43,16 @@ function build(scene){
  addH(new T.SphereGeometry(.12,12,10),skin,-.08,py,.27);
  const hat=addH(new T.SphereGeometry(.135,12,8,0,Math.PI*2,0,Math.PI*.6),helmet,-.09,py,.30);
  for(const y of [py+.13,py-.13])addH(new T.SphereGeometry(.05,8,6),mat(DARK),-.08,y,.27);
- for(const y of [py+.17,py-.17]){const arm=add(body,new T.CapsuleGeometry(.05,.34,3,6),suit,.12,y,0);arm.rotation.z=1.15;}
+ // The cyclic: a stick from the floor in front of the pilot, tipped by the
+ // stick; the collective: a lever by the seat, raised by the lever. The hands
+ // hold them, so the arms follow.
+ const cyclic=new T.Group();at(cyclic,.32,py,-.52);body.add(cyclic);
+ add(cyclic,new T.CylinderGeometry(.014,.018,.46,6),dark,0,0,.23);add(cyclic,new T.CylinderGeometry(.022,.022,.1,6),dark,0,0,.47);
+ const collective=new T.Group();at(collective,-.22,py+.2,-.36);body.add(collective);
+ const lever=add(collective,new T.CylinderGeometry(.016,.016,.5,6),metal,.25,0,0);lever.rotation.z=Math.PI/2;
+ add(collective,new T.CylinderGeometry(.026,.026,.1,6),dark,.5,0,0).rotation.z=Math.PI/2;
+ const arms=[0,1].map(()=>{const a=new T.Mesh(new T.CapsuleGeometry(.045,1,3,6),suit);a.castShadow=true;body.add(a);return a;});
+ const shoulders=[[-.08,py-.16,.1],[-.08,py+.16,.1]];
  const thigh=add(body,new T.CapsuleGeometry(.075,.34,3,6),suit,.2,py,-.28);thigh.rotation.z=Math.PI/2-.12;
  const thigh2=add(body,new T.CapsuleGeometry(.075,.34,3,6),suit,.2,py-.12,-.28);thigh2.rotation.z=Math.PI/2-.12;
  // Behind the seats: the white cowl over the gearbox, the mast, and the engine below it in the open frame.
@@ -88,36 +96,58 @@ function build(scene){
  const tailDisc=new T.Mesh(new T.CircleGeometry(tr.radius,24),disc.material.clone());tailHub.add(tailDisc);
  // Navigation light and the red beacon on top.
  const beacon=add(body,new T.SphereGeometry(.05,8,6),new T.MeshBasicMaterial({color:'#ff2a1a'}),-.35,0,.82);
- return {group:root,body,head,rings,bands:[band,band2],tilt,spin,blades,disc,tailSpin,tailDisc,beacon};
+ // Ghosts of the blades a little behind them: a frame's sweep of a fast rotor,
+ // which is how the eye and a camera see it go from blades to a disc.
+ const ghost=new T.MeshBasicMaterial({color:BLADE,transparent:true,opacity:0,depthWrite:false});
+ const ghosts=[];for(let k=1;k<=4;k++){const gg=new T.Group();for(const side of [1,-1]){const b=new T.Mesh(new T.BoxGeometry(r.radius-.15,.02,r.chord),ghost);b.position.set(side*(r.radius/2+.07),0,0);gg.add(b);}tilt.add(gg);ghosts.push(gg);}
+ for(const b of blades)b.children[0].material=blade.clone(),b.children[0].material.transparent=true;
+ return {group:root,body,head,rings,bands:[band,band2],tilt,spin,blades,ghosts,ghost,disc,tailSpin,tailDisc,beacon,cyclic,collective,arms,shoulders,T,shake:0};
 }
 
 function update(m,s,dt,mode){
  m.head.visible=!mode?.cockpit;
- const c=H.CARD,omega0=c.rotor.rpm*2*Math.PI/60,run=Math.min(1.2,s.rotorSpeed/omega0);
+ const c=H.CARD,omega0=c.rotor.rpm*2*Math.PI/60,run=Math.min(1.2,s.rotorSpeed/omega0),T=m.T,t=s.time||0;
  // The disc leans with the cyclic. Craft pitch about y is the group's -z, roll about x is the group's x.
  m.tilt.rotation.set(-(s.tilt?.[1]||0),0,-(s.tilt?.[0]||0),'XZY');
  m.spin.rotation.y=s.rotorAngle;
- // Blades cone up with thrust and droop when they stop.
- const weight=c.mass*9.81,cone=Math.max(-.05,Math.min(.09,(s.thrust||0)/weight*.05))-(run<.3?.05*(1-run/.3):0);
- for(const b of m.blades)b.rotation.z=b.userData.side*cone;
- const blur=Math.max(0,Math.min(1,(run-.25)/.45));
- m.disc.material.opacity=.13*blur;for(const b of m.blades)b.children[0].material.opacity=1;
- m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.16*blur;
- m.beacon.visible=s.engineOn&&Math.sin((s.time||0)*6)>.2;
+ // Blades cone up with thrust. Standing still they droop on their stops, and the
+ // teetering hub lets one hang lower than the other.
+ const weight=c.mass*9.81,cone=Math.max(-.05,Math.min(.07,(s.thrust||0)/weight*.035)),rest=1-Math.min(1,run/.35);
+ for(const b of m.blades)b.rotation.z=b.userData.side*(cone-.075*rest)+.022*rest;
+ // What a frame sees of the blades: crisp when slow, a faint sweep when fast.
+ const sweep=Math.min(2.4,s.rotorSpeed*Math.max(dt,1/60)),blur=Math.max(0,Math.min(1,(sweep-.12)/.7));
+ for(const b of m.blades)b.children[0].material.opacity=1-.5*blur;
+ m.ghost.opacity=.24*blur;m.ghosts.forEach((g,k)=>{g.rotation.y=s.rotorAngle-sweep*(k+1)/5;for(const b of g.children)b.rotation.z=b.position.x>0?cone:-cone;g.visible=blur>.02;});
+ m.disc.material.opacity=.07*blur;
+ m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.16*Math.min(1,run*1.6);
+ m.beacon.visible=s.engineOn&&Math.sin(t*6)>.2;
+ // The cabin shakes: the two blades' beat at low revolutions while she runs up,
+ // the shudder through translational lift, the vortex ring, and the engine's buzz.
+ const v=Math.hypot(s.vx||0,s.vy||0),beat=s.engineOn&&run>.15&&run<.8?Math.sin((run-.15)/.65*Math.PI):0;
+ const etl=(s.etl||0)*.6,vrs=s.vrs||0,buzz=s.engineOn?.12:0;
+ const shake=Math.min(1.2,beat*.9+etl+vrs*1.4+buzz);m.shake=shake;
+ const f2=run*omega0/Math.PI,ph=t*f2*2*Math.PI;
+ m.body.position.set(Math.sin(ph)*.004*shake,Math.sin(ph*1.03+1)*.006*shake,Math.sin(t*37)*.002*buzz);
+ m.body.rotation.set(Math.sin(ph+.5)*.004*shake+Math.sin(t*3.1)*.01*vrs,0,Math.sin(ph*.97)*.003*shake);
+ // Stick and lever where the pilot holds them, and the hands on them.
+ m.cyclic.rotation.set((s.cyclic?.[1]||0)*.16,0,-(s.cyclic?.[0]||0)*.2,'XZY');
+ m.collective.rotation.z=(s.collective||0)*.32;
+ const grip=(g,local)=>{g.updateMatrix();return new T.Vector3(...local).applyMatrix4(g.matrix);};
+ const hands=[grip(m.cyclic,[0,.48,0]),grip(m.collective,[.5,0,0])];
+ m.arms.forEach((a,k)=>{const [x,y,z]=m.shoulders[k],from=new T.Vector3(x,z,-y),to=hands[k],d=to.clone().sub(from),len=d.length();
+  a.position.copy(from).addScaledVector(d,.5);a.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());a.scale.set(1,Math.max(.1,len-.09),1);});
 }
 
 // Instruments beyond speed, height and climb.
 // On Hard the lever stays where it is put, so its place is shown.
 function readings(h,how){
  const pct=v=>Math.round(v*100)+' %';
- return [...(how?.hard?[['Kollektiv',pct(h.collective),'']]:[]),['Rotor',pct(h.rotor),h.rotor<.9||h.rotor>1.08?'warn':''],['Last',pct(h.load),h.load>1?'bad':h.load>.9?'warn':''],['Motor',h.engine?'kører':'stop',h.engine?'':'warn'],
+ return [...(how?.hard?[['Kollektiv',pct(h.collective),'']]:[]),['Rotor',pct(h.rotor*TACH),h.rotor*TACH<.97||h.rotor*TACH>1.1?'warn':''],['Last',pct(h.load),h.load>1?'bad':h.load>.9?'warn':''],['Motor',h.engine?'kører':'stop',h.engine?'':'warn'],
   ...(h.vrs>.15?[['Vortex ring','pas på','bad']]:h.overWater&&h.height<8&&!h.crashed?[['Under dig','vand','warn']]:h.groundEffect>1.03?[['Jordeffekt','ja','']]:[])];
 }
 
 global.TackAirCraft=global.TackAirCraft||{};
-// Rotor wash on the water: below about two rotor widths the downwash fans out
-// along the surface and tears spray off it in a ring, thrown outwards. Uses
-// the scene's own spray, the same drops as the boats'.
+// A crash in the water throws one big splash with the scene's own spray.
 function spray(scene,s,world,env,dt,boat){
  const c=H.CARD,R=c.rotor.radius,hub=s.z+c.rotor.hub[2],x=s.x,y=s.y,t=s.time;
  if(world.ground?.(x,y)!=null)return;
@@ -129,32 +159,31 @@ function spray(scene,s,world,env,dt,boat){
   for(let i=0;i<10;i++){const a=Math.random()*Math.PI*2,r=Math.random()*R*.8,out=2+Math.random()*5;
    scene.shedDrops(by,{x:sp.at[0]+Math.cos(a)*r,y:sp.at[1]+Math.sin(a)*r,h:base+.1,vx:Math.cos(a)*out+sp.way[0]*.25,vy:Math.sin(a)*out+sp.way[1]*.25,vh:3+Math.random()*6,ax:0,ay:0,strength:1,heft:1.25,life:2.2},4,1,.03);}
   return;}
- const sea=world.water(x,y,t),h=hub-sea,reach=3.2*R;if(h>reach||!(s.thrust>0))return;
- const area=Math.PI*R*R,vi=Math.sqrt(s.thrust/(2*1.225*area)),near=1-h/reach,strength=Math.min(1,near**1.5*vi/7);
- if(strength<.04)return;
- const n=420*strength*dt;let count=Math.floor(n);if(Math.random()<n-count)count++;
- for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,r=R*(.7+.7*Math.random()),px=x+Math.cos(a)*r,py=y+Math.sin(a)*r,out=vi*(.6+.8*Math.random())*(.5+near);
-  scene.shedDrops(boat,{x:px,y:py,h:world.water(px,py,t)+.03,vx:Math.cos(a)*out+s.vx*.3,vy:Math.sin(a)*out+s.vy*.3,vh:.6+1.4*Math.random()*near,ax:0,ay:0,strength,heft:.9,drops:Math.random()<.5,life:1.2},1,.2,dt);}
+ // The wash on the water itself, its hollow, ripples and ring of spray, is the
+ // shared rotor wash's (rotor-wash.js and rotor-wash-view.js).
 }
 // The sound: the shared rotor voice, from her own numbers. Inside the bubble
 // the engine behind the seats is nearer than the blades.
 function sound(voice,s,scene,mode){
  if(!voice){const audio=global.SAILING_GAME?.audio;if(!audio?.ctx||!global.TackRotorVoice)return null;
-  const c=H.CARD;voice=global.TackRotorVoice.create(audio,{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail.rpm,engineRpm:c.engine.rpm||2652,cylinders:c.engine.cylinders||4});}
+  const c=H.CARD;voice=global.TackRotorVoice.create(audio,{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail.rpm,engineRpm:c.engine.rpm||2652,cylinders:c.engine.cylinders||4,tach:510});}
  voice?.update(s,mode?.cockpit?1.6:1);return voice;
 }
 // The panel: the gauges of a small two-seat trainer, with her own limits as the
 // coloured arcs (see docs/LUFT.md), and the lamps that warn.
+// A 100 % on her tachometer is 510 o/min of the rotor; she flies at 102 %, and
+// the low-rpm horn and lamp come at 97 %.
+const TACH=H.CARD.rotor.rpm/510;
 const panel={gauges:[
- {kind:'dualTach',max:120,arcs:[[60,70,'yellow'],[97,104,'green'],[104,110,'yellow']],title:'Motor og rotor, procent'},
  {kind:'asi',max:120,step:20,arcs:[[0,102,'green']],red:102,title:'Fart gennem luften, knob'},
  {kind:'attitude',title:'Kunstig horisont'},
- {kind:'altimeter',title:'Højde, fod'},
+ {kind:'dualTach',max:120,scale:TACH,arcs:[[60,70,'yellow'],[97,104,'green'],[104,110,'yellow']],title:'Motor og rotor, procent'},
  {kind:'vsi',max:2,title:'Stig og synk, 100 fod i minuttet'},
+ {kind:'altimeter',title:'Højde, fod'},
  {kind:'heading',title:'Kurs'},
  {kind:'manifold',min:10,max:30,arcs:[[15,23.5,'green'],[23.5,25.4,'yellow']],red:25.4,title:'Manifold-tryk, tommer kviksølv'}],
  lights:[
-  {label:'LOW RPM',tone:'red',title:'Rotoren drejer for langsomt',when:h=>h.rotor<.97&&h.collective>.05&&!h.crashed},
+  {label:'LOW RPM',tone:'red',title:'Rotoren drejer for langsomt',when:h=>h.rotor*TACH<.97&&h.collective>.05&&!h.crashed},
   {label:'CLUTCH',title:'Koblingen strammer remmene',when:h=>h.clutch},
   {label:'STARTER',title:'Starteren kører',when:h=>h.starting},
   {label:'ALT',title:'Generatoren lader ikke',when:h=>!h.engine||h.engineRpm<.5},

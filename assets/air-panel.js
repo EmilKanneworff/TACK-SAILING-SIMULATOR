@@ -66,7 +66,7 @@ const KINDS={
  // Two needles on one dial, engine and rotor, in per cent: joined in flight,
  // split when the engine stops and the rotor turns on by itself.
  dualTach:{label:'RPM',tau:.15,
-  value:h=>[clamp((h.engineRpm??h.rotor)*100,0,120),clamp(h.rotor*100,0,120)],
+  value:(h,g)=>[clamp((h.engineRpm??h.rotor)*100*(g.scale||1),0,120),clamp(h.rotor*100*(g.scale||1),0,120)],
   angle:(g,v)=>-135+clamp(v,0,g.max)/g.max*270,
   face(g,ctx,R){arcs(g,ctx,R);scale(g,ctx,R,0,g.max,20,10);label(ctx,R,'ENG',.3,.1,-.22);label(ctx,R,'ROTOR',.3,.1,.26);label(ctx,R,'%',.55,.1);},
   hands(g,ctx,R){needle(ctx,R,this.angle(g,g.v[0]),.82,R*.045,C.white);needle(ctx,R,this.angle(g,g.v[1]),.62,R*.06,C.yellow);}},
@@ -149,7 +149,7 @@ function create(host,spec){
    if(size!==panel.size){panel.size=size;for(const g of gauges)layout(g,size);}},
   draw(h,dt,now){
    panel.fit();
-   for(const g of gauges){ease(g,g.k.value(h),dt);}
+   for(const g of gauges){ease(g,g.k.value(h,g),dt);}
    // Needles are painted at most thirty times a second.
    if(now-panel.last<33)return;panel.last=now;
    for(const g of gauges)paint(g);
