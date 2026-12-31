@@ -22,9 +22,11 @@
  *   (index.html). Without it a keelboat starts at .45.
  *
  * A card may also bring what is heard and seen of her, in the form those files
- * use: near (sea-audio.js), hull (hull-audio.js), rig (sail-audio.js)
- * and upright, in degrees (helm-view.js). The boats that came
- * before the card still keep theirs in those files.
+ * use: near (sea-audio.js), hull (hull-audio.js), rig (sail-audio.js),
+ * upright, in degrees (helm-view.js), shake and nod (engine-shake.js), camera
+ * (craft-camera.js) and guests (guests.js, each seat as the arguments of its
+ * seat(): x, y, z, face, floor). The boats that came before the card still
+ * keep theirs in those files (owner, 30 Dec: scaling change 2).
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -232,7 +234,18 @@ const CARDS={
   mark:400,
   skin:{name:'laminate',mu:.9,e:1},
   near:24,
-  hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1}
+  hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1},
+  shake:{shift:.0030,roll:.0011,kick:.006,order:.75,idle:600,fast:1600},nod:.004,
+  camera:{
+   dip:.07,
+   chase:{back:28,side:8,up:8.5,look:[8,-2.2],grow:.15},
+   top:{up:55,grow:.40,back:30,look:-3},
+   side:{out:28,up:3.6,ahead:2,look:1.9,grow:.10},
+   // At the skipper's eyes on the flybridge, over the screen and the bow.
+   aboard:{eye:[-.95,4.95,.35],look:[10,2.4,0],fov:68}
+  },
+  // Beside the skipper's bench on the flybridge, the fighting chair and the lid aft.
+  guests:{max:3,seats:[[.20,3.74,-.35,0,3.19],[-5.85,1.27,0,2,.55],[-.55,3.72,1.45,-1,3.19]],dog:[-4.6,.57,.9]}
  },
  wakeboard:{
   // Her own simulation at rest with empty tanks: the keel .36 m under.
