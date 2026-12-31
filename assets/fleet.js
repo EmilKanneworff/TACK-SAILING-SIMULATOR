@@ -81,7 +81,7 @@ const SLOW_MS=12,LEAST_STEPS=4;
 class Fleet {
  constructor(bridge,send){
   this.bridge=bridge;this.send=send;this.players=[];this.boats=new Map();this.actors=new Map();
-  this.silhouettes=new Map();this.views=new Map();this.inputSeq=0;this.lastSnapshot=-1;this.pending=[];this.history=[];this.replayedAt=-Infinity;this.replayMs=0;this.sails=new SailMemory();
+  this.silhouettes=new Map();this.lites=new Map();this.views=new Map();this.inputSeq=0;this.lastSnapshot=-1;this.pending=[];this.history=[];this.replayedAt=-Infinity;this.replayMs=0;this.sails=new SailMemory();
  }
  joined(room,players){
   if(this.session!==room.session)this.clear();
@@ -97,6 +97,7 @@ class Fleet {
    if(players.some(p=>p.id===id))continue;
    this.boats.delete(id);this.views.delete(id);this.actors.get(id)?.disposeBoat();this.actors.delete(id);
    if(this.silhouettes.has(id))this.dropSilhouette(id);
+   this.dropLite(id);
   }
   if(phase==='lobby'&&this.inWorld){
    this.resetWorld();
@@ -261,14 +262,90 @@ class Fleet {
   }
   this.silhouettes.delete(id);
  }
- drawSilhouette(scene,id,s,view,bodyPose,fraction,distance){
-  let silhouette=this.silhouettes.get(id);
+ dropLite(id){
+  const lite=this.lites.get(id);if(!lite)return;
+  lite.root.removeFromParent();
+  for(const mesh of lite.meshes)mesh.geometry.dispose();
+  if(lite.nameplate){lite.nameplate.material.map.dispose();lite.nameplate.material.dispose();}
+  this.lites.delete(id);
+ }
+ // The boat as she is drawn in full, baked into a few coloured meshes: hull and
+ // gear, what turns with the boom, the sails, and the sailors, who change side
+ // with the tack. It costs a few draw calls where the whole boat costs many,
+ // needs no posing and leaves no water of its own. Any boat bakes the same way.
+ bake(scene,actor){
+  const T=scene.T,hull=actor.hull,pivot=actor.boomPivot,at=pivot?.position??new T.Vector3();
+  const shown=hull.visible;hull.visible=true;hull.updateWorldMatrix(true,true);
+  const fromHull=new T.Matrix4().copy(hull.matrixWorld).invert(),fromBoom=new T.Matrix4();
+  if(pivot)fromBoom.makeTranslation(at).multiply(new T.Matrix4().copy(pivot.matrixWorld).invert());
+  const parts={fixed:[],boom:[],sails:[],crew:[]},point=new T.Vector3(),local=new T.Matrix4();
+  const within=(object,group)=>{for(let o=object;o&&o!==hull;o=o.parent)if(o===group)return true;return false;};
+  hull.traverseVisible(o=>{
+   const material=Array.isArray(o.material)?o.material[0]:o.material;
+   if(!o.isMesh||o.isInstancedMesh||o.name==='mirror-lid'||!material?.color||material.visible===false||material.colorWrite===false||material.transparent&&material.opacity<.5)return;
+   const part=pivot&&within(o,pivot)?'boom':within(o,actor.sailor)?'crew':o.userData.grid?'sails':'fixed';
+   const position=o.geometry.getAttribute('position'),index=o.geometry.index;if(!position)return;
+   const painted=material.vertexColors&&o.geometry.getAttribute('color');
+   local.multiplyMatrices(part==='boom'?fromBoom:fromHull,o.matrixWorld);
+   const count=index?index.count:position.count,flip=local.determinant()<0,out=parts[part];
+   for(let i=0;i<count;i++){
+    const turned=flip&&i%3?i+(i%3===1?1:-1):i,v=index?index.getX(turned):turned;
+    point.fromBufferAttribute(position,v).applyMatrix4(local);
+    const {r,g,b}=material.color;
+    out.push(point.x,point.y,point.z,painted?r*painted.getX(v):r,painted?g*painted.getY(v):g,painted?b*painted.getZ(v):b);
+   }
+  });
+  hull.visible=shown;
+  this.liteMaterial??=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  // Sailcloth lets the light through.
+  this.liteCloth??=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:'#4a4a4a'});
+  const root=new T.Group(),body=new T.Group(),boom=new T.Group(),sails=new T.Group(),crew=new T.Group(),meshes=[];
+  const mesh=(values,parent,material)=>{
+   if(!values.length)return null;
+   const geometry=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(new Float32Array(values),6);
+   geometry.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0));
+   geometry.setAttribute('color',new T.InterleavedBufferAttribute(buffer,3,3));
+   geometry.computeVertexNormals();
+   const made=scene.mesh(geometry,material,parent);meshes.push(made);return made;
+  };
+  mesh(parts.fixed,body,this.liteMaterial);mesh(parts.crew,crew,this.liteMaterial);
+  mesh(parts.boom,boom,this.liteMaterial)?.position.copy(at).negate();
+  const cloth=mesh(parts.sails,sails,this.liteCloth);cloth?.position.copy(at).negate();
+  body.position.copy(hull.position);boom.position.copy(at);sails.position.copy(at);
+  body.add(boom,sails,crew);root.add(body);scene.scene.add(root);
+  const angle=pivot?.rotation.y||0;
+  return {boatId:actor.boatId,look:actor.look,root,body,boom,sails,crew,meshes,angle};
+ }
+ // How many of the others are drawn in full. All of them, until the pictures
+ // come too far apart; then fewer, the farthest first, down to none.
+ pace(now,others){
+  if(this.full==null||this.full>others)this.full=others;
+  const gap=now-(this.paced??now);this.paced=now;
+  if(gap<=0||gap>250){this.slowFrom=now;return this.full;}
+  this.gap=this.gap==null?gap:this.gap+(gap-this.gap)*.06;
+  const limit=this.bridge.limit?.(),aim=Math.max(19,limit>0?1150/limit:0);
+  if(now-(this.judged??=now)>700){
+   this.judged=now;
+   if(this.gap>aim&&this.full>0){this.full=Math.max(0,this.full-(this.gap>aim*1.4?3:1));this.shed=now;}
+   // Tried again only now and then, or she would go to and fro.
+   else if(this.gap<aim-1.5&&this.full<others&&now-(this.shed??0)>15000)this.full++;
+  }
+  return this.full;
+ }
+ drawSilhouette(scene,id,s,view,bodyPose,fraction,distance,lite){
+  let silhouette=lite||this.silhouettes.get(id);
   if(!silhouette){silhouette=scene.createBoatSilhouette(s.boatId);this.silhouettes.set(id,silhouette);}
   silhouette.root.visible=true;
   silhouette.root.position.set(bodyPose.x,bodyPose.heave,-bodyPose.y);
   silhouette.root.rotation.y=view?view.from.theta+P.wrap(view.to.theta-view.from.theta)*fraction:s.theta;
   silhouette.body.rotation.set(bodyPose.heel,0,bodyPose.pitch||0,'ZXY');
   silhouette.boom.rotation.y=bodyPose.boom||0;
+  if(lite){
+   // On the other tack the baked sails and sailors are mirrored.
+   const angle=bodyPose.boom||0,same=(Math.sign(angle)||1)===(Math.sign(lite.angle)||1)?1:-1;
+   lite.sails.scale.z=lite.crew.scale.z=same;
+   lite.sails.rotation.y=angle-same*lite.angle;
+  }
   if(distance<460&&!silhouette.nameplate){
    silhouette.nameplate=this.makeNameplate(scene,id,s.boatId);silhouette.body.add(silhouette.nameplate);
   }
@@ -285,6 +362,8 @@ class Fleet {
   const crowded=byDistance.length>=CROWD.others;
   this.asked=this.built=false;
   const nearest=new Set(byDistance.filter(([,d],i)=>i<CROWD.full||d<CROWD.near).map(([id])=>id));
+  // With a budget (the computer boats), only so many are drawn in full.
+  const full=this.budget?new Set(byDistance.slice(0,this.pace(now,byDistance.length)).map(([id])=>id)):null;
   // Nearest first, so she is the one built and warmed when only one may be.
   for(const [id] of byDistance){
    const s=this.boats.get(id);
@@ -308,7 +387,19 @@ class Fleet {
     continue;
    }
    const stand=()=>this.drawSilhouette(scene,id,s,view,bodyPose,fraction,distance);
+   let lite=this.lites.get(id);
+   if(lite&&(lite.boatId!==s.boatId||lite.look!==lookOf(id)||lite.root.parent!==scene.scene)){this.dropLite(id);lite=null;}
+   if(lite)lite.root.visible=false;
    if(!showDetail){stand();continue;}
+   // Over the budget she is shown baked, once she has been drawn in full.
+   if(full&&!full.has(id)&&actor?.lastDetailAt){
+    if(!lite){lite=this.bake(scene,actor);this.lites.set(id,lite);}
+    // Hidden, she need not be worked through either.
+    actor.boatRoot.visible=actor.hull.visible=actor.boatRoot.matrixWorldAutoUpdate=false;
+    const shown=this.silhouettes.get(id);if(shown)shown.root.visible=false;
+    this.drawSilhouette(scene,id,s,view,bodyPose,fraction,distance,lite);
+    continue;
+   }
    if(!actor){
     // Building a boat is the heaviest thing a picture can hold: one in each,
     // nearest first, and her silhouette sails for the others meanwhile.
@@ -349,7 +440,7 @@ class Fleet {
    // Her silhouette sails for her until the graphics card is ready for her. The
    // water has had its say first, for it changes her materials.
    if(!this.drawable(scene,actor)){actor.boatRoot.visible=actor.hull.visible=false;stand();continue;}
-   actor.boatRoot.visible=actor.hull.visible=true;
+   actor.boatRoot.visible=actor.hull.visible=actor.boatRoot.matrixWorldAutoUpdate=true;
    const shown=this.silhouettes.get(id);if(shown)shown.root.visible=false;
   }
   // The others who fly, drawn where they say they are.
@@ -377,6 +468,8 @@ class Fleet {
   this.actors.clear();
   for(const id of this.silhouettes.keys())this.dropSilhouette(id);
   globalThis.TackAirMode?.others?.(null,null,0);
+  for(const id of this.lites.keys())this.dropLite(id);
+  this.full=this.gap=this.paced=this.judged=this.shed=null;
   this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;this.waiting=null;
   this.inWorld=false;this.synced=false;this.lastInput=-Infinity;this.serial=null;this.serverTime=0;this.sails.clear();this.bridge.lee?.(null);
  }

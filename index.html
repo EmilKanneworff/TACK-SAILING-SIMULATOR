@@ -6849,6 +6849,9 @@ global.SailingScene=SailingScene;
 <script src="assets/simulation/runtime.js"></script>
 <script src="assets/live-protocol.js"></script>
 <script src="assets/fleet.js"></script>
+<script src="assets/rival-helm.js"></script>
+<script src="assets/rivals.js"></script>
+<script src="assets/rival-view.js"></script>
 <script src="assets/direct-link.js"></script>
 <script src="assets/lobby.js"></script>
 <script src="assets/boat-comparison.js"></script>
@@ -7063,7 +7066,7 @@ window.addEventListener('error',e=>{
 });
 window.addEventListener('unhandledrejection',e=>survive(e.reason));
 
-const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet;return fleet?.inWorld?fleet.boats:null;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
+const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet;return fleet?.inWorld?fleet.boats:globalThis.TackRivalView?.fleet?.boats??null;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,tellView=null,launch=null,walker=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
@@ -7231,7 +7234,9 @@ function selectedCourse(settings=env){
     const {x,y}=R.safeLocation(model.spawn,B.get(settings.boatId),model.spawn.theta);
     model.spawn={...model.spawn,x,y};
   }
-  return new SailingCourse(settings,'course',settings.courseType,model);
+  // Alone against computer boats the line is laid for all who start.
+  const starters=settings.starters??(globalThis.FriVindLobby?.fleet?.session?undefined:globalThis.TackRivalView?.starters?.(settings.boatId));
+  return new SailingCourse({...settings,starters},'course',settings.courseType,model);
 }
 function trimAtLaunch(spawn,model,wind){
   if(wind.speed<.65)return spawn;
@@ -7353,7 +7358,7 @@ function drawStartLocationMarker(map){
 function reset(which=mode,preparedCourse,at){
   cancelRecoveryWatchdog();lastNetworkCorrection=null;networkView.x=networkView.y=networkView.theta=0;spinCommand=false;crewRequest=null;resetRigControls();recoveryNotice=null;focusPaused=false;resumeRecoveryOnFocus=false;toggleTelemetry(false);
   
-  speedReadout=null;
+  speedReadout=null;globalThis.TackRivalView?.stop();
   const fleet=globalThis.FriVindLobby?.fleet;
   if(!fleet?.inWorld)delete env.courseScaleBoatId;
   if(!fleet?.inWorld)env.crewPose=2;
@@ -7514,6 +7519,8 @@ function beginRace(){
     return;
   }
   const now=performance.now();course.beginCountdown(now,state);lastFrame=now;
+  // Alone on the course: the computer boats join.
+  if(!globalThis.FriVindLobby?.fleet?.inWorld)globalThis.TackRivalView?.start({scene:()=>world,env:()=>liveEnv(),state:()=>state,lee:sails=>{env.lee=sails;},limit:()=>personal.fpsLimit},course);
   syncPause();updateUI();$('sea').focus({preventScroll:true});audio.start();toast('30 sekunder til start · manøvrér frit, og hold hele skroget bag linjen.',5);
 }
 function raceEvents(events){for(const event of (Array.isArray(events)?events:events?[events]:[])){
@@ -7522,7 +7529,8 @@ function raceEvents(events){for(const event of (Array.isArray(events)?events:eve
 }}
 function finishRace(){
   const fleet=globalThis.FriVindLobby?.fleet;
-  if(!fleet?.inWorld)setPause(true);
+  // The computer boats sail on to the finish, and get their times.
+  if(!fleet?.inWorld&&!globalThis.TackRivalView?.racing)setPause(true);
   $('raceAgain').hidden=!!fleet?.inWorld;
   $('finishFree').textContent=fleet?.inWorld?'Til lobby':'Fri sejlads';
   $('finish').hidden=false;$('finishTime').textContent=timeText(course.time);$('finishBest').textContent=timeText(course.previousBest);
@@ -7531,7 +7539,7 @@ function finishRace(){
 }
 // Boats are ranked by the course they have left, or by time once in goal.
 function raceStandings(){
-  const fleet=globalThis.FriVindLobby?.fleet,races=fleet?.inWorld&&fleet.races,route=course.route;
+  const shared=globalThis.FriVindLobby?.fleet,fleet=shared?.inWorld?shared:globalThis.TackRivalView?.crowd,races=fleet?.races,route=course.route;
   if(!races||!route?.length)return [];
   const legs=route.map((at,i)=>i+1<route.length?Math.hypot(route[i+1].x-at.x,route[i+1].y-at.y):0);
   const rows=fleet.players.flatMap(player=>{
@@ -8396,7 +8404,7 @@ const boatWater=new globalThis.SailingBoatWater.BoatWater({depth:globalThis.Sail
 // The buoys of the course lie in the water she sails in.
 function waters(){
   const fleet=globalThis.FriVindLobby?.fleet;
-  boatWater.main=state;boatWater.peers=fleet?.inWorld?[...fleet.boats.values()]:[];boatWater.pads=state.gear?.tube?.pads??null;
+  boatWater.main=state;boatWater.peers=fleet?.inWorld?[...fleet.boats.values()]:globalThis.TackRivalView?.peers??[];boatWater.pads=state.gear?.tube?.pads??null;
   return mode==='course'&&course?.model?{...env,marks:course.model.buoys,boatWater}:{...env,boatWater};
 }
 const airGame={get state(){return state;},env:()=>waters(),bottom:box=>standsAtBottom(box)};
@@ -8423,6 +8431,7 @@ function fixedStep(stepNowMs=performance.now()){
   if(state.recovering||previous.recovering)sheetTarget=state.sheet;
   else if(control.trimKey)sheetTarget=state.sheetWish??state.sheet;
   if(!live?.fleet?.inWorld)raceEvents(course.update(previous,state,Sim.fixedDt,{nowMs:stepNowMs,discontinuity:!!(state.recovering||previous.recovering||state.capsized||previous.capsized)}));
+  globalThis.TackRivalView?.step();
   synchronizeRecovery(performance.now());
   if(state.ground?.contact&&!previous.ground?.contact&&!state.tow){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
   if(!state.recovering&&!state.capsized&&state.time-lastTrack>.35){track.push({x:state.x,y:state.y,t:state.time,time:state.time});lastTrack=state.time;if(track.length>600)track.shift();}
@@ -8549,7 +8558,7 @@ function frame(now){
   if(receivedWeather&&!globalThis.FriVindLobby?.fleet?.session){Object.assign(env,localWeather);receivedWeather=false;syncSettings();}
   // Alone, nothing moves while the loading screen is up.
   const loading=graphicsUnavailable?globalThis.TackLoader.done():globalThis.TackLoader.watch(started+'|'+state.boatId,!!launch?.on);
-  const active=started&&!(loading&&!multiplayer)&&!paused&&!modalPaused&&(!graphicsUnavailable||multiplayer)&&(!course.finished||multiplayer)&&(!multiplayer||globalThis.FriVindLobby.fleet.ready());
+  const active=started&&!(loading&&!multiplayer)&&!paused&&!modalPaused&&(!graphicsUnavailable||multiplayer)&&(!course.finished||multiplayer||!!globalThis.TackRivalView?.racing)&&(!multiplayer||globalThis.FriVindLobby.fleet.ready());
   if(!active||graphicsUnavailable)updateRenderBudget(0,false);
   // Freeze the solo race clock over a pause, including a hidden browser tab.
   const fleet=globalThis.FriVindLobby?.fleet;
@@ -8601,16 +8610,16 @@ function frame(now){
     world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);
     // The old level is drawn until the next one's programs are built.
     const level=globalThis.TackShaderAhead.level(world,effectiveQuality);world.setGraphicsProfile(level);world.setCpuDetail(cpuDetail);
-    globalThis.FriVindLobby?.render(renderDt);
+    globalThis.FriVindLobby?.render(renderDt);globalThis.TackRivalView?.render(renderDt);
     launch.draw(world,render);(world.afoot=walker).frame(world,render,renderDt,active);
-    if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
+    if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[]),...(globalThis.TackRivalView?.fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     if(loading)globalThis.TackLoader.before(world);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:level,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
     if(auto)autoLevel.drawMs+=performance.now()-renderStart;
     if(loading)globalThis.TackLoader.drawn(world);
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
     if(started&&raceMap&&!$('courseCard').hidden&&!mapPlace.folded&&!tellView?.open&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=chartInterval)){
-      raceMap.remoteBoats=fleet?.mapBoats()||[];
+      raceMap.remoteBoats=globalThis.TackRivalView?.fleet?.mapBoats()||fleet?.mapBoats()||[];
       const mapDt=raceMap.lastRenderAt?Math.min(.12,(now-raceMap.lastRenderAt)/1000):renderDt;
       raceMap.lastRenderAt=now;raceMap.update(render,weather,course,track,mapDt);
     }
