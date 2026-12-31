@@ -104,6 +104,30 @@ er skrevet til Øresund alene. Gør den til et felt i kortets data, før kort nu
 
 Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-land-cover.cjs`; havne: `scripts/extract-harbours.cjs`.
 
+## Sådan får en havn kystdele
+
+En havn i fuld størrelse (`scale` 1) får dem selv ud fra sine data, på alle grafikniveauer undtagen Lav:
+
+- Stenmoler (`docks` med sten) får sten på skråningen med tang i vandkanten, skum og enkelte måger.
+- Træbroer (`docks` uden sten, mindst 15 m) får stige og redningskrans yderst, klamper langs siderne og et skilt ved land.
+- Fortøjede både ved broer og pæle (`piles`) får liner (kun High og Ultra).
+- Stenskråninger langs kysten skrives som linjer i spilmeter: `BANKS` i `assets/simulation/contact.js`, eller `banks` på
+  havnen i kortets data: `[{grass:true,line:[[x,y],...]}]`. `grass` giver strandgræs bagved. Båden mærker dem.
+
+Delene holder sig selv fra land, fra moler tegnet som et lukket dæk og fra hinanden: ingen sten på kajer, ingen stige
+uden frit vand. Ser en havn alligevel forkert ud, så sæt `shoreParts:false` på havnen i kortets data.
+
+Koden: `TackShoreParts` nederst i `assets/harbour-close.js`. Læg nye småting i `layout` og tegn dem som en af de
+fem samlede meshes. Test: `tests/shore-parts.test.js`.
+
+Det, som kun ét sted har, står som data i `SHORE` i `assets/harbour-close.js`
+(eller `port.shore`): `boats`, `lots` (bart sand med tømmer), `beaches`
+(to punkter: ral, tang, joller, skure, flag) og `promenades` (to punkter: pæle
+og gule pullerter). Strand og promenade finder selv vandkanten.
+
+Ringe og numre males kun på kajer: aldrig på en mole (stendæk) og aldrig nede i
+jorden (tests/quay-marks.test.js).
+
 ## Sådan får et område veje
 
 `assets/roads.js` lægger alle byers veje, fortov, kantsten og parkeringspladser i husenes mesh

@@ -1127,7 +1127,8 @@
    const cars=[],grown=planted.length;
    notes={openings:[],roofs:[],hulls:[],cars};furnish(T,nothing,port,quays,heightAt);notes=null;planted.length=grown;
    return {openings:drawnClose.openings,roofs:drawnClose.roofs,boats,cars:cars.map(c=>({...c,colour:carColour(c.seed)})),quays,bollards:world.mooringsOf(port.id).filter(m=>m.what==='bollard'),
-    deck,cx,cy,town,tyres:port.id==='faaborg-havn',landing:g.TackFerryLanding?.of(port),rim:fair,writer:()=>writer(T),material:shared,CELL};
+    deck,cx,cy,town,piles:(port.piles||[]).map(([x,y])=>[cx+x,-(cy+y)]),
+    jetties:port.docks.filter(d=>!d[1]&&!d[4]).flatMap(([,,path,width=.85])=>path.slice(1).map(([x,y],i)=>[path[i][0],-path[i][1],x,-y,width/2])),tyres:port.id==='faaborg-havn',landing:g.TackFerryLanding?.of(port),rim:fair,writer:()=>writer(T),material:shared,CELL};
   };
   return {parts,middle,small,streets,trees,close,details,solid:parts[1]};
  }
