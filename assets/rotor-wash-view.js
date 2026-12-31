@@ -81,18 +81,18 @@ const fragment=common+`
   uniform vec4 trailEnds;uniform vec2 trailAt;
   vec2 trailRuffle(vec2 p,float away,out float dark){
     dark=0.;
-    vec2 a=trailEnds.xy,line=trailEnds.zw-a;float long=length(line);if(long<2.||away>320.)return vec2(0.);
-    vec2 f=line/long,side=vec2(-f.y,f.x),d=p-a;float along=dot(d,f),aside=dot(d,side);
-    if(along<0.||along>long||abs(aside)>9.)return vec2(0.);
+    vec2 a=trailEnds.xy,line=trailEnds.zw-a;float len=length(line);if(len<2.||away>320.)return vec2(0.);
+    vec2 f=line/len,side=vec2(-f.y,f.x),d=p-a;float along=dot(d,f),aside=dot(d,side);
+    if(along<0.||along>len||abs(aside)>9.)return vec2(0.);
     // Older water has spread wider and lies flatter.
-    float old=1.-along/long,half_=1.3+2.2*old;
+    float old=1.-along/len,half_=1.3+2.2*old;
     vec4 torn=tornWater(vec2(along,aside*1.6),3.1,0.);
     float across=(aside+.6*half_*torn.y)/half_;
-    float w=trailAt.x*smoothstep(0.,14.,along)*(1.-smoothstep(long-5.,long,along))*(1.-.45*old)*exp(-across*across);
+    float w=trailAt.x*smoothstep(0.,14.,along)*(1.-smoothstep(len-5.,len,along))*(1.-.45*old)*exp(-across*across);
     if(w<=.004)return vec2(0.);
     vec2 q=vec2(along*1.1-trailAt.y*1.5,aside*2.8);
     vec2 paw=wavelets2(q,-.2).xy+.6*wavelets2(q.yx*2.2,-.3).xy;
-    dark=clamp(w*(1.3+.35*torn.x),0.,1.);
+    dark=clamp(w*(1.7+.35*torn.x),0.,1.);
     return (f*paw.x+side*paw.y)*.5*w*(1.-smoothstep(60.,150.,away));
   }
   vec2 jetRuffle(vec2 p,float away,out float dark){

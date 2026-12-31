@@ -81,7 +81,10 @@ function leave(id,s){
  const x=s.x-4*s.cos,y=s.y-4*s.sin;
  let t=trails.get(id);
  if(!t||Math.abs(s.time-t.made)>1||Math.hypot(x-t.bx,y-t.by)>15)trails.set(id,t={ax:x,ay:y,level:0});
- t.bx=x;t.by=y;t.made=s.time;t.level=s.strength;
+ // As plain as it was at its plainest: her last faint blow as she lifts must
+ // not wipe out what the run left.
+ t.level=Math.max(Math.min(1,1.7*s.strength),t.level-.05*Math.max(0,s.time-(t.made??s.time)));
+ t.bx=x;t.by=y;t.made=s.time;
  const long=Math.hypot(t.bx-t.ax,t.by-t.ay);
  if(long>TRAIL){t.ax=t.bx+(t.ax-t.bx)*TRAIL/long;t.ay=t.by+(t.ay-t.by)*TRAIL/long;}
 }

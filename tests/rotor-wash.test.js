@@ -109,6 +109,9 @@ test('a craft under way leaves a ruffled strip that stays on the water and lies 
   W.clear();
   const at = (x, time, agl = 1.8) => W.prop('p', { x, y: 0, agl, thrust: 2300, radius: 1, speed: 20, heading: 0, time });
   for (let i = 0; i <= 50; i++) at(i * 2, 10 + i * .1);
+  const full = W.trail(15).strength;
+  at(101, 15.05, 3.8);
+  assert.ok(W.trail(15.05).strength > .95 * full, 'a last faint blow as she lifts leaves the strip plain');
   const t = W.trail(15);
   assert.ok(t && t.strength > .3 && t.bx - t.ax > 50 && t.bx - t.ax <= 70.001, 'a long strip astern');
   assert.equal(at(102, 15.1, 8), null, 'gone up, she blows no more');
