@@ -450,6 +450,10 @@
   butik:{gap:[3.2,5],w:[2.2,1.8,.5]},hal:{gap:[6,0],w:[1.6,.6,-1.1]},
   skur:{gap:[0,0],w:null},blind:{gap:[0,0],w:null}
  };
+ // Sheds and the smallest houses: among the others from afar the cheap simple
+ // house is enough for them; close to they are built in full like the rest.
+ const SLIGHT=130;
+ const slight=(r,parts)=>!!r.k&&(!KINDS[r.k].w||parts.reduce((sum,v,k)=>k%4===2?sum+v*parts[k+1]:sum,0)<SLIGHT);
  const along=(n,from=0,to=1)=>Array.from({length:n},(_,i)=>Math.round((from+(to-from)*(i+.5)/n)*1000)/1000);
  // The guessed openings, wing by wing, from the boxes the game builds.
  function rules(house,boxes,angle,eaves){
@@ -566,6 +570,6 @@
   mesh.name='Huse tæt på';mesh.castShadow=shown[0].castShadow;mesh.receiveShadow=shown[0].receiveShadow;
   mesh.layers.mask=simple.layers.mask;group.add(mesh);
  }
- g.TackHouseParts={house,parts,near,unpack,rules,KINDS,REACH:110};
+ g.TackHouseParts={house,parts,near,unpack,rules,slight,KINDS,REACH:110};
  if(typeof module!=='undefined'&&module.exports)module.exports=g.TackHouseParts;
 })(typeof globalThis!=='undefined'?globalThis:this);
