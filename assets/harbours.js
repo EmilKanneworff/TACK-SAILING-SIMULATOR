@@ -171,6 +171,7 @@
    const main=batch(group,unit,list.length,'Havnekant og bygninger');
    for(const args of list)put(main,...args);
    main.computeBoundingSphere();
+   const asleep=g.TackHarbourModel.sleeping(T,port);if(asleep)group.add(asleep);
    const trim=batch(group,unit,Math.min(460,details.length),'Pæle, vinduer og fortøjede både');
    trim.instanceMatrix.setUsage(T.DynamicDrawUsage);
    const nearby=[];
