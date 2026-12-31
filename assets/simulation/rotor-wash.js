@@ -37,6 +37,9 @@ let best=null;
 // The blast of propellers over the water: drawn on the surface only, so kept
 // apart from the rotors. Nothing here reaches the wind or a hull.
 const jets=new Map();
+// What a running craft's propeller leaves ruffled on the water behind her: a
+// straight strip that stays where it was made and lies down in a few seconds.
+const trails=new Map(),TRAIL=70,LIES=9;
 
 /* A rotor's place and load, told each physics step. agl is the height of the
  * rotor disc over the water, thrust in N, collective 0..1, mass in kg, speed
@@ -55,7 +58,7 @@ function set(id,{x,y,agl,thrust,collective=0,mass=0,speed=0,heading=0,radius,tim
  sources.set(id,s);
  return s;
 }
-function clear(id){if(id===undefined){sources.clear();jets.clear();}else{sources.delete(id);jets.delete(id);}}
+function clear(id){if(id===undefined){sources.clear();jets.clear();trails.clear();}else{sources.delete(id);jets.delete(id);trails.delete(id);}}
 
 /* A propeller's place and pull, told each picture or step. x,y is the hub,
  * agl its height over the water, thrust in N, radius of the disc in m, speed
@@ -70,7 +73,28 @@ function prop(id,{x,y,agl,thrust,radius,speed=0,heading=0,pitch=0,time,water=tru
  if(!(strength>.01)){jets.delete(id);return null;}
  const s={x,y,agl:Math.max(0,agl),cos:Math.cos(heading),sin:Math.sin(heading),drop:Math.sin(pitch),radius,excess,strength,length:clamp(6+.7*excess,8,30),time};
  jets.set(id,s);
+ if(v>6&&strength>.15)leave(id,s);
  return s;
+}
+// The strip's far end follows her, a few metres astern of the hub.
+function leave(id,s){
+ const x=s.x-4*s.cos,y=s.y-4*s.sin;
+ let t=trails.get(id);
+ if(!t||Math.abs(s.time-t.made)>1||Math.hypot(x-t.bx,y-t.by)>15)trails.set(id,t={ax:x,ay:y,level:0});
+ t.bx=x;t.by=y;t.made=s.time;t.level=s.strength;
+ const long=Math.hypot(t.bx-t.ax,t.by-t.ay);
+ if(long>TRAIL){t.ax=t.bx+(t.ax-t.bx)*TRAIL/long;t.ay=t.by+(t.ay-t.by)*TRAIL/long;}
+}
+// The plainest strip still on the water at this time, or null.
+function trail(time){
+ let most=null,best=0;
+ for(const [id,t] of trails){
+  const age=time-t.made;
+  if(age>=LIES||age<-STALE){trails.delete(id);continue;}
+  const strength=t.level*(1-smooth(1,LIES,age));
+  if(strength>best){best=strength;most={ax:t.ax,ay:t.ay,bx:t.bx,by:t.by,strength};}
+ }
+ return most;
 }
 // The strongest propeller still being told of at this time, or null.
 function jet(time){
@@ -158,5 +182,5 @@ function join(under,time){
  return read;
 }
 
-root.TackRotorWash={set,clear,live,prop,jet,blast,jets,wind,feel,join,place,profile,pulse,sources,PEAK,RIPPLES,DENT,STALE};
+root.TackRotorWash={set,clear,live,prop,jet,trail,blast,jets,wind,feel,join,place,profile,pulse,sources,PEAK,RIPPLES,DENT,STALE};
 });

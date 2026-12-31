@@ -104,3 +104,17 @@ test('a propeller low over the water blows on the surface astern, and on nothing
   W.clear('p');
   assert.equal(W.jet(10), null);
 });
+
+test('a craft under way leaves a ruffled strip that stays on the water and lies down', () => {
+  W.clear();
+  const at = (x, time, agl = 1.8) => W.prop('p', { x, y: 0, agl, thrust: 2300, radius: 1, speed: 20, heading: 0, time });
+  for (let i = 0; i <= 50; i++) at(i * 2, 10 + i * .1);
+  const t = W.trail(15);
+  assert.ok(t && t.strength > .3 && t.bx - t.ax > 50 && t.bx - t.ax <= 70.001, 'a long strip astern');
+  assert.equal(at(102, 15.1, 8), null, 'gone up, she blows no more');
+  const later = W.trail(19);
+  assert.equal(later.bx, t.bx, 'the strip stays where it was made');
+  assert.ok(later.strength < t.strength, 'and lies down');
+  assert.equal(W.trail(25), null);
+  at(0, 30); assert.ok(W.trail(30)); W.clear('p'); assert.equal(W.trail(30), null);
+});

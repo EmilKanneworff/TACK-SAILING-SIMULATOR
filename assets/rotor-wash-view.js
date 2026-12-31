@@ -13,7 +13,8 @@ const [[HIGH,LONG,SPEED],[HIGH2,LONG2,SPEED2]]=W.RIPPLES;
 // A propeller's: hub (x, z), length of the stream and its strength; the way
 // the nose points (x, z), the disc's radius and the time; hub height and drop.
 const uniforms=T=>({rotorAt:{value:new T.Vector4()},rotorWay:{value:new T.Vector4(1,0,0,0)},
-  jetAt:{value:new T.Vector4()},jetWay:{value:new T.Vector4(1,0,1,0)},jetAxis:{value:new T.Vector2()}});
+  jetAt:{value:new T.Vector4()},jetWay:{value:new T.Vector4(1,0,1,0)},jetAxis:{value:new T.Vector2()},
+  trailEnds:{value:new T.Vector4()},trailAt:{value:new T.Vector2()}});
 // The same pattern as the physics reads (place, profile and pulse).
 const common=`
 #ifdef TACK_ROTOR
@@ -76,6 +77,24 @@ const fragment=common+`
   // A propeller's blast on the water (the same wedge as TackRotorWash.blast):
   // short seas drawn out astern and racing that way, and the water darker.
   uniform vec4 jetAt,jetWay;uniform vec2 jetAxis;
+  // And the strip she has left: from where it began to its newest end.
+  uniform vec4 trailEnds;uniform vec2 trailAt;
+  vec2 trailRuffle(vec2 p,float away,out float dark){
+    dark=0.;
+    vec2 a=trailEnds.xy,line=trailEnds.zw-a;float long=length(line);if(long<2.||away>320.)return vec2(0.);
+    vec2 f=line/long,side=vec2(-f.y,f.x),d=p-a;float along=dot(d,f),aside=dot(d,side);
+    if(along<0.||along>long||abs(aside)>9.)return vec2(0.);
+    // Older water has spread wider and lies flatter.
+    float old=1.-along/long,half_=1.3+2.2*old;
+    vec4 torn=tornWater(vec2(along,aside*1.6),3.1,0.);
+    float across=(aside+.6*half_*torn.y)/half_;
+    float w=trailAt.x*smoothstep(0.,14.,along)*(1.-smoothstep(long-5.,long,along))*(1.-.45*old)*exp(-across*across);
+    if(w<=.004)return vec2(0.);
+    vec2 q=vec2(along*1.1-trailAt.y*1.5,aside*2.8);
+    vec2 paw=wavelets2(q,-.2).xy+.6*wavelets2(q.yx*2.2,-.3).xy;
+    dark=clamp(w*(1.3+.35*torn.x),0.,1.);
+    return (f*paw.x+side*paw.y)*.5*w*(1.-smoothstep(60.,150.,away));
+  }
   vec2 jetRuffle(vec2 p,float away,out float dark){
     dark=0.;
     vec2 d=p-jetAt.xy,f=jetWay.xy,side=vec2(-f.y,f.x);float back=-dot(d,f),r=jetWay.z;
@@ -114,11 +133,13 @@ function show(scene,state,env){
   // rotor first blows.
   const craft=root.TackAirMode,flying=craft?.active&&craft.state,near=flying&&(flying.card?.rotor||flying.card?.engine?.prop);
   const ready=!!near&&!scene.rotorTried;if(ready)scene.rotorTried=true;
-  const j=blow(scene,craft,flying,time);
-  if(!s?.water&&!j){if(!!scene.rotorSea!==ready){u.rotorAt.value.w=0;u.jetAt.value.w=0;scene.seaWithRotor(ready);}scene.rotorTime=null;return;}
+  const j=blow(scene,craft,flying,time),t=flying?W.trail(time):null;
+  if(!s?.water&&!j&&!t){if(!!scene.rotorSea!==ready){u.rotorAt.value.w=0;u.jetAt.value.w=0;u.trailAt.value.x=0;scene.seaWithRotor(ready);}scene.rotorTime=null;return;}
   if(!scene.rotorSea)scene.seaWithRotor(true);
   if(j){u.jetAt.value.set(j.x,-j.y,j.length,j.strength);u.jetWay.value.set(j.cos,-j.sin,j.radius,time%600);u.jetAxis.value.set(j.agl,j.drop);}
   else u.jetAt.value.w=0;
+  if(t){u.trailEnds.value.set(t.ax,-t.ay,t.bx,-t.by);u.trailAt.value.set(t.strength,time%600);}
+  else u.trailAt.value.x=0;
   if(!s?.water){u.rotorAt.value.w=0;scene.rotorTime=null;return;}
   u.rotorAt.value.set(s.x,-s.y,s.radius,s.strength);u.rotorWay.value.set(s.cos,-s.sin,s.way,time%600);
   const dt=Math.max(0,Math.min(.06,time-(scene.rotorTime??time)));scene.rotorTime=time;
