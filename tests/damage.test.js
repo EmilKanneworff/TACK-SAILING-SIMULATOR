@@ -55,7 +55,7 @@ test('damage only gets worse; fire needs fuel, a hard blow and no water', () => 
   D.hit(wet, 3, { target: 'water' });
   assert.ok(!wet.fire);
   assert.ok(!D.create(sim.profiles.get('laser')).fuel);
-  for (let i = 0; i < 60 * 90; i++) D.step(d, 1 / 60);
+  for (let i = 0; i < 60 * 160; i++) D.step(d, 1 / 60);
   assert.equal(d.flood, 1);
   assert.ok(!d.fire, 'the sea puts the fire out');
 });
@@ -78,6 +78,14 @@ test('what becomes of her follows her class and weight', () => {
     [null, 'capsize', 'sink', 'flip', 'roll', 'sink', null]);
   assert.equal(D.airStage('seaplane', { speed: 30, crashed: true, target: 'water' }), 2);
   assert.equal(D.airStage('seaplane', { speed: 30, crashed: true, target: 'house' }), 3);
+  assert.equal(D.airStage('helicopter', { speed: 14, crashed: true, target: 'water' }), 2, 'a ditching mostly leaves her whole');
+});
+
+test('a holed boat stays up for minutes, not seconds', () => {
+  const d = D.create(sim.profiles.get('speedboat'));
+  D.hit(d, 2, { target: 'quay' });
+  for (let i = 0; i < 60 * 60; i++) D.step(d, 1 / 60);
+  assert.ok(d.flood > .3 && d.flood < .5, 'after a minute ' + d.flood);
 });
 
 test('wreckage stops at what is solid', () => {

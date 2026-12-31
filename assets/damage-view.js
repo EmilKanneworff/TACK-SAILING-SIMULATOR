@@ -26,6 +26,22 @@ function begin(scene,key,card,air){
  end();const T=scene.T;
  run={scene,key,card,air,d:D().create(card),parts:[],puffs:[],people:[],group:new T.Group(),n:0,prev:null,hole:null,camera:null,hidden:[],kept:[],bent:[],rig:null,fireAt:null,burst:0,world:null};
  scene.scene.add(run.group);
+ warm(scene);
+}
+// The drawing programs a wreck needs (the smoke and fire clouds, the splinters,
+// the hole, the fallen rig) are asked for when she is taken out, so the moment
+// of the blow does not stand still while the graphics card builds them. The
+// materials are kept, so that their programs stay.
+const warmed=new WeakSet();let warmKit=null;
+function warm(scene){
+ const Ahead=global.TackShaderAhead;if(!Ahead||warmed.has(scene)||!scene.renderer)return;warmed.add(scene);
+ const T=scene.T;
+ if(!warmKit){
+  const holder=new T.Group(),box=new T.BoxGeometry(.01,.01,.01);
+  const smoke=cloud(T,holder,T.NormalBlending),glow=cloud(T,holder,T.AdditiveBlending);
+  warmKit=[smoke.mesh,glow.mesh,...[new T.MeshLambertMaterial(),new T.MeshStandardMaterial(),new T.MeshBasicMaterial({side:T.DoubleSide})].map(m=>new T.Mesh(box,m))];
+ }
+ try{Ahead.compile(scene,warmKit);}catch(error){global.TackCrashLog?.record('contained',error,{part:'havari-forvarmning'});}
 }
 function end(){
  const r=run;run=null;if(!r)return;
@@ -129,17 +145,26 @@ function shatter(model,throwAt,most=30){
 const MAX_PUFFS=420,LOW_PUFFS=180;
 function cloud(T,parent,blending){
  const g=new T.BufferGeometry(),make=(name,n)=>{const a=new T.BufferAttribute(new Float32Array(MAX_PUFFS*n),n).setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);return a;};
- make('position',3);make('tint',4);make('size',1);g.setDrawRange(0,0);
- const material=new T.ShaderMaterial({transparent:true,depthWrite:false,blending,uniforms:{pixels:{value:700}},
-  vertexShader:`attribute vec4 tint;attribute float size;uniform float pixels;varying vec4 c;
-   void main(){c=tint;vec4 q=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(size*pixels*projectionMatrix[1][1]/max(.5,-q.z),1.,256.);}`,
-  fragmentShader:`varying vec4 c;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;float a=1.-r;gl_FragColor=vec4(c.rgb,c.a*a*(2.-a));}`});
+ make('position',3);make('tint',4);make('size',1);make('seed',1);g.setDrawRange(0,0);
+ const material=new T.ShaderMaterial({transparent:true,depthWrite:false,blending,uniforms:{pixels:{value:700},rough:{value:blending===T.AdditiveBlending?.5:.9}},
+  vertexShader:`attribute vec4 tint;attribute float size;attribute float seed;uniform float pixels;varying vec4 c;varying float sd;
+   void main(){c=tint;sd=seed;vec4 q=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(size*pixels*projectionMatrix[1][1]/max(.5,-q.z),1.,256.);}`,
+  // A billow, not a round dot: two layers of value noise eat into the edge, a
+  // different pattern per puff, so a column of them reads as rolling smoke.
+  fragmentShader:`varying vec4 c;varying float sd;uniform float rough;
+   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
+   void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;
+    float b=n(p*2.3+sd*17.)*.65+n(p*5.1+sd*41.)*.35;float a=clamp(1.-r-(b-.45)*rough,0.,1.);if(a<=0.)discard;
+    gl_FragColor=vec4(c.rgb*(1.-(b-.5)*rough*.35),c.a*a*(2.-a));}`});
  const mesh=new T.Points(g,material);mesh.frustumCulled=false;mesh.renderOrder=6;parent.add(mesh);
  return {geometry:g,material,mesh};
 }
 const KINDS={
  //       life  size grow rise  colour from      colour to        alpha
- smoke:{life:5,size:.7,grow:3.6,rise:1.6,from:[.05,.045,.04],to:[.22,.21,.2],alpha:.75},
+ // A fuel fire's smoke: black at the root, a column that climbs fast, widens
+ // and greys as it thins, and leans away with the wind.
+ smoke:{life:9,size:.8,grow:6,rise:3.2,from:[.03,.028,.026],to:[.3,.29,.28],alpha:.7},
  fire:{life:.7,size:.9,grow:-.5,rise:2.6,from:[1,.72,.2],to:[.85,.16,.02],alpha:.95,glow:true},
  ball:{life:1.3,size:2.2,grow:3.5,rise:2,from:[1,.66,.18],to:[.5,.08,.01],alpha:.95,glow:true},
  spark:{life:.8,size:.12,grow:0,rise:-9,from:[1,.85,.5],to:[1,.3,.05],alpha:1,glow:true},
@@ -149,7 +174,7 @@ const KINDS={
 function puff(kind,x,y,z,vx=0,vy=0,vz=0,scale=1){
  const low=run.scene.quality==='low'||run.scene.quality==='minimum';
  if(run.puffs.length>=(low?LOW_PUFFS:MAX_PUFFS))run.puffs.shift();
- run.puffs.push({k:KINDS[kind],x,y,z,vx,vy,vz,age:0,scale});
+ run.puffs.push({k:KINDS[kind],x,y,z,vx,vy,vz,age:0,scale,seed:Math.random()});
 }
 function burst(kind,n,at,speed,up=1,scale=1){for(let i=0;i<n;i++){const a=rnd(0,6.283),v=rnd(.2,1)*speed;puff(kind,at[0]+rnd(-.4,.4),at[1]+rnd(-.4,.4),at[2]+rnd(-.2,.4),Math.cos(a)*v,Math.sin(a)*v,rnd(0,speed*up),scale*rnd(.7,1.3));}}
 function drawPuffs(dt,wind){
@@ -163,7 +188,7 @@ function drawPuffs(dt,wind){
   pos[j*3]=p.x;pos[j*3+1]=p.z;pos[j*3+2]=-p.y;
   for(let q=0;q<3;q++)tint[j*4+q]=k.from[q]+(k.to[q]-k.from[q])*t;
   tint[j*4+3]=k.alpha*Math.min(1,p.age*12)*(1-t);
-  g.attributes.size.array[j]=Math.max(.04,(k.size+k.grow*t)*p.scale);
+  g.attributes.size.array[j]=Math.max(.04,(k.size+k.grow*t)*p.scale);g.attributes.seed.array[j]=p.seed;
  }
  [r.cloud,r.glow].forEach((c,q)=>{const g=c.geometry;g.setDrawRange(0,n[q]);for(const a of Object.values(g.attributes))a.needsUpdate=true;c.material.uniforms.pixels.value=r.scene.renderer.domElement.height/2;});
 }
@@ -200,9 +225,13 @@ function person(T){
  for(const s of [-1,1]){add(new T.CylinderGeometry(.075,.06,.85,6),dark,0,.43,s*.11);const arm=add(new T.CylinderGeometry(.05,.04,.6,6),vest,0,1.15,s*.3);arm.rotation.x=-s*.5;g.userData['arm'+s]=arm;}
  return g;
 }
-function jump(from,towards,count=2){
- const T=run.scene.T;
- for(let i=0;i<count;i++){const m=person(T),a=towards+(i-(count-1)/2)*.9,far=rnd(4.5,7);run.group.add(m);
+// They go the way she was going, about 0.8 of her speed in metres (2-12 m),
+// as people are thrown from a boat that stops dead; off to the side if that
+// would put them on what she hit.
+function jump(from,towards,count=2,speed=0,way=null,side=1){
+ const T=run.scene.T,world=run.world;
+ if(way!=null&&speed>1.5){const ahead=[from[0]+Math.cos(way)*speed*.8,from[1]+Math.sin(way)*speed*.8],g=world?.ground?.(ahead[0],ahead[1]),sea=world?.water?.(ahead[0],ahead[1],0)??0;towards=g!=null&&g>sea?way+side*1.2:way;}
+ for(let i=0;i<count;i++){const m=person(T),a=towards+(i-(count-1)/2)*.9,far=way!=null&&speed>1.5?clamp(speed*.8,2,12)*rnd(.85,1.1):rnd(4.5,7);run.group.add(m);
   run.people.push({m,from:[...from],to:[from[0]+Math.cos(a)*far,from[1]+Math.sin(a)*far],t:-i*.25,phase:rnd(0,6)});}
 }
 function movePeople(dt,world,time){
@@ -275,7 +304,11 @@ function boatBlow(s,speedBefore){
 function skin(x,y,side){
  const r=run,T=r.scene.T,hull=r.scene.hull,half=(r.card.beam||2)/2;
  const from=hull.localToWorld(new T.Vector3(x,y,side*(half+2))),to=hull.localToWorld(new T.Vector3(x,y,0));
- const ray=new T.Raycaster(from,to.sub(from).normalize(),0,half+2),found=ray.intersectObject(hull,true).find(h=>h.object.isMesh&&h.object.visible&&!h.object.material?.transparent);
+ // The first ray searches the whole hull; the many after it (a hole's rim, a
+ // scratch) only the part it found, which is much quicker on a detailed hull.
+ const ray=new T.Raycaster(from,to.sub(from).normalize(),0,half+2),ok=h=>h.object.isMesh&&h.object.visible&&!h.object.material?.transparent;
+ let found=r.skinPart&&ray.intersectObject(r.skinPart,false).find(ok);
+ if(!found){found=ray.intersectObject(hull,true).find(ok);if(found)r.skinPart=found.object;}
  return found?hull.worldToLocal(found.point.clone()):null;
 }
 function hullPoint(s){
@@ -314,7 +347,7 @@ function boatStage(s,stage){
  const L=r.card.length||6,beam=r.card.beam||2,deck=r.card.deckY||.5,T=r.scene.T,paint=cls==='sail'?'#e9e6dc':'#d9d6cc';
  SOUND[stage]();r.camera={t:0,seconds:CAMERA_SECONDS[stage],stage,bearing:s.theta-d.side*1.35};
  say(NAMES[stage]+': '+(WORDS[cls]?.[stage]||'')+'. Tryk R for at starte forfra.');
- if(stage>=D().CLASSES[cls].jumpAt)jump([s.x,s.y,p[2]+.3],out,cls==='jetski'?1:cls==='big'?4:2);
+ if(stage>=D().CLASSES[cls].jumpAt)jump([s.x,s.y,p[2]+.3],out,cls==='jetski'?1:cls==='big'?4:2,d.speed||0,r.way??s.theta,d.side||1);
  if(cls==='inflatable'&&stage===1){const v=Math.min(4,(d.speed||2)*.6),real=global.SAILING_GAME?.state;if(real){real.vx+=(d.nx||0)*v;real.vy+=(d.ny||0)*v;}splash(p,10,3);return;}
  if(cls==='jetski'&&stage===1){splash(p,10,3);return;}
  if(stage===1){if(cls!=='big')makeScratches(at.local,d.side);burst('chip',cls==='big'?40:26,p,3,1);burst('spark',8,p,3,1);return;}
@@ -340,13 +373,21 @@ function boatStage(s,stage){
  if(stage===3&&d.fire){
   const c=Math.cos(s.theta),sn=Math.sin(s.theta),back=-L*(cls==='big'?.12:.33),up=(s.heave||0)+(cls==='big'?deck+1.5:deck*.9);r.fireAt=back;
   const engine=[s.x+c*back,s.y+sn*back,up];
-  burst('ball',34,engine,4,1,1.1);burst('smoke',26,engine,3,1,1.2);splinters(12,engine,'#3a2a1c',9,1.2,.35);
+  // A boat's fuel fire is not a fireball: a short flash and black smoke from
+  // the engine first, then flames that take hold over a quarter of a minute.
+  burst('fire',8,engine,2,1,.8);burst('smoke',18,engine,2,1,1);splinters(12,engine,'#3a2a1c',9,1.2,.35);
  }
 }
 const ease=k=>{k=clamp(k,0,1);return k*k*(3-2*k);};
+// She comes down flat on the water: a sheet of spray and a slap.
+function wetSlap(scene,s,world,L){
+ const q=scene.boatRoot.position;splash([q.x,-q.z,world.water(q.x,-q.z,s.time)],Math.min(24,10+L*1.5),3.5);noise(.5,700,'lowpass',.45);
+}
 function boatFrame(scene,s,state,env,dt,world){
  const r=run,d=r.d,dmg=D();
  boatBlow(state,r.prev??0);r.prev=Math.hypot(state.vx,state.vy);
+ // Which way she was going, for those thrown from her at the next blow.
+ if(r.prev>1)r.way=Math.atan2(state.vy,state.vx);
  dmg.step(d,dt);
  if(!d.stage)return;
  const L=r.card.length||6,beam=r.card.beam||2,deck=r.card.deckY||.5;
@@ -358,14 +399,18 @@ function boatFrame(scene,s,state,env,dt,world){
  }
  for(const o of r.kept)o.visible=false;
  const open=()=>scene.waterUniforms?.hullBounds?.value.set(1e6,-1e6,0,-1e6);
- if(r.rig&&d.stage===3){r.rig.rotation.x=d.side*ease(d.t/1.8)**1.6*1.75;}
+ if(r.rig&&d.stage===3){r.rig.rotation.x=d.side*ease(d.t/3)**1.6*1.75;}
  if(d.cls==='big'&&d.t<3){scene.hull.rotation.x+=Math.sin(d.t*13)*Math.exp(-d.t*1.8)*.012*d.stage;scene.hull.rotation.z+=Math.sin(d.t*9)*Math.exp(-d.t*2)*.008*d.stage;}
  if(d.cls==='inflatable'&&d.stage===2){scene.hull.rotation.x+=d.side*ease(d.t/3)*.12;}
  if(d.fate==='flip'||d.fate==='roll'){
-  const turns=d.fate==='roll'?3*Math.PI:Math.PI,k=ease(d.t/(d.fate==='roll'?2.2:1.4));
+  // A burning jet ski comes round right way up; a flipped tube goes over bow
+  // first, the bow digging in as she turns.
+  const turns=d.fate==='roll'?(d.fire?2:3)*Math.PI:Math.PI,k=ease(d.t/(d.fate==='roll'?2.2:1.4));
   scene.hull.rotation.x+=d.side*turns*k;scene.boatRoot.position.y+=Math.sin(Math.PI*k)*beam*.7+k*deck*.9;open();
+  if(d.fate==='flip')scene.hull.rotation.z-=Math.sin(Math.PI*k)*.6;
+  if(k>.85&&!r.landed){r.landed=true;wetSlap(scene,s,world,L);}
  }
- if(d.fate==='capsize'){const k=ease((d.t-.6)/2.4);scene.hull.rotation.x+=d.side*1.5*k;scene.boatRoot.position.y+=k*.15;if(k>.2)open();}
+ if(d.fate==='capsize'){const k=ease((d.t-.6)/2.4);scene.hull.rotation.x+=d.side*1.5*k;scene.boatRoot.position.y+=k*.15;if(k>.2)open();if(k>.8&&!r.landed){r.landed=true;wetSlap(scene,s,world,L);}}
  if(d.flood>0){
   const f=ease(d.flood);
   scene.boatRoot.position.y-=f*(deck+1.1+L*.04);
@@ -376,9 +421,9 @@ function boatFrame(scene,s,state,env,dt,world){
   if(d.flood>=1&&!r.gone){r.gone=true;say('Båden er gået ned. Besætningen er i sikkerhed. Tryk R for at starte forfra.',0);}
  }
  if(d.fire){
-  const q=scene.hull.localToWorld(new scene.T.Vector3(r.fireAt??-L*.33,d.cls==='big'?deck+1.3:deck*.75,0)),big=d.cls==='big'?2:1;
-  for(let i=0;i<3*big;i++)if(Math.random()<dt*26)puff('fire',q.x+rnd(-.5,.5)*big,-q.z+rnd(-.5,.5)*big,q.y+rnd(0,.3),0,0,rnd(.5,1.5),rnd(.6,1.2)*big);
-  if(Math.random()<dt*16)puff('smoke',q.x+rnd(-.3,.3),-q.z+rnd(-.3,.3),q.y+.7,0,0,1,rnd(.8,1.3)*big);
+  const q=scene.hull.localToWorld(new scene.T.Vector3(r.fireAt??-L*.33,d.cls==='big'?deck+1.3:deck*.75,0)),big=d.cls==='big'?2:1,grow=.15+.85*ease(d.t/15);
+  for(let i=0;i<3*big;i++)if(Math.random()<dt*26*grow)puff('fire',q.x+rnd(-.5,.5)*big,-q.z+rnd(-.5,.5)*big,q.y+rnd(0,.3),0,0,rnd(.5,1.5),rnd(.6,1.2)*big*(.5+.5*grow));
+  for(let i=0;i<2;i++)if(Math.random()<dt*12)puff('smoke',q.x+rnd(-.3,.3)*big,-q.z+rnd(-.3,.3)*big,q.y+.7,0,0,2.5,rnd(.7,1.2)*big);
   crackle(dt);
  }
 }
@@ -429,10 +474,13 @@ function airFrame(scene,air,env,dt,world){
    splinters(14,at,'#b9c2c6',12,.9,.3);burst('spark',60,at,12,.7);burst(wet?'chip':'dust',30,[s.x,s.y,floor+.4],6,.6,1.6);
    if(d.fire){burst('ball',40,[s.x,s.y,floor+1],5,.8,1.4);burst('smoke',34,[s.x,s.y,floor+1],4,1,1.5);r.fireAt=[s.x,s.y,floor+.4];}
   }
-  if(wet&&stage>1)splash([s.x,s.y,sea],30,6);
+  if(wet&&stage>1){splash([s.x,s.y,sea],30,6);r.wetAt=[s.x,s.y];}
   if(stage>1)jump([s.x,s.y,Math.max(s.z,floor+.5)],Math.atan2(-s.vy,-s.vx)+rnd(-.6,.6));
  }
  dmg.step(d,dt);
+ // A rotor that meets the sea goes on throwing it up for a few seconds, as in
+ // the ditchings filmed.
+ if(rotor&&r.wetAt&&d.t<3.5&&Math.random()<dt*24){const k=1-d.t/3.5;splash([r.wetAt[0]+rnd(-2,2),r.wetAt[1]+rnd(-2,2),world.water(r.wetAt[0],r.wetAt[1],s.time)],3,1+5*k);}
  if(!rotor){}
  else if(d.stage===1&&d.t<8){
   // Splayed skids: she sits low and a little askew.
@@ -498,11 +546,15 @@ global.addEventListener?.('keydown',e=>{
 },true);
 
 // The switch in the settings.
+// The same on/off switch as the menu's other rows (menu-choices.js), made here
+// with no select under it, so the menu does not build a second one for it.
 function setting(){
  const near=document.getElementById('cameraResponse')?.closest('.setting');if(!near||document.getElementById('damageOn'))return;
- const row=document.createElement('div');row.className='setting';
- row.innerHTML='<label for="damageOn">Skader ved sammenstød <input type="checkbox" id="damageOn"></label><small>Slå fra, hvis båden altid skal være hel</small>';
- near.after(row);const box=row.querySelector('input');box.checked=D().enabled();box.onchange=()=>D().setEnabled(box.checked);
+ const row=document.createElement('div');row.className='weather-row as-switch';
+ row.innerHTML='<label for="damageOn">Skader ved sammenstød<small>Slå fra, hvis båden altid skal være hel</small></label><div class="choice-switch"><button type="button" id="damageOn" role="switch" aria-label="Skader ved sammenstød"></button></div>';
+ near.after(row);
+ const toggle=row.querySelector('button'),show=()=>toggle.setAttribute('aria-checked',String(D().enabled()));
+ show();toggle.onclick=()=>{D().setEnabled(!D().enabled());show();};
 }
 if(global.document)document.readyState==='loading'?document.addEventListener('DOMContentLoaded',setting):setting();
 

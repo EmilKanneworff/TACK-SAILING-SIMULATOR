@@ -69,7 +69,9 @@ function airStage(cls,{speed,sink=0,broken=false,crashed=false,target='land'}){
  if(!crashed)return sink>=c.at[0]*.75?1:0;
  const v=speed*hardness(target);
  // A seaplane only blows apart against something solid: the water lets her slide.
- if(v>=c.at[2]&&!(cls==='seaplane'&&target==='water'))return 3;
+ // Into the water a helicopter mostly stays in one piece, as in the real
+ // ditchings filmed: torn apart only far above the speed that breaks her.
+ if(v>=c.at[2]*(cls==='helicopter'&&target==='water'?1.6:1)&&!(cls==='seaplane'&&target==='water'))return 3;
  return broken||v>=c.at[1]?2:1;
 }
 
@@ -86,12 +88,14 @@ function hit(d,stage,info={}){
  return stage;
 }
 const create=card=>({stage:0,cls:classOf(card),card,fuel:hasFuel(card),t:0,flood:0,fire:false,fate:null});
-// Water comes in through the hole; hard fills her in about half a minute,
-// violent burns first and then fills her.
+// Water comes in through the hole. A real boat holed at a quay takes minutes,
+// not seconds (a cruiser with a hand-sized hole stays up for hours): a torn hull
+// fills in about a minute and a half, a hole below a crack in two and a half,
+// and a burning one burns for a minute before the sea gets the better of her.
 function step(d,dt){
  if(!d.stage)return d;
  d.t+=dt;
- if(d.fate==='sink'&&!(d.fire&&d.t<20))d.flood=Math.min(1,d.flood+dt/(d.stage>=3?35:30));
+ if(d.fate==='sink'&&!(d.fire&&d.t<60))d.flood=Math.min(1,d.flood+dt/(d.stage>=3?90:150));
  if(d.fire&&d.flood>.6)d.fire=false;
  return d;
 }
