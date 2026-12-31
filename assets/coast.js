@@ -384,6 +384,7 @@ function build(scene){
     // Thin things are lit from the sky on both sides.
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;');
   };
+  scene.shorePaint=material;
   for(const {part,at,tint,index,blades} of sectors.values()){
     if(!index.length)continue;
     const geometry=new T.BufferGeometry();

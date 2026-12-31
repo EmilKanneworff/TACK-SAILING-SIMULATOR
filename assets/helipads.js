@@ -65,11 +65,8 @@ function build(scene){
  // would be felt at the start.
  const near=scene.coastTerrain.filter(({geometry:{boundingBox:b}})=>here.some(p=>p.x+RADIUS>b.min.x&&p.x-RADIUS<b.max.x&&-p.y+RADIUS>b.min.z&&-p.y-RADIUS<b.max.z));
  const ground=g.SailingCoast.drawn(near,plans.flatMap(p=>p.points.map(q=>q.foot)),Infinity);
- const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});
- material.onBeforeCompile=shader=>{
-  scene.simpleLandMaterial.onBeforeCompile(shader);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;');
- };
+ // The shore's own paint material: no shader more to build at the start.
+ const material=scene.shorePaint;
  const colour=new T.Color();
  scene.helipads=plans.map(({pad,most,points})=>{
   const at=[],tint=[];
