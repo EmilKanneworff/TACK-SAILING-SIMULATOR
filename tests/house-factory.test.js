@@ -36,3 +36,12 @@ test('every factory house stands on the ground with its roof above its walls',()
  }
  assert.ok(checked>150);
 });
+
+test('a village house gets GeoDanmark\'s footprint where one is mapped, and its own box elsewhere',()=>{
+ const {record}=require('../scripts/husfabrik-omrids.cjs');
+ const row=[7,0,0,30,0,100,100,8,6],ground=[[90,90,2],[110,110,2]];
+ const ring=[[95,95,6],[105,95,6],[105,105,6],[95,105,6],[95,95,6]];
+ const mapped=record('x-by',row,[100,100],ground,[ring]),boxed=record('x-by',row,[300,300],ground,[ring]);
+ assert.equal(mapped.omrids.v.length,4);assert.equal(mapped.hoejdeTagkant.v,4);assert.equal(mapped.jordhoejde.v,2);
+ assert.equal(boxed.matched,false);assert.equal(boxed.hoejdeTagkant.v,3);assert.equal(boxed.omrids.v.length,4);
+});

@@ -135,6 +135,7 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Fabrikken dækker kun første kort.
 
 **Mange huse hurtigt (70-80 % rigtigt).** En kort linje pr. hus i stedet for hver åbning:
+0. Find husenes rigtige plads og omrids: `node scripts/husfabrik-omrids.cjs <huse.json> <by-id> [flere]` (by-id fra `assets/island-towns.js`; skriv filen uden for repoet). Den giver `huse.json` til de to næste scripts.
 1. Hent fotos (`scripts/husfabrik-fotos.py`, uden for repoet) og saml dem til oversigtsark med `scripts/husfabrik-ark.py` (seks huse pr. ark, fire retninger).
 2. Skriv en linje pr. hus: art, vægfarve, tagfarve, tagform, etager, tagmateriale, dørens side, antal skorstene, kviste, ovenlys og porte. Se `scripts/husfabrik-grov.cjs`.
 3. `node scripts/husfabrik-grov.cjs tabel.txt <område> <fotoår>` og så `node scripts/husfabrik-beskriv.cjs`.
