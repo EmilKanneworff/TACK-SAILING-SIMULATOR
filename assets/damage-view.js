@@ -268,8 +268,8 @@ function thud(gain,from,to,seconds){
  o.connect(g).connect(a.master);o.start(t);o.stop(t+seconds+.05);
 }
 const SOUND=[null,
- // A knock and a scrape.
- ()=>{thud(.5,140,60,.25);noise(.18,2200,'bandpass',.5,.02);},
+ // A knock and a scrape, clearly over the engine (measured: it was 3 dB over).
+ ()=>{thud(.85,140,60,.28);noise(.3,2200,'bandpass',.5,.02);},
  // A crack and splitting: a run of short sharp bursts.
  ()=>{thud(.9,110,38,.5);noise(.7,1500,'bandpass',.18);for(let i=0;i<9;i++)noise(rnd(.15,.45),rnd(900,4200),'bandpass',rnd(.04,.12),i*rnd(.04,.09));},
  // A blast, rumbling away.
@@ -383,6 +383,8 @@ const ease=k=>{k=clamp(k,0,1);return k*k*(3-2*k);};
 function wetSlap(scene,s,world,L){
  const q=scene.boatRoot.position;splash([q.x,-q.z,world.water(q.x,-q.z,s.time)],Math.min(24,10+L*1.5),3.5);noise(.5,700,'lowpass',.45);
 }
+// The names the people aboard are drawn under (guests-view.js, ferry-people.js).
+const PEOPLE=['guests','ferry-passengers'];
 function boatFrame(scene,s,state,env,dt,world){
  const r=run,d=r.d,dmg=D();
  boatBlow(state,r.prev??0);r.prev=Math.hypot(state.vx,state.vy);
@@ -396,6 +398,9 @@ function boatFrame(scene,s,state,env,dt,world){
   const e=state.gear?.engine;if(e){e.order=0;e.shaft=0;e.rpm=0;}
   const k=Math.exp(-dt*.9);state.vx*=k;state.vy*=k;
   for(const o of [scene.sailor,...(scene.racingCrew||[]).map(c=>c.person?.group)])if(o){if(o.visible)r.hidden.push(o);o.visible=false;}
+  // Guests and passengers leave her too, whatever craft she is. Their own code
+  // shows them each frame, so they are hidden again every frame (kept).
+  if(!r.peopleGone){r.peopleGone=true;for(const name of PEOPLE)for(const root of [scene.boatRoot,scene.scene]){const o=root.getObjectByName(name);if(o&&!r.kept.includes(o)){r.kept.push(o);r.hidden.push(o);}}}
  }
  for(const o of r.kept)o.visible=false;
  const open=()=>scene.waterUniforms?.hullBounds?.value.set(1e6,-1e6,0,-1e6);
