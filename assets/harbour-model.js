@@ -925,12 +925,15 @@
   // Small parts of the houses are recorded now and written later.
   const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a)),moor:(...a)=>near(o=>o.moor(...a))};
   const drawnClose=notes={openings:[],roofs:[],hulls:[]},details=[];
+  // A roughly read house keeps the plain one in the harbour's solid at every
+  // level, so that it costs triangles only close by, where its own takes over.
+  const plainly=b=>detail===0||!!g.HouseDetails?.[b[0]]?.k;
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
    else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
-   else described(T,solid,later,b,heightAt,cx,cy,town,details,detail===0);
+   else described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   }
-  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,detail===0);
+  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   // A castle's walls, grass banks and moats, each along its line at its height above the sea.
   for(const [kind,top,...line] of port.ramparts||[]){
    const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
