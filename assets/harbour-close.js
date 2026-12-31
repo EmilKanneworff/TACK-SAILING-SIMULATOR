@@ -444,7 +444,7 @@
    const nx=Math.sin(m.angle),ny=-Math.cos(m.angle),edge=m.what==='ring'?.16:.75;
    if(W.heightAt(m.x+nx*(edge+.7),m.y+ny*(edge+.7))>-.3)continue;
    if(m.what==='ring')out.ring.push({x:m.x+nx*(edge+.06),y:m.y+ny*(edge+.06),h:m.height-.42,turn:Math.atan2(nx,-ny)});
-   else write(String(++number),m.x+nx*(edge+.2)-ny*1.15,m.y+ny*(edge+.2)+nx*1.15,m.height-1.1,nx,ny,.07,'#f2efe4',45);
+   else if(W.shownHeight(m.x+nx*(edge+.2)-ny*1.15,m.y+ny*(edge+.2)+nx*1.15)<m.height-1.1)write(String(++number),m.x+nx*(edge+.2)-ny*1.15,m.y+ny*(edge+.2)+nx*1.15,m.height-1.1,nx,ny,.07,'#f2efe4',45);
   }
   for(const [x,y,a,color,over] of own.boats||[]){
    const h=W.shownHeight(x,y);
