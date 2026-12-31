@@ -1,12 +1,18 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert');
-for(const file of ['regions','archipelago','sea-chart','sea-depth-data','region-apply','island-towns','archipelago-relief','outer-map-data','outer-map','outer-towns','coast-data','coast','land-cover-data','land-cover','landscape','outer-view','helipads','simulation/terrain']){
+for(const file of ['regions','archipelago','sea-chart','sea-depth-data','region-apply','island-towns','archipelago-relief','outer-map-data','outer-map','outer-towns','coast-data','coast','land-cover-data','land-cover','landscape','outer-view','helipad-data','helipads','simulation/terrain']){
  const made=require('../assets/'+file+'.js');if(typeof made==='function')made(globalThis);
 }
 const {SailingWorld:W,TackHelipads:H,SailingLandCover:L,TackOuterView:O}=globalThis;
 const pads=H.list();
 const segment=(x,y,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-t*dx,y-ay-t*dy);};
 const DISC=[];for(let r=0;r<=15;r+=3)for(let k=0;k<(r?24:1);k++)DISC.push([r*Math.cos(k*Math.PI/12),r*Math.sin(k*Math.PI/12)]);
+
+// The places are baked: land that has changed since calls for a new bake.
+test('the baked file is what the script gives: node scripts/bake-helipads.cjs',()=>{
+ const {source,OUT}=require('../scripts/bake-helipads.cjs');
+ assert.strictEqual(require('node:fs').readFileSync(OUT,'utf8'),source());
+});
 
 test('every inhabited island has a landing place, the big one two',()=>{
  assert.deepStrictEqual(pads.map(p=>p.id).sort(),['aeroe','avernako','avernako-2','bjorno','drejoe','hjortoe','lyo','skaroe']);

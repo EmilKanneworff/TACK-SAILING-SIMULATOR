@@ -105,10 +105,12 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 
 En ny ø får selv en plads, når den ikke er fastland og har en landsby inden for sit omrids
 (`IslandTowns` eller et `town`-mærke i `LANDMARKS`). Ligger to landsbyer mere end 700 m fra hinanden, får den to.
+Pladserne bages: kør `node scripts/bake-helipads.cjs` efter en ny ø eller ændringer i land, huse, veje eller træer, og læg
+`assets/helipad-data.js` med i git. Testen fejler, hvis filen og scriptet ikke passer sammen. Spillet læser kun filen.
 Ingen koordinater skrives ind: den nærmeste flade mark uden huse, træer, hegn, veje og vand findes
 (15 m fri, hældning under 4°; et lille, bakket ø må bruge 5°, og kan marken ikke findes flad for fysikken, gælder det tegnede land).
 `TackHelipads.list()` giver `{id, island, x, y, z, ground, radius, heading}`; `z` er det tegnede land, `ground` er `heightAt`.
-Nye slags ting på land, man kan ramme, skal meldes i `obstacles()`, ellers kan pladsen havne oven i dem.
+Nye slags ting på land, man kan ramme, skal meldes i `obstacles()` i scriptet, ellers kan pladsen havne oven i dem.
 `tests/helipads.test.js` har listen over øer: tilføj den nye dér. Kun det sydfynske kort har pladser.
 
 ## Sådan tilføjer du huse (husfabrikken)
