@@ -324,11 +324,20 @@ function judge(s,world,t){
  if(world.obstacles){const hit=world.obstacles(s.x,s.y,s.z,c.span/2);if(hit)return crash(s,hit);}
 }
 function crash(s,why){if(s.crashed)return;s.crashed=why;s.events.push('havari');s.engineOn=false;s.throttle=0;s.airspeed=0;s.stall=false;s.phase='havari';
- s.wreck={speed:Math.hypot(s.vx,s.vy,s.vz),roll:(A.angles(s.q).roll>=0?1:-1)*14*D};}
+ // How she lies comes from how she met the water, not from what is written:
+ // banked hard she goes over on her side with a wing under; nose down at speed
+ // the floats dig in and she somersaults onto her back, floats in the air, as
+ // floatplanes do; otherwise she settles by the nose.
+ const a=A.angles(s.q),speed=Math.hypot(s.vx,s.vy,s.vz),side=a.roll>=0?1:-1;
+ s.wreck=Math.abs(a.roll)>30*D?{speed,pitch:-8*D,roll:side*80*D,sink:.55,how:'på siden'}:
+  // Over the nose, about her own wing axis: nose down, through the vertical,
+  // onto her back with the nose pointing back the way she came.
+  a.pitch<-5*D&&speed>12?{speed,q:A.Q.mul(A.Q.fromEuler(a.theta,0,0),A.Q.fromEuler(0,-174*D,0)),rate:1.6,sink:.2,how:'på ryggen'}:
+  {speed,pitch:-18*D,roll:side*14*D,sink:.85,how:'næsen nede'};}
 function settleWreck(s,world,dt){
- // In the water the wreck goes down by the nose with a float under and a wing in; on land she stays as she lies.
- const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),dry=g!=null&&g>water,floor=dry?g+.3:water-.85;
- if(!dry){const want=A.Q.fromEuler(A.angles(s.q).theta,-18*D,s.wreck?.roll??14*D),k=Math.min(1,dt*.6);let q=s.q;
+ // In the water the wreck turns to the way she lies (see crash) and sinks to it; on land she stays as she lies.
+ const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),dry=g!=null&&g>water,floor=dry?g+.3:water-(s.wreck?.sink??.85);
+ if(!dry){const wk=s.wreck||{pitch:-18*D,roll:14*D},want=wk.q||A.Q.fromEuler(A.angles(s.q).theta,wk.pitch,wk.roll),k=Math.min(1,dt*(wk.rate||.6));let q=s.q;
   if(q[0]*want[0]+q[1]*want[1]+q[2]*want[2]+q[3]*want[3]<0)q=q.map(v=>-v);s.q=A.Q.norm(q.map((v,i)=>v+(want[i]-v)*k));}
  s.vx*=.95;s.vy*=.95;s.vz=0;s.w=[0,0,0];s.rpm*=.9;s.airspeed=0;s.alpha=0;s.stall=false;s.spray=0;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
 }
