@@ -1,6 +1,6 @@
 # Luft: fartøjer der flyver
 
-Helikopteren "Libel" ligger her nu. Vandflyveren kommer på grenen update/luft-vandfly. Begge bruger den samme kerne og spilleside.
+Helikopteren "Libel" ligger her nu. Vandflyveren "Terne" er beskrevet nedenfor. Begge bruger den samme kerne og spilleside.
 
 ## Filer
 | Fil | Hvad |
@@ -68,6 +68,30 @@ Testene viser:
 3. J. G. Leishman, *Principles of Helicopter Aerodynamics*: bladelementer og impulsteori.
 4. W. Johnson, NASA (AHS 2004): model af vortex ring.
 5. FAA-H-8083-23, Seaplane Handbook: til vandflyveren.
+
+## Vandflyveren "Terne"
+Filer: `assets/simulation/air-seaplane.js` (kort og fysik, `TackSeaplane`), `assets/seaplane-model.js` (model, instrumenttal, sprøjt, kølvand og lyd; registrerer `TackAirCraft.terne`), `assets/prop-voice.js` (lyd til stempelmotor og propel ud fra omdrejningerne) og `tests/air-seaplane.test.js`.
+
+Bygget efter en typisk tosædet højvinget skoleflyver på pontoner: 750 kg, 110 kW, spændvidde 10,7 m, vingeareal 16,6 m², to pontoner på 5,4 m med trin. Alle tal ligger i `CARD`.
+
+- **Pontonerne** er 11 punkter hver langs kølen. Hvert punkt giver opdrift vinkelret på vandet, dæmpning, planing (½ρu²·bredde·sin τ), friktion over den våde flade og sidemodstand. Over trinet bærer kun forkroppen; bag trinet løfter agterkroppen sig fri, når farten kommer.
+- **Faserne** følger af tallene: tomgang, pløjer (næsen op og stor modstand), på trinet, i luften, stall og på land. Puklen er modstanden ved overgangen mellem pløjning og planing.
+- **Marsvin** (porpoising) vokser, når næsens vinkel er uden for planingsbåndet 2-8°. Svingningen er 1,4 Hz.
+- **Vandror** går selv op over 7 m/s; G løfter og sænker dem.
+- **Vejrhane:** halen og sidefladen drejer næsen op i vinden ved lav fart. På Let holder flyet kursen, når man ikke styrer.
+- **Blankt vand** (bølger under 5 cm og vind under 1,5 m/s) holder bedre fast på pontonerne og giver længere startløb.
+- **Landing** bedømmes ud fra synkehastigheden ved første berøring: blød, fast, hård eller havari. Næsen for lavt ved fart graver pontonerne ned, og flyet havarerer.
+- **Havari:** kæntring, kolbøtte, vingespids eller propel i vandet, for hård landing, land eller kaj ramt med mere end 6 m/s, og næsen ind i land.
+- **Start i spillet:** `create(world, {place:true})` sætter flyet på åbent vand, mindst et vingespænd fra land, med 500 m fri bane så tæt op mod vinden som muligt.
+- **Let:**
+  - Pinden vælger næsens stilling, og flyet holder den.
+  - På trinet holder flyet selv 5° planingsvinkel.
+  - Nær stall sænker det selv næsen.
+  - Krængerorene laver en banket drejning med koordineret sideror.
+- **Svær:** alle ror virker direkte.
+- **Lyd:** tændingstonen er omdrejninger/60 × cylindre/2, og propelslagene er omdrejninger/60 × blade. Til det kommer propelspidsernes sus efter belastning, fartvind efter lufthastighed og vand efter sprøjt. Fra cockpittet tager kabinen toppen af. Lyden er regnet ud, så der er ingen lydfiler.
+
+Kilder: FAA, *Seaplane, Skiplane, and Float/Ski Equipped Helicopter Operations Handbook* (FAA-H-8083-23), kapitel 1, 3 og 4 (pontoner, trin, pukkel, planing, marsvin, vejrhane, step turns, blankt vand og landinger). Typiske tal for en let skoleflyver på pontoner (startløb 240-360 m, stall 19-22 m/s, stigning 3-4 m/s).
 
 ## Kendte forenklinger
 - **Rotoren:** én skive uden enkelte bladslag. Indstrømningen er ens over skiven, og der er ingen blad-stall ved høj fart.

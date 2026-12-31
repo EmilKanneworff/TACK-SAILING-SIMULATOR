@@ -219,10 +219,10 @@ function readings(h){
 
 // The engine and propeller through the shared voice, on the game's engine bus,
 // quieter with the camera's distance and muffled from the cockpit.
-function sound(prev,s,scene){
+function sound(prev,s,scene,given){
  const audio=global.SAILING_GAME?.audio,ctx=audio?.ctx,V=global.TackPropVoice;if(!ctx||!V)return prev;
  const voice=prev||V.create(ctx,audio.group?.motor||audio.master||ctx.destination,{cylinders:4,blades:2,level:.9});
- const m=global.TackAirCraft.terne._model,cam=scene?.camera,mode=global.TackAirMode?.mode;
+ const m=global.TackAirCraft.terne._model,cam=scene?.camera,mode=given||global.TackAirMode?.mode;
  const d=m&&cam?cam.position.distanceTo(m.group.position):10,inside=!!(mode&&(mode.cockpit??mode.camera===1));
  voice.set({rpm:s.crashed?0:s.rpm,load:s.load,airspeed:s.airspeed,splash:s.spray,near:inside?1:Math.min(1,14/Math.max(6,d)),inside});
  return voice;
