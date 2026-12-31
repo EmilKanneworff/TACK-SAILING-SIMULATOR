@@ -87,6 +87,13 @@ function cover(){
     return i<0||j<0||i>=L.COLUMNS||j>=L.ROWS?'':L.KINDS[grid[j*L.COLUMNS+i]]||'';
   };
 }
+// A bare clay face stands where the map has a cliff, and where an open stony
+// shore rises fast behind the water. Here and there one has grown over.
+function isSteep(W,p){
+  if(noise(p.x*.055+17,p.y*.055)>.68)return false;
+  if(p.kind==='cliff')return true;
+  return !p.data&&(p.kind==='shingle'||p.kind==='stone')&&p.open>.3&&W.heightAt(p.x+p.nx*12,p.y+p.ny*12)>5&&W.heightAt(p.x+p.nx*6,p.y+p.ny*6)>2.2;
+}
 // Every stretch of natural shore as samples six metres apart, each with the
 // way inland and what it is made of.
 function plan(){
@@ -145,7 +152,7 @@ function plan(){
       const count={};for(let q=Math.max(0,i-3);q<=Math.min(run.length-1,i+3);q++)count[before[q]]=(count[before[q]]||0)+1;
       p.kind=Object.keys(count).reduce((a,b)=>count[b]>count[a]?b:a,before[i]);
     });
-    for(const p of run)if(!p.dry)file(cells,key(p.x,p.y,CELL),p);
+    for(const p of run)if(!p.dry){p.steep=isSteep(W,p);file(cells,key(p.x,p.y,CELL),p);}
   }
   return planned={runs,cells};
 }
@@ -157,6 +164,13 @@ function typeAt(x,y,reach=CELL){
     const d=(p.x-x)**2+(p.y-y)**2;if(d<best){best=d;found=p.kind;}
   }
   return found;
+}
+// Whether a steep face stands between the water and a place on land.
+function steepNear(x,y,reach=CELL){
+  const {cells}=plan(),i=Math.floor(x/CELL),j=Math.floor(y/CELL);
+  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(const p of cells.get((i+a)+':'+(j+b))||[])
+    if(p.steep&&(p.x+p.nx*7-x)**2+(p.y+p.ny*7-y)**2<reach*reach)return true;
+  return false;
 }
 // Moles and groynes as straight stretches, outside the harbours and landings
 // that draw their own. The same list is drawn here and hit in contact.js.
@@ -227,13 +241,9 @@ function drawn(meshes,wanted,highest=12){
     return high;
   };
 }
-function build(scene){
-  const T=scene.T,W=g.SailingWorld,{runs}=plan(),data=source();
-  const wanted=[],across=[-1.5,.6,2.5,6,11];
-  for(const run of runs)for(const p of run)for(let d=-4;d<=14;d+=2)wanted.push([p.x+p.nx*d,p.y+p.ny*d]);
-  const trees=(data?.trees?unpack(data.trees):[]);
-  for(const t of trees)wanted.push([t.x,t.y]);
-  const ground=drawn(scene.coastTerrain,wanted),surface=(x,y)=>ground(x,y)??Math.max(0,W.heightAt(x,y));
+// What the shore is built with: pieces gathered per square, and the shapes
+// laid into them. `surface` is the height of the drawn land.
+function workshop(T,surface){
   const sectors=new Map(),colour=new T.Color();
   const sector=(x,y,part='base')=>{
     const k=key(x,y,SECTOR)+part;let s=sectors.get(k);
@@ -285,6 +295,58 @@ function build(scene){
       row=made;
     }
   };
+  // Three blades from one root: reed in the shallows, dry grass on the banks.
+  const tuft=(s,k,px,py,foot,high,half,root,tips)=>{
+    const lean=.3*(hash(px,py,8)-.5);
+    for(const turn of [0,2.1,4.2]){
+      const u=Math.cos(turn+k)*half,v=Math.sin(turn+k)*half,first=s.at.length/3;
+      vertex(s,px-u*.4,py-v*.4,foot,root);vertex(s,px+u*.4,py+v*.4,foot,root);
+      vertex(s,px+u+lean,py+v,high,tips[k%tips.length]);
+      s.blades.push(first,first+1,first+2);
+      s.index.push(first,first+1,first+2);
+    }
+  };
+  return {sectors,sector,vertex,rock,pebble,ribbon,tuft};
+}
+// Puts the gathered pieces into meshes of the shore.
+function raise(scene,sectors){
+  const T=scene.T,full=scene.coastShore.full;
+  // Drawn just in front of the ground it lies on.
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,shadowSide:T.BackSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+  material.onBeforeCompile=shader=>{
+    scene.simpleLandMaterial.onBeforeCompile(shader);
+    // Thin things are lit from the sky on both sides.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;');
+  };
+  // The landing places of the helicopter (helipads.js) are painted with it.
+  scene.shorePaint??=material;
+  for(const {part,at,tint,index,blades,flat} of sectors.values()){
+    if(!(flat?at.length:index.length))continue;
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(at,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+    // Faces of their own corners stay flat, so a broken face keeps its edges.
+    if(!flat)geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    // A broken face turned from the sun would read blue from the sky: tip it up.
+    if(flat){const n=geometry.attributes.normal,v=new T.Vector3();for(let i=0;i<n.count;i++){v.fromBufferAttribute(n,i);v.y=Math.abs(v.y)+.7;v.normalize();n.setXYZ(i,v.x,v.y,v.z);}}
+    // Blades are lit from the sky.
+    for(const v of blades)geometry.attributes.normal.setXYZ(v,0,1,0);
+    const mesh=new T.Mesh(geometry,material);
+    mesh.name=part==='near'?'Kystens småsten':'Kystbælte';mesh.receiveShadow=!flat;
+    // A broken face that threw into the still shadow map would stripe itself.
+    mesh.userData.noShade=!!flat;
+    full.add(mesh);scene.coastDetail(mesh,part==='near'?0:2);
+  }
+}
+function build(scene){
+  const T=scene.T,W=g.SailingWorld,{runs}=plan(),data=source();
+  const wanted=[],across=[-1.5,.6,2.5,6,11];
+  for(const run of runs)for(const p of run)for(let d=-4;d<=14;d+=2)wanted.push([p.x+p.nx*d,p.y+p.ny*d]);
+  const trees=(data?.trees?unpack(data.trees):[]);
+  for(const t of trees)wanted.push([t.x,t.y]);
+  const ground=drawn(scene.coastTerrain,wanted),surface=(x,y)=>ground(x,y)??Math.max(0,W.heightAt(x,y));
+  const {sectors,sector,vertex,rock,tuft}=workshop(T);
   const extra=[];
   for(const run of runs){
     let before=null;
@@ -296,14 +358,14 @@ function build(scene){
       if(kind==='cliff'){
         // No two stretches alike: the height, the lean, the clay and now and
         // then a slide that has grown over.
-        const rise=noise(x*.045+3,y*.045),lean=1+2.6*noise(x*.07,y*.07+5),grownOver=noise(x*.055+17,y*.055)>.62;
+        const rise=noise(x*.045+3,y*.045),lean=1+2.6*noise(x*.07,y*.07+5),grownOver=noise(x*.055+17,y*.055)>.68;
         const top=clamp(surface(...point(8+BEACH))+.3,2,7.5)*(.45+.8*rise)*(.85+.3*hash(x,y,21));
         clay=grownOver?['#4a4634','#66603f','#71763c','#647338','#587036']:CLAY[Math.min(CLAY.length-1,Math.floor(noise(x*.028+11,y*.028)*CLAY.length*1.4-.3*CLAY.length+hash(x,y,22)*.8))]||CLAY[0];
         const gully=!grownOver&&hash(x,y,23)<.18?.8:0;
         row=grownOver?[[-1.2,-.2],[.2,.12],[lean*.7,top*.22],[lean*1.6,top*.42],[Math.max(lean*1.6+1.5,top/.63),null]]
           :[[-1-.6*hash(x,y,24),-.2],[.1+.5*hash(x,y,25),.15],[.4+lean*.35+gully,top*(.3+.4*hash(x,y,26))],[lean+gully,top*(1-.25*(gully>0))],[Math.max(lean+1.5,top/.63),null]];
         // The foot stands back behind its beach.
-        for(let k=1;k<5;k++)row[k][0]+=BEACH;
+        for(let k=1;k<5;k++)row[k][0]+=BEACH+(k>1&&!grownOver?2.6:0);
         // The beach follows the ground, wherever that lies.
         row[1][1]=null;
       }else row=[-1.5,.6,width*.42,width,width+1.8].map((d,k)=>[d,k?null:-.2]);
@@ -334,23 +396,6 @@ function build(scene){
       }
       // A point of the stretch belonging to this sample, so far up from the water.
       const spread=(k,from,deep)=>{const d=from+deep*hash(x,y,k),along=(hash(y,x,k)-.5)*STEP;return [x+nx*d-ny*along,y+ny*d+nx*along,d];};
-      // Weed thrown up in a broken dark line where the water reaches, and on
-      // sand a thinner one of wrack higher up.
-      const exposed=kind==='shingle'||kind==='stone'||kind==='cliff';
-      if(exposed)ribbon(sector(x,y,'near'),p,.45,.42,['#453b22','#544526','#64512c']);
-      if(kind==='sand'){ribbon(sector(x,y,'near'),p,.3,.3,['#6b5c3e','#5d5138']);
-        // Wrack in small heaps, thick here and thin there.
-        for(let k=0;k<14;k++){
-          const along=(hash(y,x,k+200)-.5)*STEP,d=width*.34+1.3*(noise((x-ny*along)*.2,(y+nx*along)*.2)-.5)+.5*(hash(x,y,k+200)-.5),px=x+nx*d-ny*along,py=y+ny*d+nx*along;
-          if(noise(px*.17,py*.17)>.42)pebble(sector(x,y,'near'),px,py,Math.max(0,surface(px,py))+.13,.06+.14*hash(px,py,11),['#5a4b2e','#6d5c38','#453c25'][k%3]);
-        }
-      }
-      // The beach's own small stones, many and pale.
-      const beach={shingle:[22,.3,width*.85],stone:[8,.6,width],cliff:[18,.2,BEACH+.3],sand:[3,.4,width*.6]}[kind];
-      if(beach)for(let k=0;k<beach[0];k++){
-        const [px,py]=spread(k+120,beach[1],beach[2]-beach[1]);
-        pebble(sector(x,y,'near'),px,py,Math.max(0,surface(px,py))+.16,.09+.24*hash(px,py,11)**2,PEBBLES[Math.floor(hash(px,py,12)*PEBBLES.length)]);
-      }
       const small={shingle:12,sand:0,grass:3,cliff:6,reed:1,stone:0}[kind];
       for(let k=0;k<small;k++){
         const [px,py]=spread(k+9,-.8,2.8);
@@ -358,34 +403,24 @@ function build(scene){
       }
       // A few big boulders lie in the shallows off stony shores and cliffs.
       if((kind==='cliff'||kind==='shingle')&&hash(x,y,17)<.09){const [px,py]=point(-1.4-2*hash(y,x,17));rock(s,px,py,.05,.5+.8*hash(x,y,18),'#66635a');}
-      // Three blades from one root: reed in the shallows, dry grass on the banks.
-      const tuft=(s,k,px,py,foot,high,half,root,tips)=>{
-        const lean=.3*(hash(px,py,8)-.5);
-        for(const turn of [0,2.1,4.2]){
-          const u=Math.cos(turn+k)*half,v=Math.sin(turn+k)*half,first=s.at.length/3;
-          vertex(s,px-u*.4,py-v*.4,foot,root);vertex(s,px+u*.4,py+v*.4,foot,root);
-          vertex(s,px+u+lean,py+v,high,tips[k%tips.length]);
-          s.blades.push(first,first+1,first+2);
-          s.index.push(first,first+1,first+2);
-        }
-      };
-      if(kind==='reed')for(let k=0;k<30;k++){
-        const [px,py,d]=spread(k+30,-3.6,9);
-        if(noise(px*.07,py*.07)<.22)continue;
+      if(kind==='reed')for(let k=0;k<18;k++){
+        const [px,py,d]=spread(k+30,-4.6,6.4);
+        if(noise(px*.07,py*.07)<.27)continue;
         const foot=Math.max(-.2,d>0?surface(px,py):-.2);
         // Last year's stems stand brown and tan among the green.
         tuft(s,k,px,py,foot,foot+1+1.1*hash(px,py,6),.2+.18*hash(px,py,7),'#6a5a35',['#bfa878','#a38d5e','#8d8450','#b59a68','#707a38']);
       }
       const grassy={grass:16,cliff:5,shingle:3,sand:1,reed:6}[kind]||0;
       for(let k=0;k<grassy;k++){
-        const [px,py]=spread(k+70,kind==='cliff'?Math.max(3,surface(...point(8))/.63)+BEACH:kind==='sand'?width:kind==='shingle'?width*.7:.8,kind==='sand'?2.5:3.8);
+        let [px,py]=spread(k+70,kind==='cliff'?Math.max(3,surface(...point(8))/.63):kind==='sand'?width:kind==='shingle'?width*.56:.8,kind==='sand'?2.5:3.8);
         if(noise(px*.11,py*.11)<.35)continue;
+        if(kind==='cliff'){px+=nx*BEACH;py+=ny*BEACH;}
         const foot=Math.max(0,surface(px,py));
         tuft(sector(x,y,'near'),k,px,py,foot,foot+.4+.7*hash(px,py,6),.3+.3*hash(px,py,7),'#687036',['#b7a866','#94934a','#7d8a3e']);
       }
       // Bushes and small trees above banks, cliffs and reed, in thickets.
       if((kind==='grass'||kind==='cliff'||kind==='reed')&&noise(x*.035+4,y*.035)>.56){
-        const far=kind==='cliff'?11+BEACH:width+2;
+        const far=kind==='cliff'?11:width+2;
         for(let k=0;k<2;k++){
           if(hash(x,y,40+k*5)>.55)continue;
           const [px,py]=spread(41+k*5,far,6),h=surface(px,py);
@@ -425,34 +460,102 @@ function build(scene){
     geometry.setAttribute('position',new T.Float32BufferAttribute(at,3));geometry.computeVertexNormals();
     const mesh=new T.Mesh(geometry,grey);mesh.name='Moler, enkle';simple.add(mesh);scene.coastDetail(mesh,2);
   }
+  raise(scene,sectors);
+  // The game builds the coast before it has chosen a level, so the fine shore
+  // waits for the choice: see level().
   level(scene);
-  // Drawn just in front of the ground it lies on.
-  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,shadowSide:T.BackSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
-  material.onBeforeCompile=shader=>{
-    scene.simpleLandMaterial.onBeforeCompile(shader);
-    // Thin things are lit from the sky on both sides.
-    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;');
-  };
-  scene.shorePaint=material;
-  for(const {part,at,tint,index,blades} of sectors.values()){
-    if(!index.length)continue;
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute('position',new T.Float32BufferAttribute(at,3));
-    geometry.setAttribute('color',new T.Float32BufferAttribute(tint,3));
-    geometry.setIndex(index);geometry.computeVertexNormals();
-    // Blades are lit from the sky.
-    for(const v of blades)geometry.attributes.normal.setXYZ(v,0,1,0);
-    const mesh=new T.Mesh(geometry,material);
-    mesh.name=part==='near'?'Kystens småsten':'Kystbælte';mesh.receiveShadow=true;
-    full.add(mesh);scene.coastDetail(mesh,part==='near'?0:2);
-  }
+  scene.coastShore.ready=true;
   return extra;
+}
+// What only Mellem and the levels above have: the small stones, weed and reed
+// of the beaches and the broken clay of the steep shores. Built the first time
+// such a level is chosen; the low levels never pay for it.
+function fine(scene){
+  const T=scene.T,W=g.SailingWorld,{runs}=plan(),wanted=[];
+  for(const run of runs)for(const p of run)for(let d=-4;d<=20;d+=2)wanted.push([p.x+p.nx*d,p.y+p.ny*d]);
+  const ground=drawn(scene.coastTerrain,wanted),surface=(x,y)=>ground(x,y)??Math.max(0,W.heightAt(x,y));
+  const {sectors,sector,vertex,rock,pebble,ribbon,tuft}=workshop(T,surface);
+  for(const run of runs){
+    for(const p of run){
+      if(p.dry)continue;
+      const {x,y,nx,ny,kind}=p,width=LOOK[kind].width*(.7+.7*noise(x*.04,y*.04));
+      const spread=(k,from,deep)=>{const d=from+deep*hash(x,y,k),along=(hash(y,x,k)-.5)*STEP;return [x+nx*d-ny*along,y+ny*d+nx*along,d];};
+      // Weed thrown up in a broken dark line where the water reaches, and on
+      // sand a thinner one of wrack higher up.
+      const exposed=kind==='shingle'||kind==='stone'||kind==='cliff';
+      if(exposed)ribbon(sector(x,y,'near'),p,.45,.42,['#453b22','#544526','#64512c']);
+      if(kind==='sand'){ribbon(sector(x,y,'near'),p,.3,.3,['#6b5c3e','#5d5138']);
+        // Wrack in small heaps, thick here and thin there.
+        for(let k=0;k<14;k++){
+          const along=(hash(y,x,k+200)-.5)*STEP,d=width*.34+1.3*(noise((x-ny*along)*.2,(y+nx*along)*.2)-.5)+.5*(hash(x,y,k+200)-.5),px=x+nx*d-ny*along,py=y+ny*d+nx*along;
+          if(noise(px*.17,py*.17)>.42)pebble(sector(x,y,'near'),px,py,Math.max(0,surface(px,py))+.13,.06+.14*hash(px,py,11),['#5a4b2e','#6d5c38','#453c25'][k%3]);
+        }
+      }
+      // The beach's own small stones, many and pale.
+      const beach={shingle:[22,.3,width*.85],stone:[8,.6,width],cliff:[18,.2,BEACH+.3],sand:[3,.4,width*.6]}[kind];
+      if(beach)for(let k=0;k<beach[0];k++){
+        const [px,py]=spread(k+120,beach[1],beach[2]-beach[1]);
+        pebble(sector(x,y,'near'),px,py,Math.max(0,surface(px,py))+.16,.09+.24*hash(px,py,11)**2,PEBBLES[Math.floor(hash(px,py,12)*PEBBLES.length)]);
+      }
+      // The reed stands thicker close by.
+      if(kind==='reed')for(let k=0;k<14;k++){
+        const [px,py,d]=spread(k+200,-3.6,9);
+        if(noise(px*.07,py*.07)<.22)continue;
+        const foot=Math.max(-.2,d>0?surface(px,py):-.2);
+        tuft(sector(x,y,'near'),k,px,py,foot,foot+1+1.1*hash(px,py,6),.2+.18*hash(px,py,7),'#6a5a35',['#bfa878','#a38d5e','#8d8450','#b59a68','#707a38']);
+      }
+    }
+    clayFace(run,surface,sector,vertex,rock);
+  }
+  raise(scene,sectors);
+  scene.coastShore.fine=true;
+}
+// The steep shore itself: a pale face of clay with a torn top edge, buttresses
+// and gullies, its grass above, and what has come down lying at the foot.
+function clayFace(run,surface,sector,vertex,rock){
+  const PIECES=4;
+  for(let i=1;i<run.length;i++){
+    const a=run[i-1],b=run[i];
+    if(!a.steep||!b.steep||Math.hypot(b.x-a.x,b.y-a.y)>STEP*2)continue;
+    // The face fades out into the shore where the steep stretch ends.
+    const from=run[i-2]?.steep?1:.25,to=run[i+1]?.steep?1:.25;
+    const column=u=>{
+      const mix=k=>a[k]+(b[k]-a[k])*u,x=mix('x'),y=mix('y'),nx=mix('nx'),ny=mix('ny');
+      const land=d=>surface(x+nx*d,y+ny*d);
+      const notch=noise(x*.3+31,y*.3)>.68?.82:1;
+      const high=clamp(land(8+BEACH)+.4,2.4,6.5)*(.8+.4*noise(x*.07+3,y*.07))*(.94+.12*hash(x,y,51))*notch*(from+(to-from)*u);
+      const out=1.5*noise(x*.23,y*.23+7)+.5*hash(x,y,52);
+      const foot=BEACH-.5+out*.7,middle=foot+.35+.5*hash(x,y,53),crest=middle+.3+.7*hash(x,y,54)+(notch<1?1.2:0);
+      const back=crest+3.5;
+      const at=(d,h)=>[x+nx*d,y+ny*d,h];
+      return [at(foot-.7,Math.max(0,land(foot-.7))+.1),at(foot,high*.14+.25),at(middle,high*(.45+.2*hash(x,y,55))),at(crest,high),
+        at(crest+.5,high+.08),at(back,Math.max(land(back)+.15,high*.55))];
+    };
+    const s=sector(a.x,a.y,'face');s.flat=true;
+    let left=column(0);
+    for(let k=1;k<=PIECES;k++){
+      const right=column(k/PIECES),[x,y]=left[0],pick=hash(x,y,56);
+      const clay=noise(x*.12+5,y*.12)>.66?['#b08c58','#c09c66']:['#e6c88c','#f0d8a2'];
+      const tones=['#9a8260',pick>.8?'#bc9e6c':clay[0],pick<.25?'#f6e3b4':clay[pick>.6?1:0],'#77753c','#76743e'];
+      for(let r=0;r<5;r++){
+        const shade=.88+.2*hash(x,y,57+r);
+        for(const [px,py,h] of [left[r],right[r],left[r+1],right[r],right[r+1],left[r+1]])vertex(s,px,py,h,tones[r],shade);
+      }
+      left=right;
+    }
+    // Fallen clay and stones at the foot.
+    for(let k=0;k<6;k++){
+      const u=hash(a.x,a.y,60+k),x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u,d=BEACH-1.6+2*hash(a.y,a.x,66+k),px=x+a.nx*d,py=y+a.ny*d,clay=k<4;
+      rock(sector(a.x,a.y,'near'),px,py,Math.max(0,surface(px,py))+.15,(clay?.22:.18)+(clay?.55:.3)*hash(px,py,5)**2,clay?['#d9c79a','#c2ab7c','#e6d8b4','#a9915f'][k]:['#8d897d','#b0aa9d'][k-4]);
+    }
+  }
 }
 // Follows the graphics level: the whole shore, or only the plain moles.
 function level(scene){
   g.TackHelipads?.level(scene);
   const shore=scene.coastShore;if(!shore)return;
   shore.simple.visible=scene.quality==='low';shore.full.visible=!shore.simple.visible;
+  if(scene.quality&&scene.quality!=='low'&&!shore.fine&&shore.ready)fine(scene);
 }
 // Foam that washes round the stones and small waves that run up the sand: one
 // thin sheet on the water for each square of shore, shown only close by and
@@ -620,5 +723,5 @@ function objects(){
   const data=source();
   return {trees:data?.trees?unpack(data.trees):[],houses:(data?.houses||[]).map(([east,north,length,width])=>({...place(east,north),r:Math.hypot(length,width)/2}))};
 }
-g.SailingCoast={plan,typeAt,grown,moles,level,foam,build,objects,drawn};
+g.SailingCoast={plan,typeAt,steepNear,grown,moles,level,foam,build,objects,drawn};
 });
