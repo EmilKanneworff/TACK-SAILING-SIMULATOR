@@ -262,11 +262,18 @@ function person(T){
 function jump(from,towards,count=2,speed=0,way=null,side=1){
  const T=run.scene.T,world=run.world;
  if(way!=null&&speed>1.5){const ahead=[from[0]+Math.cos(way)*speed*.8,from[1]+Math.sin(way)*speed*.8],g=world?.ground?.(ahead[0],ahead[1]),sea=world?.water?.(ahead[0],ahead[1],0)??0;towards=g!=null&&g>sea?way+side*1.2:way;}
- for(let i=0;i<count;i++){const m=person(T),a=towards+(i-(count-1)/2)*.9,far=way!=null&&speed>1.5?clamp(speed*.8,2,12)*rnd(.85,1.1):rnd(4.5,7);run.group.add(m);
-  run.people.push({m,from:[...from],to:[from[0]+Math.cos(a)*far,from[1]+Math.sin(a)*far],t:-i*.25,phase:rnd(0,6)});}
+ // Each goes from her side that way and lands well clear of it, and they go
+ // together: one who waited would still be aboard as she turned over.
+ const L=run.card?.length||6,B=run.card?.beam||2,h=way??towards;
+ for(let i=0;i<count;i++){const m=person(T),a=towards+(i-(count-1)/2)*.9,edge=Math.min(L/2/Math.max(.05,Math.abs(Math.cos(a-h))),B/2/Math.max(.05,Math.abs(Math.sin(a-h)))),
+  far=Math.max(edge+2,way!=null&&speed>1.5?clamp(speed*.8,2,12)*rnd(.85,1.1):rnd(4.5,7));run.group.add(m);
+  const go=[from[0]+Math.cos(a)*edge*.5,from[1]+Math.sin(a)*edge*.5,from[2]];
+  run.people.push({m,from:go,to:[from[0]+Math.cos(a)*far,from[1]+Math.sin(a)*far],t:-i*.08,phase:rnd(0,6)});}
 }
 function movePeople(dt,world,time){
- for(const p of run.people){p.t+=dt;const k=clamp(p.t/1.1,0,1),x=p.from[0]+(p.to[0]-p.from[0])*k,y=p.from[1]+(p.to[1]-p.from[1])*k;
+ // Out fast from the push, slowing through the air, so the hull turning
+ // over behind them does not catch them up.
+ for(const p of run.people){p.t+=dt;const k=clamp(p.t/1.1,0,1),out=1-(1-k)**3,x=p.from[0]+(p.to[0]-p.from[0])*out,y=p.from[1]+(p.to[1]-p.from[1])*out;
   const g=world.ground(x,y),sea=world.water(x,y,time),wet=g==null||g<sea,rest=wet?sea-1.18+Math.sin(time*2+p.phase)*.07:g;
   const z=p.from[2]+(rest-p.from[2])*k+Math.sin(Math.PI*k)*2.2;
   p.m.position.set(x,z,-y);p.m.rotation.set(0,Math.atan2(p.to[1]-p.from[1],p.to[0]-p.from[0]),k<1?-Math.sin(Math.PI*k)*.9:0);p.m.visible=p.t>=0;
