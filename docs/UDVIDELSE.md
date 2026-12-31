@@ -176,6 +176,10 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Egne billeder af spillet: stop rAF, og før render `cam.updateMatrixWorld`, `sc.camera.copy(cam)`, flyt himlen,
   `hullWater.publish`, `lastReflection=-Infinity`, så spejlet. Ellers falske striber. Kamera `far` 8000, ikke 6000 (blå kuppel).
 
+- Rotorvind (`simulation/rotor-wash.js`): vind, vand og sprøjt læser samme kilde. Et fartøj med `CARD.rotor` får det hele uden egen
+  kode; kun `set()`/`clear()` kaldes fra `air-mode.js`. Fartøjet selv læser vind og hav med `env.noWash`, ellers mærker det sin egen
+  vind. Uden kilde koster det et opslag, og bådene sejler tal for tal som før. Test: `tests/rotor-wash.test.js`.
+
 **Data og tests**
 - Kontakt er data: `hullWall`, `hullOffsets` for flere skrog, `tunnel`. I testfixtures `B.deckAt(c,x)??c.deckY`.
 - Faste grænser og navnelister i tests knækker på nye både, eller springer dem over: se "Tests læser bådens data".
