@@ -169,3 +169,12 @@ test('a roughly read house gets openings for its real walls, whatever its kind',
  const game=new Set([...world.SeaChart.ports.flatMap(p=>[...p.buildings||[],...p.town||[]]),...world.IslandTowns.flatMap(t=>t.houses)].map(h=>h[0]));
  for(const r of rough())assert.ok(game.has(r.s),'a house the game does not have: '+r.s);
 });
+
+test('sheds and small roughly read houses are the simple house from afar, others are not',()=>{
+ require('../assets/house-parts.js');const {slight}=globalThis.TackHouseParts;
+ assert.ok(slight({k:'skur'},[0,0,20,10]));
+ assert.ok(slight({k:'hus'},[0,0,10,8]));
+ assert.ok(!slight({k:'hus'},[0,0,20,10]));
+ assert.ok(!slight({k:'hus'},[0,0,10,8,5,0,10,8]),'the wings count together');
+ assert.ok(!slight({},[0,0,6,4]),'a house read in full keeps its own model');
+});

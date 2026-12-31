@@ -171,6 +171,7 @@
    const main=batch(group,unit,list.length,'Havnekant og bygninger');
    for(const args of list)put(main,...args);
    main.computeBoundingSphere();
+   const asleep=g.TackHarbourModel.sleeping(T,port);if(asleep)group.add(asleep);
    const trim=batch(group,unit,Math.min(460,details.length),'Pæle, vinduer og fortøjede både');
    trim.instanceMatrix.setUsage(T.DynamicDrawUsage);
    const nearby=[];
@@ -269,7 +270,16 @@
      if(!group.visible)continue;
      // The factory's villages have a plainer model for when they are far off.
      const far=village.plain&&away>(simple?160:260),which=far?'far':'built';
-     if(!village[which]){village[which]=g.TackHarbourModel.village(T,village.town,far,scene.quality==='low');group.add(village[which].solid);}
+     // Built for Low or for the rest: houses kept from a finer level would
+     // stay as heavy on Low, and the plain ones as plain after it.
+     const lean=scene.quality==='low';
+     if(village.lean!==lean){
+      const {built,detail}=village;
+      for(const mesh of [detail,built?.solid,village.far?.solid,built?.details.mesh])if(mesh){group.remove(mesh);mesh.geometry.dispose();}
+      for(const house of built?.details||[])house.built?.geometry.dispose();
+      village.built=village.far=village.detail=null;village.lean=lean;
+     }
+     if(!village[which]){village[which]=g.TackHarbourModel.village(T,village.town,far,lean);group.add(village[which].solid);}
      if(village.built)village.built.solid.visible=!far;
      if(village.far)village.far.solid.visible=far;
      const close=!simple&&away<90;

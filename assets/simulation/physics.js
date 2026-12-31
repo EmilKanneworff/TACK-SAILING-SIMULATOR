@@ -191,17 +191,24 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   }
   const openWind=root.TackFieldSamplers?.wind??root.SailingWind.at;
   // `lee` lists the sails to windward that take some of the wind.
-  const windAt=(x,y,time,env,z)=>{const w=openWind(x,y,time,env,z);return env?.lee?.length?root.SailingCloth.inLee(w,env.lee,x,y,z??2,time):w;};
+  const windAt=(x,y,time,env,z)=>{let w=openWind(x,y,time,env,z);if(env?.lee?.length)w=root.SailingCloth.inLee(w,env.lee,x,y,z??2,time);
+    // A rotor near (rotor-wash.js) blows on everything but the craft that carries it.
+    return washed(env,time)?root.TackRotorWash.wind(w,x,y,z??2,time):w;};
+  const washed=(env,time)=>!env?.noWash&&root.TackRotorWash?.sources.size>0&&root.TackRotorWash.live(time);
+  // The water the hulls have made, with a rotor's on it.
+  const feltWater=(env,time)=>washed(env,time)?root.TackRotorWash.join(env?.hullWater,time):env?.hullWater;
   const injectedWater=root.TackFieldSamplers?.water;
   const seaAt=injectedWater??analyticWaveAt;
   // The sea with the waves and currents of the hulls on it (boat-water.js).
   // `env.hullWater` reads them for one boat, and is absent where there are none.
   const waveAt=(x,y,time,env,depth,...rest)=>{
-    const sea=seaAt(x,y,time,env,depth,...rest),hulls=env?.hullWater?.(x,y);
+    const sea=seaAt(x,y,time,env,depth,...rest),hulls=feltWater(env,time)?.(x,y);
     return hulls?root.SailingBoatWater.add(sea,hulls):sea;
   };
-  const waveHeightAt=(x,y,time,env,depth)=>(injectedWater
-    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?hullRise(env.hullWater,x,y):0);
+  const waveHeightAt=(x,y,time,env,depth)=>{
+    const hulls=feltWater(env,time);
+    return (injectedWater?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(hulls?hullRise(hulls,x,y):0);
+  };
   // How much higher the water stands for the hulls' waves.
   function hullRise(hulls,x,y){return hulls.height?hulls.height(x,y):hulls(x,y)?.height??0;}
   function withHulls(water,hulls){
@@ -710,7 +717,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   let latest=null;
   function waterForInstant(time,env){
     if(injectedWater)return null;
-    const water=seaForInstant(time,env),hulls=env?.hullWater;
+    const water=seaForInstant(time,env),hulls=feltWater(env,time);
     return hulls?withHulls(water,hulls):water;
   }
   function seaForInstant(time,env){

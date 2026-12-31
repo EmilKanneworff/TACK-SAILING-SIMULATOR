@@ -284,7 +284,7 @@ class FoamMap{
     u.whole.value.set(this.base.x,this.base.z);u.base.value.set(this.base.x%4096,this.base.z%4096);u.fade.value.set(...FADE.map(t=>Math.exp(-dt/t)));
     // A hull in the air wipes nothing off the water below it.
     u.hullSize.value.set(0,0);
-    if(own&&!own.actor.isFoiler){
+    if(own&&!own.actor.isFoiler&&!own.s.airborne){
       const a=this.scene.P.axes(own.s.theta),q=own.actor.model.hullSections,x0=q[0][0],x1=q.at(-1)[0];
       u.hullAt.value.set(own.s.x-this.drift.x-this.base.x,-own.s.y-this.drift.z-this.base.z,a.fx,-a.fy);u.hullSize.value.set(x0,x1);
       for(let i=0;i<STATIONS;i++){const x=mix(x0,x1,i/(STATIONS-1));u.hull.value[i].set(x,own.actor.halfBeamAt(x));}

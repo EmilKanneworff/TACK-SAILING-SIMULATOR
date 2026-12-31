@@ -56,6 +56,9 @@ function protectedHouses(){
 // ---- The game's houses, each moved back to where it really stands ----
 // A harbour chart is full size round its own centre. Island villages were laid
 // out full size round one point (see extract-island-towns.cjs).
+// Avernakø's marina is anchored at the root of its western mole instead (FROM
+// and AT in extract-avernako.cjs).
+const PLACED={'avernako-havn':[[765.8,-5895.3],[191.4,-1473.8]]};
 const VILLAGES={'lyo-by':[[-5445,-5480],[-1380,-1444]],'avernako-by':[[1075,-6633],[208,-1756]],'bjorno-by':[[685,-3044],[180,-830]]};
 function gameHouses(){
  const out=[];
@@ -64,7 +67,7 @@ function gameHouses(){
   out.push({id:h[0],house:h,source,game:[gx,gy],shift:[dx,dy],angle:h[4],real:boxes.map(([x,y,w,d])=>{const [u,v]=toGame([x,y]);return [u+dx,v+dy,w,d];})});};
  for(const port of world.SeaChart.ports){
   if(!port.buildings)continue;
-  const local=([x,y])=>[port.cx+x,port.cy+y],centre=[port.cx/quarter-port.cx,port.cy/quarter-port.cy];
+  const local=([x,y])=>[port.cx+x,port.cy+y],at=PLACED[port.id],centre=at?[at[0][0]-at[1][0],at[0][1]-at[1][1]]:[port.cx/quarter-port.cx,port.cy/quarter-port.cy];
   for(const h of port.buildings)add(h,{port:port.id,list:'buildings'},local,()=>centre);
   for(const h of port.town||[])add(h,{port:port.id,list:'town'},local,(x,y)=>{const m=map.toMetric(x,y);return [m.x-x,m.y-y];});
  }

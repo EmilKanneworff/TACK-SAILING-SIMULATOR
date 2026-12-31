@@ -101,6 +101,24 @@ er skrevet til Øresund alene. Gør den til et felt i kortets data, før kort nu
 
 Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-land-cover.cjs`; havne: `scripts/extract-harbours.cjs`.
 
+## Sådan får et område veje
+
+`assets/roads.js` lægger alle byers veje, fortov, kantsten og parkeringspladser i husenes mesh
+(intet ekstra tegnekald). Data kommer fra GeoDanmark: vejmidte (hvor, og om der er sti langs vejen),
+vejkant (bredden) og parkering. Ingen særregler pr. vej eller by.
+
+1. En ny by på første kort: den skal stå i `VILLAGES`/`AREAS` i `extract-island-towns.cjs` eller
+   `extract-outer-map.cjs`. Så: `node scripts/bake-roads.cjs fetch <mappe> <nøglefil>` og
+   `node scripts/bake-roads.cjs faaborg <mappe>`.
+2. Et nyt kort: hent GeoPackage-ark, der dækker det (CRS84), og føj kortets navn til `bake-roads.cjs`;
+   filen skal hedde `assets/<id>-roads.js` (`regions.js` henter den selv). Byer uden bagte veje får de
+   gamle fra bydata.
+3. Ark og nøgle holdes uden for repoet. Test: `node --test tests/landscape-roads.test.js`
+   (på jorden, ingen NaN, trekanter under grænsen, også på Lav).
+
+Kendt hul: langs Svendborgvej er afstandene trykket sammen til en fjerdedel, mens huse har fuld
+størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem.
+
 ## Sådan tilføjer du huse (husfabrikken)
 
 `node scripts/husfabrik.cjs <område|e0,n0,e1,n1> [flere] [--liste] [--spil]`
@@ -117,13 +135,16 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Fabrikken dækker kun første kort.
 
 **Mange huse hurtigt (70-80 % rigtigt).** En kort linje pr. hus i stedet for hver åbning:
-1. Se husene på oversigtsark med fire skråfotos pr. hus (fire huse pr. ark er nok).
+1. Hent fotos (`scripts/husfabrik-fotos.py`, uden for repoet) og saml dem til oversigtsark med `scripts/husfabrik-ark.py` (seks huse pr. ark, fire retninger).
 2. Skriv en linje pr. hus: art, vægfarve, tagfarve, tagform, etager, tagmateriale, dørens side, antal skorstene, kviste, ovenlys og porte. Se `scripts/husfabrik-grov.cjs`.
 3. `node scripts/husfabrik-grov.cjs tabel.txt <område> <fotoår>` og så `node scripts/husfabrik-beskriv.cjs`.
 - Reglerne for arterne står i `KINDS` og `rules` i `assets/house-parts.js`: vinduer og døre gættes ud fra vægges længde, resten er aflæst. Ny art = en linje dér.
 - En fuld aflæsning i `laesninger/` (i hånden eller fra API'et) vinder altid over den korte; nøglen er husets id og fotoår.
 - Huse, som fabrikken ikke dækker (kun id i spillet, fx Svendborgvej), kan beskrives på samme måde.
+- Grovt aflæste skure og huse under `SLIGHT` m² (assets/house-parts.js) er den enkle hustype på afstand og bygges først fuldt ud tæt på, så byer ikke bliver tunge på Høj.
 - Byer med beskrevne huse får den enkle fjernmodel over 260 m (`harbours.js`), så de ikke koster på afstand.
+- En havn i fuld størrelse, hvor kvartskala-kysten er for smal: skriv det rigtige kyststykke i `SHORES` i assets/archipelago.js (spilmeter, fra GeoDanmark), og sæt husene efter GeoDanmarks omrids og lodfotoet. `over:true` på havnen giver dens jordbillede forrang for landskabets. Grove aflæsninger må ikke lægge trekanter til på Lav (test i render-quality.test.js).
+- Kirker og runde tanke har ingen art endnu: de står, som de var.
 - Spilbilleder fra egen Chrome: stop rAF og vent 0,3 s, før kameraet sættes. Ellers flytter et ventende billede det.
 
 ## Fejl vi har set, og hvordan de undgås
@@ -133,6 +154,10 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Vægt, der forsvinder eller kommer i ét trin (føreren i land, `ashore`), flytter tyngdepunktet uden bevægelse: `integrateMass` må
   ikke regne det som fart, ellers eksploderer en let båd (Hobie 16). Test: `tests/walk.test.js`, alle både.
 - Gå i land (`assets/walk.js`) virker for alle både uden egne tal; en ny båd får det gratis.
+- Sovende både i havnene (`assets/sleepers.js`): en ny båd får selv en plads på hvert kort ud fra sine mål i
+  `boats.js`, og tegnes efter sit skrog (`hullSections`, `hullOffsets`, `mastHeight`, `tubes`, `sailboard`). Hun er en
+  række i havnens `boats`, så hun tegnes, gynger og kan sejles på som de andre, uden fysik og uden ekstra tegnekald.
+  `tests/sleepers.test.js` kræver, at alle både i `SailingBoats.ALL` ligger et sted på hvert kort.
 - Ryk (gear, bump) må ikke give gratis fart: det skal gå ud og tilbage til nul, ellers driver havnetest.
 - Anker: forhøj ikke bundens holdekræfter; styr med greb på vandret træk. Prøv en hurtig båd, der når enden af kæden.
 - Kæntring ved start: `tests/all-boats-start.test.js`. Prøv flere steder i bølgerne og mål mod main, før noget kaldes en ny fejl.
@@ -150,6 +175,10 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
   med 3 sider, og et rør, der allerede er en blød kurve, skal ikke afrundes igen (`corner`/`steps` 0).
 - Egne billeder af spillet: stop rAF, og før render `cam.updateMatrixWorld`, `sc.camera.copy(cam)`, flyt himlen,
   `hullWater.publish`, `lastReflection=-Infinity`, så spejlet. Ellers falske striber. Kamera `far` 8000, ikke 6000 (blå kuppel).
+
+- Rotorvind (`simulation/rotor-wash.js`): vind, vand og sprøjt læser samme kilde. Et fartøj med `CARD.rotor` får det hele uden egen
+  kode; kun `set()`/`clear()` kaldes fra `air-mode.js`. Fartøjet selv læser vind og hav med `env.noWash`, ellers mærker det sin egen
+  vind. Uden kilde koster det et opslag, og bådene sejler tal for tal som før. Test: `tests/rotor-wash.test.js`.
 
 **Data og tests**
 - Kontakt er data: `hullWall`, `hullOffsets` for flere skrog, `tunnel`. I testfixtures `B.deckAt(c,x)??c.deckY`.
