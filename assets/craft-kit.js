@@ -404,10 +404,17 @@
     for(const o of head){o.geometry.computeBoundingBox();const {min,max}=o.geometry.boundingBox,d=o.userData.drawn;
       at.x=Math.max(at.x,max.x*d.scale.x+d.position.x);at.y=Math.min(at.y,min.y*d.scale.y+d.position.y);at.wide=Math.max(at.wide,(max.z-min.z)*d.scale.z);}
     const room=at.wide?Math.max(1,.98*apart/at.wide):Infinity;
+    // The propeller turns, so it is scaled alike all round.
     const grow=(o,x,y,sx,sy,sz)=>{const d=o.userData.drawn;
-      o.position.set(x+(d.position.x-x)*sx,y+(d.position.y-y)*sy,d.position.z*sz);o.scale.set(d.scale.x*sx,d.scale.y*sy,d.scale.z*sz);};
+      o.position.set(x+(d.position.x-x)*sx,y+(d.position.y-y)*sy,d.position.z*sz);
+      if(o===propeller)o.scale.copy(d.scale).multiplyScalar(Math.max(sx,sy));else o.scale.set(d.scale.x*sx,d.scale.y*sy,d.scale.z*sz);};
     for(const o of [...head,badge,...outlets].filter(Boolean))grow(o,at.x,at.y,size,size,Math.min(size,room));
-    for(const o of [...leg,propeller].filter(Boolean))grow(o,0,0,size,1+(size-1)*.35,Math.min(size,room));
+    // With the powerhead inside the boat only the leg shows, under her platform.
+    // It grows wider and downwards from its top, never aft or up, so that tilted
+    // it comes no higher than it did.
+    const reach=1+(size-1)*.35;let top=0;
+    if(!head.length){top=-Infinity;for(const o of leg){o.geometry.computeBoundingBox();const d=o.userData.drawn;top=Math.max(top,o.geometry.boundingBox.max.y*d.scale.y+d.position.y);}}
+    for(const o of [...leg,propeller].filter(Boolean))grow(o,0,top,head.length?size:1,reach,Math.min(size,room));
     // The figures on the cowl say what hangs there.
     if(badge){
       const d=badge.userData.drawn;d.map??=badge.material.map;

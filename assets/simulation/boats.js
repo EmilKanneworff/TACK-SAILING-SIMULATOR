@@ -510,12 +510,17 @@ CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
  }
  // The player's Motorkraft, times her standard, for a boat that has `engine` on
  // her card: {hp, kg} of each engine as she is drawn and weighed, and where the
- // weight sits (x, y). The engines sit at her propellers' z.
+ // weight sits (x, y), and optionally `carries`: the share of her own weight
+ // that a bigger engine may add, if not the usual. The engines sit at her
+ // propellers' z.
  const powerOf=c=>c.engine?root.SailingPowerboat?.powerOf(c)??1:1;
  const engineWeight=(c,k=powerOf(c))=>c.engine?c.engine.kg*outboardKg(c.engine.hp*k)/outboardKg(c.engine.hp):0;
  // How much larger it is drawn, along each side. Makers' widths follow the
  // weight to about this power: 285 mm at 2.5 hp, 365 at 20 and 625 at 250.
- const engineSize=(c,k=powerOf(c))=>c.engine?(engineWeight(c,k)/c.engine.kg)**.3:1;
+ // Nothing is drawn bigger than the biggest outboard that is built, the top of
+ // the table; her weight and pull go on growing.
+ const BIGGEST_HP=OUTBOARD_KG[OUTBOARD_KG.length-1][0];
+ const engineSize=(c,k=powerOf(c))=>c.engine?(engineWeight(c,Math.min(k,Math.max(1,BIGGEST_HP/c.engine.hp)))/c.engine.kg)**.3:1;
  // The same boat with that engine: the difference in weight where it hangs, so
  // that she floats deeper and trims by it.
  const CARRIES=.2,engines=new WeakMap();
@@ -526,7 +531,7 @@ CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
   // A hull takes only so much on her transom. Real weight up to some tenth of
   // her own, then less and less of it, never more than CARRIES: without this
   // the top of the slider flipped her over backwards.
-  const n=c.propulsion.positions.length,more=n*(engineWeight(c,step)-c.engine.kg),most=CARRIES*c.mass,extra=more>0?most*Math.tanh(more/most):more;
+  const n=c.propulsion.positions.length,more=n*(engineWeight(c,step)-c.engine.kg),most=(c.engine.carries??CARRIES)*c.mass,extra=more>0?most*Math.tanh(more/most):more;
   const add=c.propulsion.positions.map(p=>({mass:extra/n,x:c.engine.x,y:c.engine.y,z:p.z})),inertia={...c.originInertia};
   for(const m of add)addPointInertia(inertia,m,m.mass);
   const out={...c,engined:step,mass:c.mass+extra,hullRigMass:c.hullRigMass+extra,massPoints:[...c.massPoints,...add],originInertia:inertia,rollInertia:inertia.roll,pitchInertia:inertia.pitch,yawInertia:inertia.yaw};
