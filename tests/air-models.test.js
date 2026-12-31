@@ -67,6 +67,13 @@ test('every aircraft leaves the scene as it found it', () => {
 });
 
 // Low over waves too high for her floats the seaplane says so, as she does over glassy water.
+test('on the step at lift-off speed the seaplane tells the pilot to raise the nose', () => {
+  const craft = ctx.TackAirCraft.terne, w = A.world({ water: () => 0 }), s = craft.physics.create(w, { x: 0, y: 0 });
+  const shows = (phase, airspeed) => craft.readings({ ...craft.physics.hud(s, w), phase, airspeed }).some(r => r[0] === 'Fart');
+  assert.ok(shows('på trinet', 24), 'shown on the step at 47 kn');
+  assert.ok(!shows('på trinet', 15) && !shows('i luften', 30) && !shows('pløjer', 24), 'not when slow, flying or plowing');
+});
+
 test('the seaplane warns of waves too high to land in', () => {
   const craft = ctx.TackAirCraft.terne, world = A.world({ water: () => 0 });
   const s = craft.physics.create(world, { x: 0, y: 0, flying: true, speed: 30, z: 40 });

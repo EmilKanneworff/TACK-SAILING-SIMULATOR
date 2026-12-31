@@ -312,6 +312,8 @@ function readings(h){
   ...(h.glassy&&h.height<60?[['Vandet','blankt: svært at se højden','warn']]:[]),
   // Light floatplanes keep out of waves much over half a metre: the floats slam.
   ...(h.rough>.5&&h.height<150?[['Bølger',String(h.rough.toFixed(1)).replace('.',',')+' m: for høje til at lande',h.rough>.9?'bad':'warn']]:[]),
+  // On the step at lift-off speed: she will not fly off by herself, the pilot raises the nose.
+  ...(h.phase==='på trinet'&&h.airspeed>22?[['Fart','nok: ↓ for at lette','']]:[]),
   ...(h.stall?[['STALL','sænk næsen','bad']]:[]),...(h.porpoise>.2?[['Marsvin','ret næsen','warn']]:[]),
   ...(h.landing?[['Landing',h.landing,h.landing==='hård'?'warn':h.landing==='havari'?'bad':'']]:[])];
 }
