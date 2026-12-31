@@ -102,7 +102,22 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // The sea a player sails in. Its height is the one chosen, its period the one a
   // sea of that height has, and the chosen chop says how young it is: a little
   // leaves long even waves, much a short steep sea with everything in it.
+  // The same sea asked for again is the same profile, so everything worked out
+  // from it once (the trains, their heights per level) is found again. Remote
+  // boats and the picture ask with a fresh env each time, and without this the
+  // whole spectrum was laid out anew for every water sample they took.
+  const seaProfiles=new Map();
   function seaProfileFor(env,wind){
+    const key=env.swellDirection+'|'+wind+'|'+env.waveHeight+'|'+env.chop+'|'+env.speed+'|'+env.windSeed;
+    let profile=seaProfiles.get(key);
+    if(!profile){
+      profile=Object.freeze(newSeaProfile(env,wind));
+      if(seaProfiles.size>32)seaProfiles.delete(seaProfiles.keys().next().value);
+      seaProfiles.set(key,profile);
+    }
+    return profile;
+  }
+  function newSeaProfile(env,wind){
     const incoming=Number.isFinite(env.swellDirection)?env.swellDirection:wind;
     const height=clamp(env.waveHeight,0,MAX_WAVE_HEIGHT),chop=clamp(env.chop,0,1),own=SEA.natural(env.speed??DEFAULT_ENV.speed).height;
     // A sea higher than this wind can raise has come from somewhere else and is
