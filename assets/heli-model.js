@@ -120,7 +120,7 @@ function spray(scene,s,world,env,dt,boat){
 function sound(voice,s,scene,mode){
  if(!voice){const audio=global.SAILING_GAME?.audio;if(!audio?.ctx||!global.TackRotorVoice)return null;
   const c=H.CARD;voice=global.TackRotorVoice.create(audio,{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail.rpm,engineRpm:c.engine.rpm||2652,cylinders:c.engine.cylinders||4});}
- voice?.update(s,mode?.camera===1?1.6:1);return voice;
+ voice?.update(s,mode?.cockpit?1.6:1);return voice;
 }
 global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,eye:[.85,.32,.25],
  about:'Tosædet helikopter',

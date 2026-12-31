@@ -169,7 +169,7 @@ function controls(s,input,ang,easy,dt,c){
   const cushion=h<1.2+Math.max(0,-s.vz)*.45;
   if(!cushion){s.climbI=clamp(s.climbI+(rpm-1.03)*dt*.6,0,.6);s.collective=ramp(s.collective,clamp(s.climbI+(rpm-1.03)*3,0,1),1.5);}
   else s.collective=ramp(s.collective,1,2.5);}
- else if(!ready||(s.onGround&&up<=0)){s.collective=ramp(s.collective,ready?hover*.55:0,.6);s.climbI=0;}
+ else if(!ready||(s.onGround&&up<=0)){s.collective=ramp(s.collective,0,.6);s.climbI=0;}
  else{s.climbI=clamp(s.climbI+(wantVz-s.vz)*dt*.08,-.3,.3);s.collective=ramp(s.collective,clamp(hover+(wantVz-s.vz)*.09+s.climbI,0,1),1.2);}
  // Wanted attitude: from the stick, or to stop her drifting when the stick is let go.
  const f=[Math.cos(ang.theta),Math.sin(ang.theta)],l=[-f[1],f[0]];
