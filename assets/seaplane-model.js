@@ -261,6 +261,7 @@ function readings(h){
  const KNOT=1.943844;
  return [['Lufthast.',Math.round(h.airspeed*KNOT)+' kn',h.stall?'bad':''],['Omdr.',Math.round(h.rpm/10)*10+' o/min',''],
   ['Gas',Math.round(h.throttle*100)+' %',''],['Flaps',h.flaps,''],['På vandet',h.phase,h.porpoise>.2?'warn':''],
+  ...(h.glassy&&h.height<60?[['Vandet','blankt: svært at se højden','warn']]:[]),
   ...(h.stall?[['STALL','sænk næsen','bad']]:[]),...(h.porpoise>.2?[['Marsvin','ret næsen','warn']]:[]),
   ...(h.landing?[['Landing',h.landing,h.landing==='hård'?'warn':h.landing==='havari'?'bad':'']]:[])];
 }

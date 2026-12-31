@@ -199,3 +199,9 @@ test('a wreck in the water goes down by the nose and says so', () => {
   assert.ok(a.pitch < -12 * D && Math.abs(a.roll) > 8 * D, `wreck pitch ${(a.pitch / D).toFixed(0)}°, roll ${(a.roll / D).toFixed(0)}°`);
   assert.ok(s.z < w.water(s.x, s.y, s.time) - .5, 'half under');
 });
+
+test('without the weather given, she reads glassy or rough water off the sea and the wind', () => {
+  const flat = calm(), choppy = calm({ water: (x, y, t) => .15 * Math.sin(x * 1.3 + t * 2) + .1 * Math.sin(y * 1.1) }), windy = calm({ wind: () => [5, 0] });
+  const look = w => { const s = started(w); run(s, w, 1, { throttle: 0 }); return s.glassy; };
+  assert.equal(look(flat), true); assert.equal(look(choppy), false); assert.equal(look(windy), false);
+});
