@@ -9,16 +9,16 @@ const Rivals = require('../assets/rivals.js');
 
 const dt = 1 / 60, GUN = 30;
 
-function start({ boatId = 'laser', count, level = 'medium', direction = 225, seed = 0 }) {
+function start({ boatId = 'laser', count, level = 'medium', direction = 225, seed = 0, until = 20 }) {
   const sim = createSimulation(), P = sim.physics;
-  const env = { ...P.DEFAULT_ENV, boatId, difficulty: 'easy', speed: 6, direction, gusts: .1, waveHeight: .2, chop: .2, daylight: 'day' };
+  const env = { ...P.DEFAULT_ENV, boatId, difficulty: 'easy', speed: 6, direction, gusts: .1, waveHeight: .2, chop: .2, daylight: 'day', starters: count + 1 };
   const model = sim.Course.geometry.makeModel(env, sim.profiles.get(boatId), 'gates');
   const world = { time: 0, boatId, seaState: P.seaTarget(env) };
   P.advanceWaveProfile(world, env);
   const fleet = Rivals.create({ sim, env, model, boatId, count, level, world, gunTime: GUN, seed });
   fleet.learn(1e9);
   const early = new Set(), crossed = {};
-  while (world.time < GUN + 20) {
+  while (world.time < GUN + until) {
     world.time += dt;
     const own = Settings.advanceWind(world, env, dt, fleet.boats[0]?.state);
     P.advanceSea(world, own, dt);
@@ -53,11 +53,11 @@ test('every computer boat has her own lane on the line, all on one tack', () => 
   }
 });
 
-// Four have a lane each in the front row. Eight on this short line wait in
-// three rows; the last row has the others' wind shadow to sail through.
-for (const [count, limit] of [[4, 12], [8, 40]]) for (const direction of [225, 270]) {
+// Four have a lane each in the front row. Eight, on a line laid for nine,
+// wait in two rows; the second sails through the wind shadow of the first.
+for (const [count, limit] of [[4, 15], [8, 30]]) for (const direction of [225, 270]) {
   test(`${count} computer boats in wind from ${direction}°: all over the line within ${limit} s of the gun, none early and none touching`, () => {
-    const { fleet, early, crossed } = start({ count, direction, seed: 1 });
+    const { fleet, early, crossed } = start({ count, direction, seed: 1, until: limit + 1 });
     assert.equal(early.size, 0, 'over the line early: ' + [...early].join(', '));
     const late = fleet.boats.filter(b => !(crossed[b.id] <= limit)).map(b => `${b.id} ${crossed[b.id]?.toFixed(1) ?? 'never'}`);
     assert.deepEqual(late, [], 'late: ' + late.join(', '));

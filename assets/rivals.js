@@ -28,7 +28,7 @@
     const dir = { x: Math.cos(track), y: Math.sin(track) }, rise = Math.cos(track - axis);
     // Lanes far enough apart, square to the tracks, that two side by side do not touch.
     const apart = Math.max(boat.beam * 3, boat.length * 1.1) / Math.max(.3, rise);
-    const reach = width * .38, lanes = Math.max(1, Math.floor(2 * reach / apart) + 1);
+    const reach = width * .34, lanes = Math.max(1, Math.floor(2 * reach / apart) + 1);
     const step = lanes > 1 ? 2 * reach / (lanes - 1) : 0;
     // The middle lanes first, then outwards.
     const order = Array.from({ length: lanes }, (_, i) => -reach + i * step).sort((a, b) => Math.abs(a) - Math.abs(b));

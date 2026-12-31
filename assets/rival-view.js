@@ -48,12 +48,17 @@ const weather = env => { const { lee, marks, boatWater, hullWater, sharedSea, ..
 
 /* `bridge` gives the scene, the weather and the player's boat, as the shared
  * race's fleet is given them. */
+// Whether computer boats sail with this boat.
+const sails = boat => !!choice.count && !!boat && boat.kind !== 'motor' && !boat.squareSail && !globalThis.TackRegion?.world && !!globalThis.Worker;
+// How many start, the player included, so the line is laid long enough.
+const starters = boatId => sails(Sim.profiles.get(boatId)) ? choice.count + 1 : undefined;
+
 function start(bridge, course) {
   stop();
   game = { bridge, course };
   const state = bridge.state(), boat = Sim.profiles.get(state.boatId);
   // Nor a square sail: the helm knows only how to beat under fore-and-aft canvas.
-  if (!choice.count || boat.kind === 'motor' || boat.squareSail || globalThis.TackRegion?.world || !globalThis.Worker) return;
+  if (!sails(boat)) return;
   const url = new URL('rival-worker.js', script);
   if (globalThis.TackRequireArchipelagoFields) url.searchParams.set('fields', 'precomputed');
   try { worker = new Worker(url); } catch { return; }
@@ -116,7 +121,7 @@ function crowd() {
 }
 
 menu();
-globalThis.TackRivalView = { start, stop, step, render, choice,
+globalThis.TackRivalView = { start, stop, step, render, choice, starters,
   get crowd() { return crowd(); },
   // Some computer boat is still out on the course.
   get racing() { return !!worker && Object.values(fleet?.races ?? {}).some(race => !race.finished); },

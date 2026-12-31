@@ -199,7 +199,8 @@
       const bearing = Math.atan2(gate.y - s.y, gate.x - s.x);
       const fetching = side => {
         const h = origin + side * know.upTrack, rise = Math.cos(h) * axis.x + Math.sin(h) * axis.y;
-        return over < 0 && rise > .2 && Math.abs(across - over / rise * (Math.cos(h) * tx + Math.sin(h) * ty)) < width * .4;
+        // With a place of her own near an end, she may cross nearly at it.
+        return over < 0 && rise > .2 && Math.abs(across - over / rise * (Math.cos(h) * tx + Math.sin(h) * ty)) < width * (slot ? .47 : .4);
       };
       const free = over < 0 && Math.abs(wrap(bearing - origin)) >= know.upTrack;
       const side = fetching(tack) ? tack : fetching(-tack) ? -tack : 0;

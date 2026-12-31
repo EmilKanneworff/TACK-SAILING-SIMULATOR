@@ -7211,7 +7211,9 @@ function selectedCourse(settings=env){
     const {x,y}=R.safeLocation(model.spawn,B.get(settings.boatId),model.spawn.theta);
     model.spawn={...model.spawn,x,y};
   }
-  return new SailingCourse(settings,'course',settings.courseType,model);
+  // Alone against computer boats the line is laid for all who start.
+  const starters=settings.starters??(globalThis.FriVindLobby?.fleet?.session?undefined:globalThis.TackRivalView?.starters?.(settings.boatId));
+  return new SailingCourse({...settings,starters},'course',settings.courseType,model);
 }
 function trimAtLaunch(spawn,model,wind){
   if(wind.speed<.65)return spawn;
