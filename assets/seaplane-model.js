@@ -162,7 +162,8 @@ function build(scene){
  for(const side of [1,-1]){
   inside.quad([1.2,.3,side*.44],[-.62,.3,side*.44],[-.62,.94,side*.45],[1.12,.9,side*.445],SEAT);
   inside.box(.55,.66,side*.415,.42,.05,.05,'#34383b');inside.rod([.92,.72,side*.43],[.98,.74,side*.43],.009,'#b8bcbd',6);
-  inside.box(.95,.6,side*.442,.012,.3,.6,'#2e3134');
+  // Along the side, just inside the wall: laid across, it stood before the seat and hid the tachometer.
+  inside.box(.9,.6,side*.436,.5,.3,.012,'#2e3134');
   inside.rod([1.12,.9,side*.445],[1.0,1.24,side*.44],.018,WHITE,6);inside.rod([.25,.95,side*.455],[.25,1.28,side*.45],.022,WHITE,6);
   inside.rod([1.0,1.24,side*.44],[-.62,1.25,side*.44],.02,WHITE,6);inside.rod([1.12,.92,side*.445],[-.62,.95,side*.455],.02,WHITE,6);
  }
