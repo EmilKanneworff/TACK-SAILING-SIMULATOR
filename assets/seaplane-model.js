@@ -286,8 +286,10 @@ function spray(scene,s,world,env,model,boat){
  // drop, which the game turns into drops and swelling puffs. Our own round
  // drops are only the stand-in where there is no game (the tests).
  const own=!(scene.shedDrops&&boat),wind=boat?.wind||{vx:0,vy:0},via=own?null:{...boat,theta:th,vx:s.vx,vy:s.vy};
- const emit=(x,y,vx,vy,up,life,strength,fine)=>own?drop(x,y,vx,vy,up,life):
-  scene.shedDrops(via,{x,y,h:world.water(x,y,s.time)+.05,vx,vy,vh:up,ax:wind.vx*.12,ay:wind.vy*.12,strength,heft:.95,drops:!!fine,life:life*1.6},1.5,.4,.02);
+ // many and heft: drops per jet and how big the water they tear off is; a
+ // float's walls are heavier than a dinghy's bow.
+ const emit=(x,y,vx,vy,up,life,strength,fine,many=1.5,heft=.95)=>own?drop(x,y,vx,vy,up,life):
+  scene.shedDrops(via,{x,y,h:world.water(x,y,s.time)+.05,vx,vy,vh:up,ax:wind.vx*.12,ay:wind.vy*.12,strength,heft,drops:!!fine,life:life*1.6},many,.4,.02);
  // Walls of water thrown out and up where the floats push it aside. Plowing
  // they rise from the middle of the floats, high, and at full power the
  // propeller's blast throws them back into a cloud up to the tailplane. On
@@ -297,9 +299,9 @@ function spray(scene,s,world,env,model,boat){
  const blast=s.propSpray||0;
  while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,plow=s.sprayFrom!=='trin';
   const x=plow?mix(f.step-.3,f.bow-1.2,Math.random()):mix(f.step-.6,f.step+.4,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
-  const out=[-fw[1]*side,fw[0]*side],v=(plow?2+speed*.5:1.5+speed*.3)*(.6+Math.random()*.6),up=(plow?2.6+speed*.6:.6+speed*.1)*(.6+Math.random()*.7);
+  const out=[-fw[1]*side,fw[0]*side],v=(plow?2+speed*.5:1.5+speed*.3)*(.6+Math.random()*.6),up=(plow?2.6+speed*.6:.8+speed*.12)*(.6+Math.random()*.7);
   const back=plow?blast*(4+Math.random()*6):0,carry=plow?.55:.25;
-  emit(p[0],p[1],s.vx*carry+out[0]*v-fw[0]*back,s.vy*carry+out[1]*v-fw[1]*back,up+back*.25,(plow?.6:.8)+Math.random()*.7,Math.min(1,.5+s.spray*.6),!plow&&Math.random()<.6);}
+  emit(p[0],p[1],s.vx*carry+out[0]*v-fw[0]*back,s.vy*carry+out[1]*v-fw[1]*back,up+back*.25,(plow?.6:.8)+Math.random()*.7,Math.min(1,.5+s.spray*.6),!plow&&Math.random()<.3,plow?3:4,plow?1.25:1.2);}
  // A wave that slams into a float throws a burst out of its sides, as big as the blow.
  const blow=s.slamPeak||0;if(blow>.3&&!(sp.slamWas>.3)){const n=Math.round(Math.min(40,8+blow*14));
   for(let i=0;i<n;i++){const side=i%2?1:-1,x=mix(f.step,f.bow-.6,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.5),f.keel+.1]),out=[-fw[1]*side,fw[0]*side],v=(1.5+blow*1.2)*(.5+Math.random());
@@ -340,7 +342,11 @@ function sound(prev,s,scene,given){
  const voice=prev||V.create(ctx,audio.group?.motor||audio.master||ctx.destination,{cylinders:4,blades:2,level:.9});
  const m=global.TackAirCraft.terne._model,cam=scene?.camera,mode=given||global.TackAirMode?.mode;
  const d=m&&cam?cam.position.distanceTo(m.group.position):10,inside=!!(mode&&(mode.cockpit??mode.camera===1));
- voice.set({rpm:s.crashed?0:s.rpm,load:s.load,airspeed:s.airspeed,splash:s.spray,near:inside?1:Math.min(1,14/Math.max(6,d)),inside});
+ // Heard from outside she sounds higher coming and lower going, as filmed from
+ // the shore (Doppler): every tone moves with the speed she closes on the ear.
+ const now=global.performance?.now?.()/1000||0,last=voice.heard,run=last&&now-last.t>0&&now-last.t<.5?(d-last.d)/(now-last.t):0;
+ voice.heard={d,t:now};const closing=inside?0:clamp(voice.closing=mix(voice.closing||0,run,.15),-60,60),shift=343/(343+closing);
+ voice.set({rpm:s.crashed?0:s.rpm*shift,load:s.load,airspeed:s.airspeed,splash:s.spray,near:inside?1:Math.min(1,14/Math.max(6,d)),inside});
  floatSound(voice,s,ctx,audio,inside?.5:Math.min(1,14/Math.max(6,d)));
  return voice;
 }
@@ -379,8 +385,17 @@ global.TackAirCraft.terne={
  // green 44-127, yellow to the red line at 160), the tachometer's green 2100-2700.
  panel:{gauges:[
   {kind:'asi',max:180,step:20,arcs:[[33,85,'white'],[44,127,'green'],[127,160,'yellow']],red:160,title:'Fart gennem luften, knob'},
-  {kind:'attitude'},{kind:'altimeter'},{kind:'turn'},{kind:'heading'},{kind:'vsi',max:2},
-  {kind:'tach',max:35,arcs:[[21,27,'green']],red:27,title:'Omdrejninger, o/min ÷ 100'}],
+  {kind:'attitude'},{kind:'altimeter'},
+  {kind:'tach',max:35,arcs:[[21,27,'green']],red:27,title:'Omdrejninger, o/min ÷ 100'},
+  {kind:'radar',title:'Radarhøjde: pontonerne over vand eller jord, fod og meter'},
+  {kind:'gps',title:'Fart over jord (GPS), knob og km/t'},
+  {kind:'turn',row:1},{kind:'heading',row:1},{kind:'vsi',max:2,row:1},
+  {kind:'pair',row:1,title:'Brændstof (gallon) og olietemperatur (°F)',
+   left:{label:'FUEL',unit:'GAL',key:'fuel',min:0,max:40,lo:'E',hi:'F',arcs:[[0,4,'red'],[4,40,'green']]},
+   right:{label:'OIL',unit:'°F',key:'oilTemp',min:50,max:250,arcs:[[100,245,'green']],red:245}},
+  {kind:'pair',row:1,title:'Flaps (grader) og olietryk (psi)',
+   left:{label:'FLAPS',unit:'°',key:'flapDeg',min:0,max:50,lo:'0',hi:'50',arcs:[[0,50,'white']]},
+   right:{label:'OIL',unit:'PSI',key:'oilPressure',min:0,max:115,arcs:[[60,90,'green']],red:115}}],
   lights:[{label:'STALL',tone:'red',title:'Stallvarsel',when:h=>h.stall}],
   covers:['Lufthast.','Omdr.']},
  help:'Tryk I for motoren, giv fuld gas med W, hold ↓ for at løfte næsen ved ca. 45 knob.',

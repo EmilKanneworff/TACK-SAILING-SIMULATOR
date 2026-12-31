@@ -7,19 +7,15 @@ require('../assets/simulation/air.js')(scope); require('../assets/simulation/air
 globalThis.TackAir = scope.TackAir;
 require('../assets/float-wake.js');
 const F = globalThis.TackFloatWake, card = scope.TackSeaplane.CARD, f = card.floats;
+// The wake is off in the game until the owner says yes; the tests try it switched on.
+F.on = true;
 
 const water = { actors: new Map(), pathAt: () => null, recordPath: (fx, s) => fx.path.unshift({ x: s.x, y: s.y, t: s.time }) };
 const scene = { hullWater: water };
 const craft = (x, wet) => ({ active: true, state: { card, x, y: 0, z: 1.45, q: [1, 0, 0, 0], vx: 10, vy: 0,
   floatWet: wet ? [-1, 1].map(side => ({ side, y: side * f.y, length: 3, x: .5, beam: f.width, draft: .2 })) : [] } });
 
-test('switched off, as it is until the owner says yes, nothing is added', () => {
-  assert.equal(F.on, false);
-  assert.equal(F.show(scene, 1, craft(0, true)), null);
-});
-
 test('no craft with floats, nothing added', () => {
-  F.on = true;
   assert.equal(F.show(scene, 1, { active: false }), null);
   assert.equal(F.show(scene, 1, { active: true, state: {} }), null);
   assert.equal(F.among(water, null), water);

@@ -293,7 +293,8 @@ function hud(show){
   const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:10px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;max-width:min(600px,calc(100vw - 16px));pointer-events:none}
 .air-hud .line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:rgba(10,14,16,.78);border-radius:0 0 14px 14px;padding:6px 12px 8px}
 .air-hud.gauges-hidden .line{border-radius:14px}
-.air-hud.in-cockpit .air-gauges{zoom:.72}.air-hud.gauges-hidden .air-gauges,.air-hud.gauges-hidden .air-lamps{display:none}
+/* In the cockpit the gauges move up into the corner, small, so the yoke and the view stay free (owner, 31 Dec). */
+.air-hud.in-cockpit{left:8px;right:auto;top:64px;bottom:auto;margin:0;zoom:.62;opacity:.94}.air-hud.in-cockpit .keys{display:none}.air-hud.in-cockpit .line{font-size:17px}.air-hud.gauges-hidden .air-gauges,.air-hud.gauges-hidden .air-lamps{display:none}
 .air-hud .fig{display:none}.air-hud.gauges-hidden .fig{display:inline}.air-hud .fig b{font-size:18px;font-weight:600}
 .air-hud .warn{color:#ffcf6b}.air-hud .bad{color:#ff7a6b}.air-hud .say small{opacity:.75}.air-hud .keys{opacity:.8;font-size:12px}
 .air-hud .hide{pointer-events:auto;cursor:pointer;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font:12px -apple-system,system-ui,sans-serif;padding:3px 8px}

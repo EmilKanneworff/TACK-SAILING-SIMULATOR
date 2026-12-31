@@ -27,7 +27,9 @@ const CARD={
   collective:{low:5*D,high:20*D},cyclic:14*D,lag:.09,inflowLag:.12,blowback:.06},
  tail:{radius:.535,rpm:3330,arm:-4.4,height:.55,pitch:{low:-8*D,high:22*D},slope:5.5,solidity:.12,cd0:.012},
  // Lycoming O-320 class: four cylinders at 2,652 o/min geared down to the rotor.
- engine:{rpm:2652,cylinders:4,power:97700,idle:.18,governor:{p:8,i:8,correlator:.55}},
+ engine:{rpm:2652,cylinders:4,power:97700,idle:.18,governor:{p:8,i:8,correlator:.55},
+  // Fuel in US gallons (main tank 19.2 usable) and gallons an hour; oil in °F and psi.
+  fuel:{usable:19.2,start:16,idle:2.5,full:10},oil:{idle:25,cruise:75,cold:60,hot:200,minutes:4}},
  // Fuselage drag areas: forward, side and up-down, and where they act.
  drag:{front:.65,side:3.2,down:3.0},
  fin:{at:[-4.3,0,.5],area:.32},
@@ -43,7 +45,7 @@ function create(world,{x=0,y=0,z,theta=0,card=CARD,flying=false,speed=0}={}){
  const g=world.ground?.(x,y),floor=g==null?world.water(x,y,0):g,s=A.createBody(card,{x,y,z:z??floor+1.05,theta});
  Object.assign(s,{kind:'helicopter',rotorSpeed:0,rotorAngle:0,tailAngle:0,engineOn:false,engineStart:0,
   collective:0,pedal:0,cyclic:[0,0],tilt:[0,0],inflow:0,thrust:0,power:0,torque:0,tailThrust:0,
-  gov:0,vrs:0,groundEffect:1,onGround:true,wet:0,hold:{x,y},climbI:0,load:0});
+  gov:0,vrs:0,groundEffect:1,onGround:true,wet:0,hold:{x,y},climbI:0,load:0,fuel:card.engine.fuel?.start??16,oilTemp:card.engine.oil?.cold??60,oilPressure:0});
  // Already in the air: engine running, rotor at speed, lever where she hovers.
  if(flying)Object.assign(s,{engineOn:true,engineStart:1,gov:.12,rotorSpeed:card.rotor.rpm*2*Math.PI/60,onGround:false,vx:Math.cos(theta)*speed,vy:Math.sin(theta)*speed,collective:hoverCollective(s,card)});
  return s;
@@ -130,6 +132,11 @@ function substep(s,input,world,dt,env){
  const throttle=s.engineOn?clamp(c.engine.idle+c.engine.governor.p*err+s.gov+s.collective*(c.engine.governor.correlator??.35),0,1)*s.engineStart:0;
  const engineTorque=throttle*c.engine.power/Math.max(omega0*.5,s.rotorSpeed);
  s.load=s.engineOn?clamp(engineTorque*s.rotorSpeed/c.engine.power,0,1.2):0;s.power=engineTorque*s.rotorSpeed;
+ // Fuel burns with the load, and the oil warms to it (as the seaplane's).
+ const e=c.engine;
+ if(e.fuel&&s.engineOn){s.fuelFlow=mix(e.fuel.idle,e.fuel.full,clamp(s.load,0,1));s.fuel=Math.max(0,(s.fuel??e.fuel.start)-s.fuelFlow/3600*dt);if(s.fuel<=0){s.engineOn=false;s.events.push('tom');}}
+ if(e.oil){const o=e.oil,hot=s.engineOn?mix(o.cold+80,o.hot,clamp(s.load,0,1)):o.cold;s.oilTemp=(s.oilTemp??o.cold)+(hot-(s.oilTemp??o.cold))*dt/(o.minutes*60);
+  s.oilPressure=s.engineOn?mix(o.idle,o.cruise,clamp(s.rotorSpeed/omega0,0,1))*(1+.25*clamp((150-s.oilTemp)/90,0,1)):0;}
  s.rotorSpeed=clamp(s.rotorSpeed+(engineTorque-need)/r.inertia*dt,0,omega0*1.25);
  // The cabin feels the rotor's torque about the mast: a counter-clockwise rotor
  // turns her nose right.
@@ -305,7 +312,12 @@ function hud(s,world){
  const manifold=s.engineOn&&start>.05?12+13.5*clamp(s.load,0,1.2):29.9;
  return {speed:Math.hypot(s.vx,s.vy),height:s.z-under,climb:s.vz,heading:ang.theta,pitch:ang.pitch,roll:ang.roll,
   rotor,engineRpm,manifold,starting:s.engineOn&&start<.12,clutch:s.engineOn&&start<1,onGround:s.onGround,
-  load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed,overWater:world.ground?.(s.x,s.y)==null};
+  load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed,overWater:world.ground?.(s.x,s.y)==null,
+  // For the panel: the skids over the sea's mean level (the altimeter), the
+  // skids over what is under her (the radar height), the speed over the ground,
+  // fuel and oil.
+  altitude:s.z+c.skids[0][2],agl:Math.max(0,s.z+c.skids[0][2]-under),groundSpeed:Math.hypot(s.vx,s.vy),
+  fuel:s.fuel,fuelFlow:s.fuelFlow||0,oilTemp:s.oilTemp,oilPressure:s.oilPressure||0};
 }
 
 root.TackHelicopter={CARD,create,step,hud,bladeElement,hoverCollective};
