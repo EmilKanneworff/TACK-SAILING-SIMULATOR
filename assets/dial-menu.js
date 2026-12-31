@@ -49,16 +49,19 @@
       return c.command.engine!=null?'Motoren er tændt. M sætter sejlene igen.':'';
     }
     read(c){this.stopped=this.stop(c);const list=this.kind.read(c,this.stopped);this.said=this.stopped||list.find(p=>p.wait)?.wait||'';this.now=new Map(list.map(p=>[p.id,p]));return list;}
-    // 4, 5 and 6 pick among three at a time. The letter again turns the page.
-    get pages(){return Math.max(1,Math.ceil(this.now.size/3));}
-    items(){const {id,letter}=this.kind,{pages}=this;return [...this.now.values()].map((p,i)=>({id:id+'-'+p.id,point:p.id,name:p.name,key:(letter+' ').repeat((Math.floor(i/3)-this.page+pages)%pages)+(4+i%3),icon:p.icon,press:()=>this.press(p.n),read:()=>this.now.get(p.id)||{}}));}
+    // 4 to 9 pick among six at a time, as in the key groups (key-groups.js).
+    // The letter again turns the page.
+    get per(){return global.TackKeyGroups?.PAGE||6;}
+    get pages(){return Math.max(1,Math.ceil(this.now.size/this.per));}
+    items(){const {id,letter}=this.kind,{pages,per}=this,write=global.TackKeyGroups?.keys||((l,p,n)=>(p?(p+1)+'× ':'')+l+' → '+(4+n));
+      return [...this.now.values()].map((p,i)=>({id:id+'-'+p.id,point:p.id,name:p.name,key:write(letter,(Math.floor(i/per)-this.page+pages)%pages,i%per),icon:p.icon,press:()=>this.press(p.n),read:()=>this.now.get(p.id)||{}}));}
     turn(){this.page=(this.page+1)%this.pages;this.panel.update();}
     // A key picks by its place on the page, and does what a press on its dial does.
-    choose(slot){this.read(this.panel.context());const point=[...this.now.values()][this.page*3+slot];if(point)this.press(point.n,true);}
+    choose(slot){this.read(this.panel.context());const point=[...this.now.values()][this.page*this.per+slot];if(point)this.press(point.n,true);}
     // The open menu as the key line shows it: its name, the page and the three.
     line(){
       if(!this.kind)return null;const list=[...this.now.values()];
-      return {title:this.kind.name,page:this.page,pages:this.pages,keys:list.slice(this.page*3,this.page*3+3).map((p,i)=>[String(4+i),p.name,p.text||'',this.kind.id+'-'+p.id])};
+      return {title:this.kind.name,page:this.page,pages:this.pages,keys:list.slice(this.page*this.per,(this.page+1)*this.per).map((p,i)=>[String(4+i),p.name,p.text||'',this.kind.id+'-'+p.id])};
     }
     toggle(kind){this.kind===kind?this.close():this.open(kind);}
     // With the dock narrow or put away a menu brings it out, and puts it back.
@@ -92,7 +95,7 @@
     key(event){
       const {code,target}=event;if(event.metaKey||event.ctrlKey||event.altKey)return;
       if(target.matches?.('input,select,textarea,[contenteditable=true]')&&!target.closest('#sailingDock,.gear-fold')||!this.panel.api.ready())return;
-      const letter=code.slice(3),{kind}=this,digit=/^(?:Digit|Numpad)([4-6])$/.exec(code);
+      const letter=code.slice(3),{kind}=this,digit=/^(?:Digit|Numpad)([4-9])$/.exec(code);
       if(kind&&letter!==kind.letter&&/^Key[FGHJM]$/.test(code))this.close();
       // Å is what stands as "Mere" in the menu, as it is Detaljer outside one.
       const more=code==='BracketLeft'&&this.kind?.more?.(this.panel.context());

@@ -69,11 +69,15 @@ const DIESEL={wake:.08,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSecond
 const ENGINE={
  yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000,rudderRace:1.6,
   bow:{thrust:880,diameter:.185,position:{x:4.7,y:-.30,z:0}}},
+ // The 12 Metre: a classic racer that today carries an auxiliary diesel of about
+ // 55 kW with a folding three-blade propeller of about half a metre behind the keel, for the harbour
+ // and for calm days (owner, 31 Dec). 26 tonnes: a big, slow propeller.
+ '12metre':{...DIESEL,revs:17,diameter:.52,kt0:.300,kt1:.360,astern:.45,spoolSeconds:2.8,idleDrag:9,sternDrag:180,walkAstern:.03,walkAhead:.005,position:{x:-3.4,y:-1.45,z:0},maxRpm:2800},
  dinghy:{...DIESEL,revs:20,diameter:.38,kt0:.225,kt1:.300,astern:.45,spoolSeconds:1.6,idleDrag:3,sternDrag:80,walkAstern:.035,walkAhead:.006,position:{x:-1.75,y:-.80,z:0},maxRpm:3200,
   bow:{thrust:390,diameter:.14,folds:true,position:{x:3.35,y:-.42,z:0}}}
 };
 // Where the cooling water is spat out, at the port quarter just above the waterline.
-const EXHAUST={yacht:{x:-6.1,y:.16,z:-1.0},dinghy:{x:-4.6,y:.16,z:-.6}};
+const EXHAUST={yacht:{x:-6.1,y:.16,z:-1.0},dinghy:{x:-4.6,y:.16,z:-.6},'12metre':{x:-9.4,y:.25,z:-1.0}};
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
 const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
@@ -257,7 +261,7 @@ function engineOrder(g,p,order,bow,dt){
  J?.age(e,dt);if(now!==was){e.clutch=now;J?.kick(e,was,now,e.rpm,p.idleRpm,1);}
  const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
  e.rpm=e.key?I.revs('aux',e.key,0,p.idleRpm):move(e.rpm,wanted,1400*dt);
- e.bow=move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35);
+ e.bow=p?.bow?move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35):0;
  if(order==null&&!e.shaft&&I.still('aux',e.key))delete g.engine;
 }
 // The oars answer the engine's orders: out, a stroke rate ahead or astern, and
@@ -940,7 +944,8 @@ function load(s,c,a,env,dt,other){
   e.thrust=screw.thrust*wet;e.wash=screw.wash*p.race*wet;
   const still=1-smooth(.05,.3,Math.abs(e.shaft));
   // The tunnel sucks less the faster the water runs past it, and nothing in air.
-  const b=p.bow,push=(e.bow||0)*b.thrust;
+  // A boat without a bow thruster (the 12 Metre) has none to push.
+  const b=p.bow,push=b?(e.bow||0)*b.thrust:0;
   e.bowForce=push?push*(1-.6*smooth(0,2.6,Math.abs(u)))*smooth(0,.16,-P.bodyPoint(s,b.position).z):0;
   if(e.bowForce)add(b.position,0,e.bowForce);
   add(p.position,e.thrust-(p.idleDrag*still+(u<0?p.sternDrag:0))*u*Math.abs(u),-(e.shaft<0?p.walkAstern:p.walkAhead)*Math.abs(e.thrust));

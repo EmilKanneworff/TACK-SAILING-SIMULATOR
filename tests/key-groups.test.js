@@ -48,20 +48,20 @@ test('4, 5 and 6 do nothing outside a group, and follow the group that is open',
   for (const n of [4, 5, 6]) await press(page, 'Digit' + n);
   expect(await read()).toEqual(before);
   await press(page, 'KeyF');
-  expect(await open(page)).toEqual({ title: 'Sejl', page: 1, pages: 3, keys: ['4 Storsejl', '5 Fok', '6 Reb'] });
+  // Six on a page, 4 to 9 (owner, 31 Dec).
+  expect(await open(page)).toEqual({ title: 'Sejl', page: 1, pages: 2, keys: ['4 Storsejl', '5 Fok', '6 Reb', '7 Gennaker', '8 Code 0', '9 Spiler'] });
   await press(page, 'Digit6');
   expect(await page.locator('#reefSetting').inputValue()).toBe('1');
   await press(page, 'KeyF');
-  expect((await open(page)).keys).toEqual(['4 Gennaker', '5 Code 0', '6 Spiler']);
-  await press(page, 'KeyF'); await press(page, 'KeyF');
+  expect((await open(page)).keys).toEqual(['4 Skøde']);
+  await press(page, 'KeyF');
   expect((await open(page)).page).toBe(1);
   await press(page, 'KeyH');
-  expect(await open(page)).toEqual({ title: 'Havn', page: 1, pages: 2, keys: ['4 Autopilot', '5 Anker', '6 Fortøj'] });
-  await press(page, 'KeyH');
-  await press(page, 'Digit4');
+  expect(await open(page)).toEqual({ title: 'Havn', page: 1, pages: 1, keys: ['4 Autopilot', '5 Anker', '6 Fortøj', '7 Fendere', '8 Bøje'] });
+  await press(page, 'Digit7');
   expect((await orders(page)).fenders).toBe(true);
   await press(page, 'KeyG');
-  expect(await open(page)).toMatchObject({ title: 'Trim', keys: ['4 Slip', '5 Læg bi', '6 Kicker'] });
+  expect(await open(page)).toMatchObject({ title: 'Trim', keys: ['4 Slip', '5 Læg bi', '6 Kicker', '7 Vogn', '8 Bomstop'] });
   await press(page, 'Digit4');
   expect((await orders(page)).release).toBe(true);
 });
@@ -111,4 +111,26 @@ test('Y opens Vandsport where a tube can be towed, and its key puts the tube out
   expect((await orders(page)).tube).toBeTruthy();
   await press(page, 'Escape');
   expect(await open(page)).toBeNull();
+});
+
+test('the wake boat reaches each water sport by itself on Y and 4 to 8, and 7 is the dock when no group is open', async ({ page }) => {
+  await sail(page, 'wakeboard');
+  const dock = () => page.evaluate(() => [...document.body.classList].filter(c => /^dock-/.test(c)).join(' '));
+  const before = await dock();
+  await press(page, 'Digit7');
+  expect(await dock(), '7 with no group open still moves the dock').not.toBe(before);
+  await press(page, 'Digit7');
+  await press(page, 'KeyY');
+  expect((await open(page)).keys).toEqual(['4 Badering', '5 Bølge', '6 Surf-side', '7 Ballast', '8 Wedge']);
+  await press(page, 'Digit7');
+  expect((await orders(page)).ballast).toBe(1);
+  expect((await orders(page)).wedge ?? null).toBeNull();
+  await press(page, 'Digit8');
+  expect((await orders(page)).wedge).toBe(.5);
+  await press(page, 'Digit6');
+  expect((await orders(page)).surf).toBe(-1);
+  // With the big wave on, the gate still goes off by itself.
+  await press(page, 'Digit6'); await press(page, 'Digit6');
+  expect((await orders(page)).surf ?? null).toBeNull();
+  expect((await orders(page)).ballast).toBe(1);
 });

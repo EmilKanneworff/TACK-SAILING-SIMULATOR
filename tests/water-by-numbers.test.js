@@ -83,7 +83,10 @@ test('a ballasted tow boat pulls a surf wave of over a metre, at the right speed
   assert.ok(towed.port > .8 && towed.starboard > .8, 'towing ' + towed.port);
   assert.equal(at(1.5).length, 0);
   assert.equal(at(17).length, 0);
-  assert.equal(at(5.4, { wakeBallast: 0 }).length, 0);
+  // Each works by itself (owner, 31 Dec): with empty tanks the gate and the
+  // wedge still shape a small wave, well under half the ballasted one.
+  const empty = top(at(5.4, { wakeBallast: 0 }));
+  assert.ok(empty.starboard > .25 && empty.starboard < .5 * surf.starboard, 'empty tanks ' + empty.starboard);
   assert.equal(at(5.4, { wakeBallast: undefined, sternTrim: undefined, surfSide: undefined }).length, 0);
   Object.assign(globalThis, { SailPhysics: saved.physics, SailingBoatCards: saved.cards });
 });
