@@ -257,7 +257,8 @@ function readControl(m,boat) {
       (rig.reef!==undefined&&![0,1,2].includes(rig.reef))||(rig.headsail!==undefined&&![0,1].includes(rig.headsail))||
       !sheet(rig.jibSheet)||!sheet(rig.extraSheet)||!validSwitch(rig.mainDown)||!validSwitch(rig.jibDown)||
       (boat!=='yacht'&&rig.headsail!==undefined)||
-      (!['yacht','dinghy','skiff','29er','12metre'].includes(boat)&&rig.extraSheet!==undefined)||
+      // Only a boat whose card lists an extra sail has a sheet for it.
+      (!Sim.profiles.get(boat)?.extraSails?.length&&rig.extraSheet!==undefined)||
       (boat==='laser'&&rig.jibSheet!==undefined)) return null;
   control.rig={reef:rig.reef,headsail:rig.headsail,jibSheet:rig.jibSheet,extraSheet:rig.extraSheet,mainDown:rig.mainDown,jibDown:rig.jibDown};
   return control;
