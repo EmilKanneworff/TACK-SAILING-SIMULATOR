@@ -152,3 +152,43 @@ test('the helicopter: a fall tears her apart and R starts again', async ({ page 
   await page.waitForFunction(() => !TackDamageView.run?.d.stage && !TackAirMode.state.crashed);
   expect(errors).toEqual([]);
 });
+
+// Nobody is left on or over the hull as she turns over: each one who jumps is
+// clear of her within a third of a second (the tube went over through the
+// second man, who seemed to stand on her bottom).
+test('at a capsize nobody is left over the hull', async ({ page }) => {
+  test.setTimeout(180000);
+  const errors = await aboard(page, 'rib');
+  for (const id of ['rib', 'gummi', 'jetski', 'minijet']) {
+    await page.evaluate(id => document.querySelector('#boatPicker [data-boat="' + id + '"]').click(), id);
+    await page.waitForFunction(id => SAILING_GAME.state.boatId === id && TackDamageView.run?.card.id === id, id);
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => TackDamageView.force(3))).toBe(true);
+    const over = await page.evaluate(async () => {
+      // Her own shape in her own frame with a metre round her sides and
+      // bottom and over her deck: one standing on her bottom or side as she
+      // turns, or still on her deck, has his middle within it. (Not up to
+      // her arch: that is a frame, and its box sweeps far.)
+      const w = SAILING_GAME.scene, T = w.T, at = new T.Vector3(), inv = new T.Matrix4();
+      let worst = 0, seen = 0;
+      for (let f = 0; f < 50; f++) {
+        await new Promise(r => setTimeout(r, 40));
+        w.hull.updateMatrixWorld(true); inv.copy(w.hull.matrixWorld).invert();
+        const box = new T.Box3();
+        w.hull.traverse(o => { if (!o.isMesh || !o.geometry) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld))); });
+        box.expandByVector(new T.Vector3(.2, 1, 1)); box.max.y = (TackDamageView.run.card.deckY || .5) + 1;
+        for (const p of TackDamageView.run.people) {
+          if (!p.m.visible || p.t < .3) continue;
+          seen++; p.m.getWorldPosition(at); at.y += .9;
+          if (box.containsPoint(w.hull.worldToLocal(at))) worst = Math.max(worst, p.t);
+        }
+      }
+      return { worst: +worst.toFixed(2), seen, fate: TackDamageView.run.d.fate };
+    });
+    expect(over.seen, id).toBeGreaterThan(0);
+    expect(over, id).toEqual({ worst: 0, seen: over.seen, fate: over.fate });
+    await page.keyboard.press('r');
+    await page.waitForFunction(() => !TackDamageView.run?.d.stage);
+  }
+  expect(errors).toEqual([]);
+});
