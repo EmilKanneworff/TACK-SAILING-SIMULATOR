@@ -365,4 +365,5 @@
     return {vaneAt:[.80,foreAt(1.14,0)+.45,0],vaneSize:.34,staff:[-2.90,.80,-.62],flag:[.45,.32]};
   }
   global.TackSpeedboat={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{speedboat:global.TackSpeedboat});
 })(globalThis);

@@ -512,4 +512,5 @@
     f.people.update(s,m,b,near,ramp.rotation.z);P.car(scene,f,s,m,b,near,dt,ramp.rotation.z);
   }
   global.TackFerry={build,update,fittings,figure,FIGURE:{JACKET,LEGS,SKIN,HAIR,SHOE,JACKETS}};
+  Object.assign(global.TackBoatViews??={},{ferry:global.TackFerry});
 })(globalThis);

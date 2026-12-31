@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 require('../assets/exhaust-spray');
+const { engines, gearboxes }=require('./boats.cjs');
 const sim=require('../assets/simulation/node').createSimulation();
 const E=globalThis.TackExhaust;
 
@@ -10,7 +11,8 @@ test('one rule gives every engine a thin grey haze from its own figures',()=>{
   for(const c of Object.keys(B.CONFIGS).map(id=>B.get(id))){
     const kw=E.power(c);seen[c.id]=Math.round(kw);
     if(!c.ignition&&!G.ENGINE[c.id]){assert.equal(kw,0,c.id+' has no engine');assert.equal(E.haze(kw,1).rate,0);continue;}
-    assert.ok(kw>5&&kw<1500,c.id+' '+kw);
+    // No engine gives more than a kilowatt for each kilo of boat: a jetski has .6.
+    assert.ok(kw>5&&kw<c.hullMass,c.id+' '+kw+' kW, '+c.hullMass+' kg');
     for(const gas of [0,.5,1])for(const strain of [0,1]){
       const h=E.haze(kw,gas,strain);
       assert.ok(h.alpha<.7&&h.shade>=.25&&h.shade<=.55&&h.grow>=5*h.size&&h.life<6,c.id);
@@ -38,13 +40,13 @@ function drive(id,levers){
 }
 
 test('smoke is thick as gas is given and as a gear goes in or out, and thin at even revs',()=>{
-  for(const id of ['ferry','faaborg3','mahogni','rib','gummi','speedboat','jetski','minijet','yacht','dinghy']){
+  for(const id of engines){
     const t=drive(id,[[10,0],[30,1],[8,0]]),mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
     assert.ok(Math.max(...t(10,14))>.9,id+' gas '+Math.max(...t(10,14)));
     assert.ok(mean(t(30,40))<.35,id+' even revs '+mean(t(30,40)));
     assert.ok(mean(t(5,10))<.35,id+' idle '+mean(t(5,10)));
   }
-  for(const id of ['ferry','mahogni','rib','gummi','yacht']){
+  for(const id of gearboxes){
     // Just into gear and out again, hardly any gas.
     const t=drive(id,[[10,0],[8,.1],[4,0]]);
     assert.ok(Math.max(...t(10,18))>.9,id+' into gear '+Math.max(...t(10,18)));
