@@ -25,8 +25,10 @@ test('a stone bank stops a hull at the water\'s edge',()=>{
 
 test('a port gets its parts from its own data',()=>{
   const made=parts.layout(port);
-  for(const kind of ['stone','tuft','gull','part','foam'])assert.ok(made[kind].length>0,kind);
-  for(const p of [...made.stone,...made.tuft,...made.gull,...made.part])assert.ok([p.x,p.y,p.h].every(Number.isFinite));
+  for(const kind of ['stone','round','tuft','gull','part','ring','boat','foam','patch'])assert.ok(made[kind].length>0,kind);
+  for(const kind of ['stone','round','tuft','gull','part','ring','boat'])for(const p of made[kind])assert.ok([p.x,p.y,p.h].every(Number.isFinite),kind);
+  // Boats and timber lie on land, rings hang on a face with water before them.
+  for(const p of made.boat)assert.ok(W.heightAt(p.x,p.y)>.5,'boat ashore');
   // A new harbour gets mole stones and jetty fittings with no code of its own.
   const other=parts.layout({id:'new',docks:[[1,1,[[-100,-200],[-60,-200]],4],[2,0,[[0,-300],[0,-270]],2]]});
   assert.ok(other.stone.length&&other.part.length&&!other.tuft.length);
@@ -38,7 +40,7 @@ test('nothing is made or drawn on Low, and only a few meshes otherwise',()=>{
   assert.equal(group.children.length,0);
   plan.show(group,b.ax,b.ay,true);
   const [made]=group.children;
-  assert.ok(made.visible&&made.children.length<=5);
+  assert.ok(made.visible&&made.children.length<=9);
   for(const mesh of made.children)if(mesh.isInstancedMesh)for(const i of [0,mesh.count-1])if(i>=0){
     const m=new T.Matrix4();mesh.getMatrixAt(i,m);assert.ok(m.elements.every(Number.isFinite));
   }

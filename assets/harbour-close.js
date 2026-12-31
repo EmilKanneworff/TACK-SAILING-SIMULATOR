@@ -274,11 +274,27 @@
  'use strict';
  const hash=(n,k=0)=>{const a=Math.sin(n*127.1+k*311.7+74.7)*43758.5453;return a-Math.floor(a);};
  // How far from the player each kind is drawn, and the most of it at once.
- const RANGE={stone:130,tuft:70,gull:90,part:80},MOST={stone:2600,tuft:900,gull:60,part:700};
+ const RANGE={stone:130,round:130,tuft:70,gull:90,part:80,ring:45,boat:110},MOST={stone:1800,round:1400,tuft:900,gull:60,part:2200,ring:140,boat:24};
+ // What only one port has, read from its aerial photographs, in world metres.
+ // boats: x, y, way the bow points, colour, keel up. lots: bare sand with its
+ // outline, loose timber [x, y, bearing]. A port may carry its own `shore`.
+ const SHORE={'faaborg-havn':{
+  // The boats are dressing: where Faaborg's lie has not been seen.
+  boats:[[-259.4,-38.6,-1.95,'#d8dcd6'],[-257,-39.4,-1.7,'#2f5f8a'],[-239.4,-43.9,-1.72,'#b4412f',1],[-219.9,-39.4,-.85,'#e8e2cc'],
+   [153.2,-87.8,-.6,'#3d6b52'],[165.6,-73.2,-.9,'#d8dcd6',1],[168.4,-70.9,-.8,'#a8322b']],
+  lots:[{line:[[-205.7,21.6],[-189.3,20.1],[-178.8,11.7],[-185.3,5.2],[-193.3,-6.7],[-201.2,-16.7],[-214.2,-6.7],[-214.7,-.8],[-210.7,10.2],[-207.7,18.1]],
+   logs:[[-202.7,18.6,1.4]]}]
+ }};
+ // Letters and figures three dots wide and five high, a row to a number.
+ const FONT={0:'75557',1:'26227',2:'71747',3:'71717',4:'55711',5:'74717',6:'74757',7:'71111',8:'75757',9:'75717',
+  A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755'};
  // Everything a port has, worked out once. No drawing here: tests read it.
  function layout(port){
-  const W=g.SailingWorld,out={stone:[],tuft:[],gull:[],part:[],foam:[]};let n=0;
+  const W=g.SailingWorld,out={stone:[],round:[],tuft:[],gull:[],part:[],ring:[],boat:[],foam:[],patch:[]};let n=0;
   if(port.shoreParts===false)return out;
+  const own=port.shore||SHORE[port.id]||{};
+  // Stones are of two makes, broken and water-worn, and mostly small.
+  const strew=(x,y,h,r,k,more)=>out[hash(k,11)<.45?'round':'stone'].push({x,y,h,r,k,...more});
   // How far (x,y) is from the middle of the nearest dock of a kind, less its half width.
   const clear=(x,y,stone,not)=>{
    let best=Infinity;
@@ -305,14 +321,14 @@
    const len=Math.hypot(bx-ax,by-ay),steps=Math.ceil(len/.62);
    for(let i=0;i<steps;i++){
     for(let h=-.3;h<=top;h+=.34){
-     const k=++n,t=(i+hash(k))/steps,d=face(h)+(hash(k,1)-.6)*.35,x=ax+(bx-ax)*t+nx*d,y=ay+(by-ay)*t+ny*d,r=.2+.3*hash(k,2)**2;
+     const k=++n,t=(i+hash(k))/steps,d=face(h)+(hash(k,1)-.6)*.35,x=ax+(bx-ax)*t+nx*d,y=ay+(by-ay)*t+ny*d,r=.15+.47*hash(k,2)**2.4;
      if(mole&&(W.shownHeight(x,y)>.5||decked(x,y)||h>.4&&clear(x,y,false)<r))continue;
-     out.stone.push({x,y,h:h+(hash(k,3)-.5)*.18,r,k});
-     if(h>top-.34&&hash(k,4)<.008)out.gull.push({x,y,h:h+r*.7,turn:hash(k,5)*6.28});
+     strew(x,y,h+(hash(k,3)-.5)*.18,r,k);
+     if(h>top-.34&&hash(k,4)<.02)out.gull.push({x,y,h:h+r*.7,turn:hash(k,5)*6.28});
     }
     for(let back=.6;back<land;back+=.6){
      const k=++n,t=(i+hash(k))/steps,d=face(top)-back+(hash(k,1)-.5)*.3,x=ax+(bx-ax)*t+nx*d,y=ay+(by-ay)*t+ny*d,h=W.shownHeight(x,y);
-     if(h>-.1&&h<1.9)out.stone.push({x,y,h:h-.04,r:.18+.22*hash(k,2),k});
+     if(h>-.1&&h<1.9)strew(x,y,h-.04,.1+.34*hash(k,2)**2,k);
     }
    }
    const a=face(0);
@@ -328,6 +344,20 @@
    }
   }
   const box=(x,y,h,w,hh,d,turn,color)=>out.part.push({x,y,h,w,hh,d,turn,color});
+  // A word painted or lettered on an upright face: (x,y) the middle of it,
+  // (nx,ny) the way it faces, `dot` the size of one of its squares.
+  const write=(word,x,y,h,nx,ny,dot,color,reach)=>{
+   const tx=-ny,ty=nx,turn=Math.atan2(ty,tx),wide=word.length*4-1;
+   [...word].forEach((letter,c)=>[...FONT[letter]].forEach((row,j)=>{
+    for(let i=0;i<3;i++){
+     if(!(row&4>>i))continue;
+     let end=i;while(end<2&&row&4>>(end+1))end++;
+     const u=(c*4+(i+end+1)/2-wide/2)*dot;
+     out.part.push({x:x+tx*u,y:y+ty*u,h:h+(4-j)*dot,w:(end-i+1)*dot,hh:dot,d:.02,turn,color,reach});i=end;
+    }
+   }));
+  };
+  let lettered=0;
   for(const dock of port.docks||[]){
    const [,stone,path,width=stone?1.45:.85,closed]=dock;
    if(closed)continue;
@@ -364,7 +394,9 @@
     const [[rx,ry],[sx,sy]]=root,near=Math.hypot(sx-rx,sy-ry),ix=(sx-rx)/near,iy=(sy-ry)/near,x=rx+ix*1.2,y=ry+iy*1.2,turn=Math.atan2(iy,ix);
     if(W.shownHeight(x,y)<1&&clear(x,y,true)>0){
      for(const q of [-.34,.34])box(x-iy*q,y+ix*q,1.04,.07,1.5,.07,turn,'#6b7274');
-     box(x,y,2.2,.06,.5,.85,turn,'#1f4f86');box(x-ix*.035,y-iy*.035,2.34,.02,.16,.55,turn,'#f2f1ea');
+     box(x,y,2.2,.06,.5,.85,turn,'#1f4f86');
+     // The jetties are lettered in order; the real letters are not checked.
+     const letter='ABCDEFGH'[lettered++%8];for(const k of [-1,1])write(letter,x+ix*.045*k,y+iy*.045*k,2.27,ix*k,iy*k,.072,'#f2f1ea');
     }
    }
    for(let i=1;i<path.length;i++){
@@ -377,7 +409,74 @@
     }
    }
   }
+  // On the quays, from the same list the boats moor to: an iron ring hanging
+  // on the face by each ring, and a number painted under each bollard.
+  let number=0;
+  for(const m of W.mooringsOf?.(port.id)||[]){
+   if(m.what!=='ring'&&m.what!=='bollard'||m.ferry||m.carFerry)continue;
+   const nx=Math.sin(m.angle),ny=-Math.cos(m.angle),edge=m.what==='ring'?.16:.75;
+   if(W.heightAt(m.x+nx*(edge+.7),m.y+ny*(edge+.7))>-.3)continue;
+   if(m.what==='ring')out.ring.push({x:m.x+nx*(edge+.06),y:m.y+ny*(edge+.06),h:m.height-.42,turn:Math.atan2(nx,-ny)});
+   else write(String(++number),m.x+nx*(edge+.2)-ny*1.15,m.y+ny*(edge+.2)+nx*1.15,m.height-1.1,nx,ny,.07,'#f2efe4',45);
+  }
+  for(const [x,y,a,color,over] of own.boats||[]){
+   const h=W.shownHeight(x,y);
+   out.boat.push({x,y,h:h+(over?.5:0),turn:a,color,over});
+  }
+  for(const lot of own.lots||[]){
+   const xs=lot.line.map(p=>p[0]),ys=lot.line.map(p=>p[1]);
+   const inside=(x,y)=>lot.line.reduce((yes,[a,b],i)=>{const [u,v]=lot.line.at(i-1);return (b>y)!==(v>y)&&x<(u-a)*(y-b)/(v-b)+a?!yes:yes;},false);
+   out.patch.push(lot.line);
+   for(let x=Math.min(...xs);x<Math.max(...xs);x+=1.15)for(let y=Math.min(...ys);y<Math.max(...ys);y+=1.15){
+    const k=++n,px=x+hash(k)*1.1,py=y+hash(k,1)*1.1;if(!inside(px,py))continue;
+    const h=W.shownHeight(px,py),clump=hash(Math.round(px/4),Math.round(py/4));
+    // Flat drifts and trodden patches, pebbles, and weeds in clumps.
+    if(hash(k,2)<.13)out.round.push({x:px,y:py,h:h+.1,r:.6+1.1*hash(k,3),k,flat:hash(k,4)<.5?'#d5c6a0':'#b7a882'});
+    else if(hash(k,2)<.5)strew(px,py,h+.1,.04+.11*hash(k,3)**2,k);
+    if(clump<.34&&hash(k,5)<.55)out.tuft.push({x:px,y:py,h:h+.08,size:.4+.55*hash(k,6),turn:hash(k,7)*6.28});
+   }
+   for(const [x,y,a] of lot.logs||[]){
+    const h=W.shownHeight(x,y),c=Math.cos(a),s=Math.sin(a);
+    for(let layer=0;layer<3;layer++)for(let i=0;i<7-layer*2;i++){
+     const q=(i-(6-layer*2)/2)*.46,slide=(hash(i,layer)-.5)*.8;
+     out.part.push({x:x-s*q+c*slide,y:y+c*q+s*slide,h:h+layer*.3,w:4.6+hash(i,layer+3),hh:.3,d:.36,turn:a,color:['#8d8272','#7a6a55','#a19580'][(i+layer)%3]});
+    }
+   }
+  }
   return out;
+ }
+ // A broken or a worn stone: corners pushed in and out, the same for every
+ // face that shares one.
+ function rock(T,worn){
+  const geometry=worn?new T.DodecahedronGeometry(1,0):new T.IcosahedronGeometry(1,0),p=geometry.getAttribute('position');
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),s=1+(hash(Math.round(x*9)+31*Math.round(y*9),Math.round(z*9))-.5)*(worn?.2:.6);
+   p.setXYZ(i,x*s,y*s,z*s);
+  }
+  geometry.computeVertexNormals();return geometry;
+ }
+ // An open boat drawn up: 3.4 m, bow along +x, keel on the ground. Its own
+ // colour comes from the instance; inside and thwarts are shaded from it.
+ function dinghy(T){
+  const position=[],color=[];
+  const face=(points,shade)=>{for(const i of [0,1,2,0,2,3]){position.push(...points[i]);color.push(shade,shade,shade);}};
+  // x, half beam at the gunwale, at the bilge, height of the gunwale.
+  const rib=[[-1.6,.62,.42,.52],[-.7,.72,.5,.48],[.4,.66,.44,.5],[1.2,.4,.22,.56],[1.8,.02,.01,.66]];
+  for(let i=1;i<rib.length;i++){
+   const [a,aw,al,ah]=rib[i-1],[b,bw,bl,bh]=rib[i];
+   for(const k of [-1,1]){
+    face([[a,0,0],[b,0,0],[b,.18,k*bl],[a,.18,k*al]],.72);
+    face([[a,.18,k*al],[b,.18,k*bl],[b,bh,k*bw],[a,ah,k*aw]],1);
+    face([[a,ah-.05,k*aw*.9],[b,bh-.05,k*bw*.9],[b,.16,k*bl*.8],[a,.16,k*al*.8]],.55);
+    face([[a,ah,k*aw],[b,bh,k*bw],[b,bh-.05,k*bw*.9],[a,ah-.05,k*aw*.9]],.4);
+   }
+   face([[a,.16,al*.8],[b,.16,bl*.8],[b,.16,-bl*.8],[a,.16,-al*.8]],.45);
+  }
+  face([[-1.6,0,0],[-1.6,.18,.42],[-1.6,.52,.62],[-1.6,.18,-.42]],.9);face([[-1.6,.52,.62],[-1.6,.52,-.62],[-1.6,.18,-.42],[-1.6,.18,-.42]],.9);
+  for(const [x,w] of [[-1.1,.62],[0,.64],[.95,.45]])face([[x,.38,w],[x+.24,.38,w],[x+.24,.38,-w],[x,.38,-w]],.8);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));geometry.setAttribute('color',new T.Float32BufferAttribute(color,3));
+  geometry.computeVertexNormals();return geometry;
  }
  // A gull at rest: white, grey on the back, a yellow bill and dark tail.
  function gull(T){
@@ -406,7 +505,7 @@
   geometry.setAttribute('normal',new T.BufferAttribute(up,3));return geometry;
  }
  function plan(T,port){
-  let made=null,group=null;const meshes={};
+  let made=null,group=null,at0=NaN,at1=NaN;const meshes={};
   function build(parent){
    made=layout(port);group=new T.Group();group.name='Kystdele i '+port.id;parent.add(group);
    const instanced=(kind,geometry,material,name)=>{
@@ -414,10 +513,37 @@
     const mesh=meshes[kind]=new T.InstancedMesh(geometry,material,Math.min(MOST[kind],made[kind].length));
     mesh.name=name;mesh.count=0;mesh.frustumCulled=false;mesh.setColorAt(0,new T.Color(1,1,1));group.add(mesh);
    };
-   instanced('stone',new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({flatShading:true}),'Sten og tang');
+   const stony=new T.MeshLambertMaterial({flatShading:true});
+   instanced('stone',rock(T,false),stony,'Sten og tang');
+   instanced('round',rock(T,true),stony,'Runde sten');
+   instanced('ring',new T.TorusGeometry(.17,.028,4,10).translate(0,-.17,0),new T.MeshLambertMaterial(),'Kajringe');
+   instanced('boat',dinghy(T),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Joller på land');
    instanced('tuft',tuft(T),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Strandgræs');
    instanced('gull',gull(T),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Måger');
-   instanced('part',new T.BoxGeometry(1,1,1).translate(0,.5,0),new T.MeshLambertMaterial(),'Stiger, redningskranse og klamper');
+   instanced('part',new T.BoxGeometry(1,1,1).translate(0,.5,0),new T.MeshLambertMaterial(),'Stiger, klamper, skrift og tømmer');
+   if(made.patch.length){
+    // Bare sand laid just over the ground, a hand's breadth darker at the rim.
+    const position=[],color=[],index=[],W=g.SailingWorld,sand=new T.Color('#cdbd97'),rim=new T.Color('#b0a17e');
+    for(const line of made.patch){
+     const mid=line.reduce((s,p)=>[s[0]+p[0]/line.length,s[1]+p[1]/line.length],[0,0]),rings=6,from=position.length/3;
+     for(let j=0;j<=rings;j++)for(const [x,y] of line){
+      const u=mid[0]+(x-mid[0])*j/rings,v=mid[1]+(y-mid[1])*j/rings,tint=j===rings?rim:sand,grain=.9+.17*hash(position.length,3);
+      position.push(u,W.shownHeight(u,v)+.09,-v);color.push(tint.r*grain,tint.g*grain,tint.b*grain);
+     }
+     // Faces up whichever way round the outline was drawn: one side only, or
+     // the sun's map lays stripes of its own shadow on it.
+     const round=line.reduce((s,[x,y],i)=>{const [u,v]=line.at(i-1);return s+u*y-x*v;},0);
+     for(let j=0;j<rings;j++)for(let i=0;i<line.length;i++){
+      const a=from+j*line.length+i,b=from+j*line.length+(i+1)%line.length,c=a+line.length,d=b+line.length;
+      if(round<0)index.push(a,b,c,b,d,c);else index.push(a,c,b,b,c,d);
+     }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));geometry.setAttribute('color',new T.Float32BufferAttribute(color,3));
+    geometry.setIndex(index);geometry.computeVertexNormals();
+    const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2}));
+    mesh.name='Sandplads';group.add(mesh);
+   }
    if(made.foam.length){
     // Ragged white along the water's edge: thin in patches, breathing slowly.
     const position=[],color=[],index=[];
@@ -437,24 +563,30 @@
     group.add(meshes.foam);
    }
   }
-  const matrix=new T.Matrix4(),at=new T.Vector3(),turn=new T.Quaternion(),size=new T.Vector3(),axis=new T.Vector3(),tone=new T.Color();
+  const matrix=new T.Matrix4(),at=new T.Vector3(),turn=new T.Quaternion(),roll=new T.Quaternion(),size=new T.Vector3(),axis=new T.Vector3(),tone=new T.Color();
   function fill(x,y){
    for(const kind of Object.keys(RANGE)){
     const mesh=meshes[kind];if(!mesh)continue;
-    const reach=RANGE[kind]**2,most=mesh.instanceMatrix.count;
-    let near=made[kind].filter(p=>(p.x-x)**2+(p.y-y)**2<reach);
+    const most=mesh.instanceMatrix.count;
+    let near=made[kind].filter(p=>(p.x-x)**2+(p.y-y)**2<(p.reach||RANGE[kind])**2);
     if(near.length>most)near=near.sort((p,q)=>(p.x-x)**2+(p.y-y)**2-(q.x-x)**2-(q.y-y)**2).slice(0,most);
     mesh.count=near.length;
     for(const [i,p] of near.entries()){
      at.set(p.x,p.h,-p.y);
-     if(kind==='stone'){
-      axis.set(hash(p.k,5)-.5,1,hash(p.k,6)-.5).normalize();turn.setFromAxisAngle(axis,hash(p.k,7)*6.28);size.set(p.r*1.15,p.r*(.65+.3*hash(p.k,8)),p.r);
+     if(p.flat){turn.setFromAxisAngle(axis.set(0,1,0),hash(p.k,7)*6.28);size.set(p.r*1.3,.02,p.r*.8);tone.set(p.flat);}
+     else if(kind==='stone'||kind==='round'){
+      axis.set(hash(p.k,5)-.5,1,hash(p.k,6)-.5).normalize();turn.setFromAxisAngle(axis,hash(p.k,7)*6.28);size.set(p.r*(.95+.5*hash(p.k,12)),p.r*(.55+.5*hash(p.k,8)),p.r*(.8+.35*hash(p.k,13)));
       // Weed on what the water reaches, pale granite above, a few reddish.
-      tone.set(p.h<.06?(hash(p.k,9)<.6?'#28361f':'#3b3c2a'):p.h<.3?'#5b5a4a':hash(p.k,9)<.18?'#9c7f70':hash(p.k,9)<.6?'#989489':'#aca79a');
+      // Grey, pale and red granite, dark basalt, buff flint; each its own shade.
+      const kindOf=hash(p.k,9);
+      tone.set(p.h<.06?(kindOf<.6?'#28361f':'#3b3c2a'):p.h<.3?(kindOf<.5?'#5b5a4a':'#6b6656'):
+       kindOf<.14?'#9c7a6c':kindOf<.36?'#989489':kindOf<.56?'#aca79a':kindOf<.68?'#c4beae':kindOf<.8?'#6f7071':kindOf<.9?'#a89572':'#85827a').multiplyScalar(.86+.28*hash(p.k,14));
      }else{
       axis.set(0,1,0);turn.setFromAxisAngle(axis,p.turn||0);
-      if(kind==='part')size.set(p.w,p.hh,p.d);else size.setScalar(kind==='tuft'?p.size:1.15);
-      tone.set(kind==='part'?p.color:'#ffffff');
+      // Keel up: rolled over about its own length.
+      if(p.over)turn.multiply(roll.setFromAxisAngle(axis.set(1,0,0),Math.PI));
+      if(kind==='part')size.set(p.w,p.hh,p.d);else size.setScalar(kind==='tuft'?p.size:kind==='gull'?1.15:1);
+      tone.set(kind==='part'||kind==='boat'?p.color:kind==='ring'?'#33302d':'#ffffff');
      }
      mesh.setMatrixAt(i,matrix.compose(at,turn,size));mesh.setColorAt(i,tone);
     }
@@ -466,7 +598,9 @@
    show(parent,x,y,on){
     if(on&&!group)build(parent);
     if(!group)return;
-    group.visible=on;if(on)fill(x,y);
+    group.visible=on;
+    // Picked again only when the boat has moved: it is thousands of pieces.
+    if(on&&!(Math.hypot(x-at0,y-at1)<4)){at0=x;at1=y;fill(x,y);}
    }
   };
  }
