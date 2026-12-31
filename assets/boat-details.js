@@ -95,8 +95,18 @@
     kit.place(new kit.T.TorusGeometry(.032,.012,6,14),'#d9dcd8',car[0],car[1]+.085,car[2]);
   }
 
+  // The small things of a racing keelboat, in low-poly rounded shapes.
+  // Rope clutches: a rounded body for each line with its lever lying along it.
+  function jammers(kit,x,y,z,count){
+    const {loft}=global.TackCraftKit;
+    for(let i=0;i<count;i++){
+      const at=z+(i-(count-1)/2)*.062,ring=(h,k)=>({x,y:y+h,z:at,a:.082*k,b:.027*k,p:4,tilt:h*.12});
+      loft(kit,[ring(0,1),ring(.040,1),ring(.060,.82)],BLACK,{sides:8});
+      kit.rod([x+.055,y+.066,at],[x-.045,y+.080,at],.010,'#d8dbd6',5);
+    }
+  }
   function racer(kit,metal,scene){
-    const m=scene.model,c=scene.cockpitFor(),deck=m.deckY,bow=m.hullSections.at(-1)[0]-.25,mast=m.mastX;
+    const {soft,loft,pipe,deckHatch}=global.TackCraftKit,m=scene.model,c=scene.cockpitFor(),deck=m.deckY,bow=m.hullSections.at(-1)[0]-.25,mast=m.mastX;
     const panel='#aeb3ad',dark='#2c363b';
     grip(kit,scene,c.x1+.10,bow-.55,x=>x<mast+.55?.52:.10,.13,panel);
     grip(kit,scene,c.x0+.05,c.x1+.04,()=>c.halfWidth+.10,.10,panel);
@@ -107,31 +117,55 @@
       kit.tube([[c.x0+.35,deck+.030,z(c.x0+.35)],[-2.4,deck+.030,z(-2.4)],[c.x1+.3,deck+.030,z(c.x1+.3)]],.032,'#22292d',6);
       track(kit,metal,[[.15,deck+.022,side*.80],[1.05,deck+.022,side*.62]],[.55,deck+.022,side*.715]);
       // Control lines led aft to a bank of clutches at the front of the cockpit.
-      clutches(kit,c.x1+.36,deck+.004,side*.33,4);
+      jammers(kit,c.x1+.36,deck+.004,side*.33,4);
       for(let i=0;i<4;i++){
         const at=side*.33+(i-1.5)*.062;
         kit.tube([[mast-.06,deck+.05,side*(.07+.02*i)],[mast-.42,deck+.018,at],[c.x1+.34,deck+.022,at]],.006,ROPE[(i+(side>0?2:0))%4],5);
         kit.tube([[c.x1+.28,deck+.022,at],[c.x1+.06,deck+.018,at+side*.03],[c.x1-.03,c.floorY+.20,at+side*.05]],.006,ROPE[(i+(side>0?2:0))%4],5);
       }
-      kit.coil(c.x1-.24,c.floorY+.035,side*.55,.10,side>0?ROPE[0]:ROPE[3],4);
+      for(let i=0;i<3;i++)kit.place(new kit.T.TorusGeometry(.10*(1-.17*i),.011,4,12),side>0?ROPE[0]:ROPE[3],c.x1-.24,c.floorY+.035+i*.014,side*.55,Math.PI/2);
+      // Organiser blocks at the foot of the mast, where the halyards turn aft.
+      for(let i=0;i<4;i++){const z=side*(.17+.05*i),x=mast-.10-.035*i;kit.drum(x,deck+.022,z,.028,.020,BLACK,.028,8);metal.drum(x,deck+.040,z,.012,.018,STEEL,.009,6);}
+      // A lower lifeline between the forward stanchions.
+      const post=[mast+.30,mast+1.34,bow-.18],rim=x=>side*(scene.halfBeamAt(x)-.045);
+      for(let i=1;i<post.length;i++)metal.rod([post[i-1],deck+.11,rim(post[i-1])],[post[i],deck+.11,rim(post[i])],.005,STEEL,4,.005,true);
+      // Pushpit on each quarter, its rail bent in one piece.
+      const stern=m.hullSections[0][0],q=x=>side*(scene.halfBeamAt(x)-.07);
+      pipe(metal,[[stern+.10,deck,q(stern+.10)],[stern+.10,deck+.48,q(stern+.10)],[stern+.62,deck+.46,q(stern+.62)],[stern+.95,deck+.02,q(stern+.95)]],.014,STEEL,{sides:5,caps:false,steps:4,round:.16});
+      metal.rod([stern+.10,deck+.26,q(stern+.10)],[stern+.74,deck+.26,q(stern+.74)],.007,STEEL,4,.007,true);
+      // Sheet bags hung on the cockpit walls.
+      soft(kit,c.x0+1.45,deck-.17,side*(c.halfWidth-.045),.46,.19,.07,'#232d33',{r:.035,seg:3});
+      kit.box(c.x0+1.45,deck-.078,side*(c.halfWidth-.082),.42,.014,.008,'#e4dfcf');
+      // Steering compass in its pod, one on each side of the cockpit front.
+      kit.drum(c.x1+.14,deck+.025,side*(c.halfWidth+.04),.075,.05,BLACK,.062,10);
+      kit.ball(c.x1+.14,deck+.050,side*(c.halfWidth+.04),.052,.035,.052,'#b9d2d6',8);
       metal.box(mast-.60,deck+.02,side*m.beam*.43,.18,.03,.06,STEEL);
       metal.rod([mast-.60,deck,side*m.beam*.43],[mast-.60,deck+.20,side*m.beam*.42],.018,STEEL);
       // Pulpit low over the bow.
-      metal.tube([[bow-1.3,deck,side*(scene.halfBeamAt(bow-1.3)-.05)],[bow-1.2,deck+.46,side*(scene.halfBeamAt(bow-1.2)-.05)],[bow-.18,deck+.50,side*.14]],.014,STEEL,6);
+      pipe(metal,[[bow-1.3,deck,side*(scene.halfBeamAt(bow-1.3)-.05)],[bow-1.2,deck+.46,side*(scene.halfBeamAt(bow-1.2)-.05)],[bow-.18,deck+.50,side*.14]],.014,STEEL,{sides:6,caps:false,steps:5,round:.14});
       metal.rod([bow-.18,deck+.50,side*.14],[bow-.22,deck,side*.10],.013,STEEL);
       // Foot braces moulded across the cockpit sole.
-      kit.box(c.x0+2.35,c.floorY+.03,side*.46,.09,.08,.62,dark);
-      kit.box(-4.62,deck-.21,side*.62,.02,.13,.34,dark);
+      // Three foot braces a side, their tops rounded.
+      for(const [x,z,half] of [[c.x0+.41,.50,.22],[c.x0+1.3,.50,.22],[c.x0+2.35,.46,.31]]){
+        const brace=(y,k)=>({x,y,z:side*z,a:.050*k,b:half*k,p:6});
+        loft(kit,[brace(c.floorY-.01,1),brace(c.floorY+.05,1),brace(c.floorY+.075,.74)],dark,{sides:12});
+      }
+      soft(kit,-4.62,deck-.21,side*.62,.03,.13,.34,dark,{r:.014,seg:3});
     }
     metal.rod([bow-.18,deck+.50,-.14],[bow-.18,deck+.50,.14],.014,STEEL);
-    // Forehatch and the long gennaker hatch, both flush.
-    kit.box(mast+1.35,deck+.018,0,.58,.030,.56,'#1f2b31');kit.box(mast+1.35,deck+.035,0,.48,.010,.46,'#4f6771');
-    kit.box(mast+2.50,deck+.012,0,1.05,.016,.42,dark);
+    // Forehatch and the long gennaker hatch, both flush with rounded corners.
+    deckHatch(kit,mast+1.35,deck+.006,0,.58,.56,'#4f6771',{rim:'#2a353b'});
+    deckHatch(kit,mast+2.50,deck+.002,0,1.05,.42,'#46535a',{rim:'#2a353b'});
     kit.drum(mast,deck+.035,0,.15,.07,dark,.13);
-    // Numerals the afterguard steers by, on brackets behind the mast.
+    // The collar where the sprit leaves the bow, and the tack block ahead of it.
+    kit.place(new kit.T.TorusGeometry(.046,.016,5,12),BLACK,bow-.20,deck+.048,0,0,Math.PI/2);
+    kit.drum(bow-.02,deck+.018,.085,.030,.030,BLACK,.024,8);
+    // Numerals the afterguard steers by, in rounded pods on a bracket behind the mast.
+    metal.rod([mast-.11,deck+.52,0],[mast-.11,deck+1.04,0],.012,STEEL,5);
     for(let i=0;i<3;i++){
       const y=deck+.98+i*-.19;
-      kit.box(mast-.13,y,0,.045,.165,.24,'#12181b');kit.box(mast-.156,y,0,.008,.10,.18,i===1?'#d9e6c8':'#c4d8d9');
+      soft(kit,mast-.13,y,0,.05,.168,.25,'#12181b',{r:.022,seg:3});kit.box(mast-.157,y,0,.006,.10,.18,i===1?'#d9e6c8':'#c4d8d9');
+      metal.box(mast-.092,y,0,.034,.025,.05,STEEL);
     }
     kit.tube([[m.jibTackX??4.55,deck+.05,.03],[bow+.80,deck+.075,0]],.009,ROPE[0],5);
     return {ropes:[['mainSheet',.012,ROPE[0]],['jibSheets',.009,ROPE[3]],['shrouds',.006,'#2b3438'],['vang',.010,ROPE[2]]]};

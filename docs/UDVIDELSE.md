@@ -32,6 +32,7 @@ Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTr
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
 og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere trekanter: `soft({seg:3})`,
 `pipe({steps,caps:false})`, flade småting som `kit.box`, og færre ringe på pontoner, hvor de løber lige (`thin` i `rib-model.js`).
+Store slugere, man let overser: løse tovender i `deck-life.js` (brug 3 sider) og et skrog delt jævnt på tværs (færre trin, tættest ved kanten).
 Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens runde inspektionslem), `winch` og `raceCrew(scene,person,{seated})`: hjelm, redningsvest,
 handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
 
@@ -121,6 +122,7 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Kæntring ved start: `tests/all-boats-start.test.js`. Prøv flere steder i bølgerne og mål mod main, før noget kaldes en ny fejl.
 
 **Vand og grafik**
+- Streger bag båden: V-armen (`v-wake.js`) må kun være skarp tæt på. Længere bagude skal den sno sig, brydes og dø ud, og sporets få punkter må ikke strækkes over 150 m (lige streger og knæk i sving). Test: `tests/v-wake.test.js`. Find synderen ved at tegne samme øjeblik med ét lag slået fra ad gangen.
 - Sprøjt og vand gennem skrog eller dæk: løses i den fælles vandkode med skrogets mål, ikke pr. båd.
 - Effekt skjult med `visible=false` skal vises igen (hanehalen forsvandt efter første stop): test stop og i gang igen.
 - Røg og effekter følger gashåndtag og gear, ikke omdrejninger (de stiger også, når båden planer).
