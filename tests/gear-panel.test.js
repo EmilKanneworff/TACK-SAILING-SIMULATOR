@@ -55,7 +55,7 @@ async function openWater(page, { twa = 60, speed = 5, vx = 2 } = {}) {
 const read = page => page.evaluate(() => SailingGear.read(SAILING_GAME.state, SAILING_GAME.env));
 const orders = page => page.evaluate(() => ({ ...TackGear.command }));
 // While a menu is open its points stand where the other dials stood.
-const shut = async page => { if (await page.locator('.menu-ring').isVisible()) await page.locator('#gearDials [data-dial=shut]').click(); };
+const shut = async page => { if (await page.locator('body.dial-menu-open').count()) await page.locator('#gearDials [data-dial=shut]').click(); };
 // The jib is rolled from the sail menu, behind Mere.
 async function openFurl(page) {
   if (await page.locator('#gear-furl').count() && await page.locator('#gear-furl').isVisible()) return true;
