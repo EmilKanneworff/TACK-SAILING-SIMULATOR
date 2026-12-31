@@ -80,8 +80,8 @@ const CARDS={
  '12metre':{
   // Modellen flydende i ro; klassemålet er 2,67 m med kølen (tolvmeter.js).
   draft:1.56,
-  // No engine: a classic racer is towed in. A big anchor, hauled by the crew.
-  gear:['anchor','release','heaveTo','vang','traveller','berth','fenders'],
+  // An auxiliary diesel for the harbour (owner, 31 Dec). A big anchor, hauled by the crew.
+  gear:['anchor','release','heaveTo','vang','traveller','engine','berth','fenders'],
   anchor:{mass:70,chain:30,rope:80,chainMass:3.2,EA:2e5,pull:5000,maxDepth:32,windlass:'hands'},
   line:[1.6e5,1600],
   fender:{across:.30,length:.90,at:[-.28,-.10,.06,.20]},
@@ -361,10 +361,12 @@ function surf(m,s){
  const ballast=s?.wakeBallast??m.wakeBallast??0,trim=clamp(s?.sternTrim??m.sternTrim??0,0,1),side=Math.sign(s?.surfSide??m.surfSide??0);
  if(!(ballast>0||trim||side))return null;
  const share=clamp(ballast/m.mass,0,.6);
- // The surf wave stands as high as her size and her water make it: fully
+  // The surf wave stands as high as her size and her water make it: fully
  // ballasted with the stern held down, about .8 of the cube root of the water
- // she displaces, in metres. With empty tanks she has none.
- const height=.93*Math.cbrt(m.mass/1025)*clamp(share/.4,0,1)*(.65+.35*trim);
+ // she displaces, in metres. Each of the three works by itself: with empty
+ // tanks the gate or the wedge alone still shapes a small wave from her own
+ // hull, about a third of the full one, as on a real wake boat.
+ const height=.93*Math.cbrt(m.mass/1025)*(.35+.65*clamp(share/.4,0,1))*(.65+.35*trim);
  return {rise:1+1.5*share+.5*trim,steep:1+.5*share+.25*trim,side,height};
 }
 // The size of the cells of the water round her (boat-water.js): a ship's long

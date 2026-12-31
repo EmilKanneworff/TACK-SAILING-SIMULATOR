@@ -6,6 +6,8 @@
 (function(global){
   'use strict';
   const {make}=global.TackGearPanel,$=id=>document.getElementById(id);
+  // A sailing boat's engine may have a bow thruster; the engine table says so.
+  const hasBow=c=>!!global.SailingGear?.ENGINE?.[c?.model?.id]?.bow;
 
   // Icons are 24 by 24. A part of class live follows --v, the real state.
   const BOW='<path d="M9 21V11.5C9 8 11 5.5 13.5 3 16 5.5 18 8 18 11.5V21"/>';
@@ -153,12 +155,13 @@
     power(c){
       const by=this.engine;
       // The longship's rowers turn her on the spot: one side pulls, the other backs.
-      if(c?.model.oars)return [{id:'sails',name:'Sæt sejl',key:'M 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Tag årerne ind, og sæt sejlet igen'})},this.stand(()=>this.engine),
+      if(c?.model.oars)return [{id:'sails',name:'Sæt sejl',key:'M → 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Tag årerne ind, og sæt sejlet igen'})},this.stand(()=>this.engine),
         this.held('bowPort','Drej','Q','KeyQ','spinStarboard',{by,about:'Bagbords årer ror, og styrbords bakker. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Drej','E','KeyE','spinPort',{by,about:'Styrbords årer ror, og bagbords bakker. Stævnen drejer mod bagbord. Hold nede'}),
         ...this.atHand(),this.details()];
-      return [{id:'sails',name:'Sæt sejl',key:'M 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),
-        this.held('bowPort','Bov','Q','KeyQ','thrustPort',{by,about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{by,about:'Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede'}),
-        ...this.atHand(),this.details()];
+      // Bow dials only where the engine's data has a bow thruster (the 12 Metre has none).
+      const bow=hasBow(c)?[this.held('bowPort','Bov','Q','KeyQ','thrustPort',{by,about:'Bovpropel skubber vand mod bagbord. Stævnen drejer mod styrbord. Hold nede'}),this.held('bowStarboard','Bov','E','KeyE','thrustStarboard',{by,about:'Bovpropel skubber vand mod styrbord. Stævnen drejer mod bagbord. Hold nede'})]:[];
+      return [{id:'sails',name:'Sæt sejl',key:'M → 4',press:()=>this.panel.toggleEngine(),read:()=>({text:'Sluk motoren, og sæt sejlene igen, som de var'})},this.stand(()=>this.engine),
+        ...bow,...this.atHand(),this.details()];
     }
     sails(c){
       const {panel}=this,has=group=>panel.tools(group).length>0;

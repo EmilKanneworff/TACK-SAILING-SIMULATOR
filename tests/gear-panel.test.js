@@ -21,7 +21,7 @@ const GEAR = {
   folkboat: ['release', 'vang', 'traveller', 'heaveTo', 'anchor', 'mooring', 'berth', 'fenders'],
   optimist: ['release', 'vang', 'board', 'anchor', 'berth'],
   '29er': ['release', 'vang', 'board', 'anchor', 'berth'],
-  '12metre': ['release', 'vang', 'traveller', 'heaveTo', 'anchor', 'berth', 'fenders']
+  '12metre': ['release', 'vang', 'traveller', 'heaveTo', 'engine', 'anchor', 'berth', 'fenders']
 };
 // The dials that open a group: a menu in the dials themselves, or a fold-out.
 // Vandsport (the dial 'play') opens the towed toys, the tube (owner's choice B, 29 Dec).
@@ -148,8 +148,8 @@ test('keys give the same orders as the buttons', async ({ page }) => {
   }
   expect((await press('KeyK')).vang).toBeDefined();
   expect((await press('KeyT')).traveller).toBeDefined();
-  // Fenders are on the harbour's second page.
-  await press('KeyH'); await press('KeyH'); expect((await press('Digit4')).fenders).toBe(true); await press('Escape');
+  // Fenders are the harbour's fourth key, on the same page.
+  await press('KeyH'); expect((await press('Digit7')).fenders).toBe(true); await press('Escape');
   expect((await press('KeyP')).pilot).toMatchObject({ mode: 'course' });
   expect((await press('Period')).engine).toBeGreaterThan(0);
   // The Laser has no pilot, engine or fenders to answer the same keys.
@@ -160,6 +160,15 @@ test('keys give the same orders as the buttons', async ({ page }) => {
 });
 
 // Fenders, lines and anchor are wanted at once when one comes in under engine.
+// The 12 Metre has an engine but no bow thruster: no Bov dials, and Q and E stay the crew's.
+test('under engine the 12 Metre shows no bow thruster, as her engine has none', async ({ page }) => {
+  await sail(page, '12metre'); await openWater(page, { vx: 0 });
+  await engine(page); await page.clock.runFor(4000);
+  await expect(page.locator('#gearDials [data-dial=anchor]')).toBeVisible();
+  await expect(page.locator('#gearDials [data-dial=bowPort], #gearDials [data-dial=bowStarboard]')).toHaveCount(0);
+  expect(await page.evaluate(() => SAILING_GAME.state.gear.engine.order)).toBeGreaterThanOrEqual(0);
+});
+
 for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has the harbour at hand, and Q and E drive her bow thruster', async ({ page }) => {
   await sail(page, boat); await openWater(page, { vx: 0, speed: 0 }); // Calm: a boat with way on answers her thruster less.
   const dial = id => page.locator(`#gearDials [data-dial=${id}]`), heading = () => page.evaluate(() => SAILING_GAME.state.theta);

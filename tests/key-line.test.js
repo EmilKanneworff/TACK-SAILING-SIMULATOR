@@ -70,7 +70,7 @@ test('every dial of the ferry shows its key, and the keys reach what they name',
   await page.waitForFunction(() => SAILING_GAME.state.time > .2);
   const marks = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#gearDials .gear-dial')]
     .map(d => [d.dataset.dial, d.querySelector('kbd')?.textContent || ''])));
-  await expect.poll(marks).toMatchObject({ ramp: 'F 4', moor: 'F 5', fenders: 'H 6', anchor: 'R', details: 'Å' });
+  await expect.poll(marks).toMatchObject({ ramp: 'F → 4', moor: 'F → 5', fenders: 'H → 6', anchor: 'R', details: 'Å' });
   expect(Object.values(await marks()).filter(k => !k)).toEqual([]);
   await page.keyboard.press('KeyH'); await page.keyboard.press('Digit6');
   await expect(page.locator('#gearDials [data-dial=fenders]')).toHaveAttribute('data-on');

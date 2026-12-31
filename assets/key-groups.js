@@ -1,12 +1,17 @@
 /* The keys of the game, by the owner's plan of 28 December: 1, 2 and 3 are
-   always the people's place. A letter opens a group, and 4, 5 and 6 pick in it.
-   The letter again turns to the next three, and Esc leaves. F and G are the
+   always the people's place. A letter opens a group, and 4 to 9 pick in it
+   (owner, 31 Dec: six on a page, so no group needs its letter twice, and the
+   keys are written "Y → 5", never "Y5", which reads as a function key). A
+   group with more than six turns its page with the letter again; Esc leaves. F and G are the
    sail and trim menus of dial-menu.js, which page the same way. The other
    groups stand on the key line. With none open, a motor boat has its trim on
    4, 5 and 6. */
 (function(global){
   'use strict';
-  const PAGE=3,percent=x=>Math.round(100*x)+' %';
+  const PAGE=6,percent=x=>Math.round(100*x)+' %';
+  // How the keys to an item are written: the letter, an arrow and the number.
+  // On a later page, how many presses of the letter: "2× F → 4".
+  const keys=(letter,page,slot)=>(page?(page+1)+'× ':'')+letter+' → '+(4+slot);
   class KeyGroups{
     constructor(api){
       KeyGroups.now=this;this.api=api;this.letter=null;this.page=0;this.held=new Map();
@@ -106,8 +111,8 @@
       let best='';
       for(const [letter] of this.letters()){
         const at=this.group(letter)?.items.findIndex(item=>item.id===id)??-1;if(at<0)continue;
-        const keys=(letter+' ').repeat(Math.floor(at/PAGE)+1)+(4+at%PAGE);
-        if(!best||keys.length<best.length)best=keys;
+        const path=keys(letter,Math.floor(at/PAGE),at%PAGE);
+        if(!best||path.length<best.length)best=path;
       }
       return best;
     }
@@ -156,7 +161,9 @@
       const {code,target}=e;
       if(e.metaKey||e.ctrlKey||e.altKey||!this.api.ready())return;
       if(target.matches?.('input:not([type=range]),select,textarea,[contenteditable=true]'))return;
-      const take=()=>{e.preventDefault();e.stopImmediatePropagation();},digit=/^(?:Digit|Numpad)([4-6])$/.exec(code);
+      // 4, 5 and 6 always pick; 7, 8 and 9 only in an open group, for elsewhere
+      // they are the dock and the anchor line.
+      const take=()=>{e.preventDefault();e.stopImmediatePropagation();},digit=(this.letter?/^(?:Digit|Numpad)([4-9])$/:/^(?:Digit|Numpad)([4-6])$/).exec(code);
       if(digit){
         // The sail and trim menus pick for themselves.
         if(global.TackDialMenu?.state())return;
@@ -184,5 +191,6 @@
       else if(car)take();
     }
   }
+  KeyGroups.PAGE=PAGE;KeyGroups.keys=keys;
   global.TackKeyGroups=KeyGroups;
 })(globalThis);

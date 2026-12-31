@@ -745,6 +745,16 @@ test('the Racer has a small engine for the harbour: about hull speed ahead, less
   assert.equal(full.gear?.engine, undefined);
 });
 
+test('the 12 Metre has an auxiliary diesel: 7-8.5 knots ahead, slower astern (owner, 31 Dec)', () => {
+  const drive = (engine, seconds = 90) => { const boat = launch('12metre', 0, { theta: 0 }); sail(boat, seconds, { ...bare, gear: { engine } }); return boat.s; };
+  const full = drive(1), back = drive(-1, 60);
+  // 13.7 m on the water gives a hull speed of about 9 knots; an auxiliary pushes her to 7-8.5.
+  assert.ok(way(full).ahead > 7 && way(full).ahead < 8.5, String(way(full).ahead));
+  assert.ok(way(back).ahead < -2.5 && way(back).ahead > -6, String(way(back).ahead));
+  assert.equal(Gear.read(full).engine.rpm, 2800);
+  const idle = drive(0, 10); assert.ok(Math.abs(way(idle).ahead) < .1);
+});
+
 test('rolling the headsail in takes speed and heel away steplessly', () => {
   for (const id of ['yacht', 'dinghy']) {
     const speeds = [0, .4, .8, 1].map(furl => {

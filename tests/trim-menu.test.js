@@ -78,9 +78,8 @@ test('the numbers work the gear, and the ring shows what the boat has done', asy
   expect((await gear(page)).release).toBe(true);
   await press(page, 'Digit4', 800);
   expect((await gear(page)).release).toBe(false);
-  // The traveller's slider counts up towards the wind, on either tack.
-  await press(page, 'KeyG');
-  await press(page, 'Digit4', 100);
+  // The traveller's slider counts up towards the wind, on either tack. It is 7, on the same page.
+  await press(page, 'Digit7', 100);
   await expect(page.locator('.menu-slide small')).toHaveText(['Læ', 'Luv']);
   await slide(page, 60, 3000);
   const { traveller } = await gear(page), side = await page.evaluate(() => Math.sign(SAILING_GAME.state.boom));
@@ -95,8 +94,7 @@ test('what cannot be used says why', async ({ page }) => {
   await page.locator('#sheetControl').evaluate(e => { e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.clock.runFor(4000);
   await press(page, 'KeyG');
-  await press(page, 'KeyG');
-  await press(page, 'Digit5');
+  await press(page, 'Digit8');
   await expect(page.locator('#gearDials .dial-note')).toHaveText(/^Bom\S+: Bommen skal være ude\.$/);
   expect((await gear(page)).preventer).toBe(false);
 });
