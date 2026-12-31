@@ -119,6 +119,10 @@ function update(m,s,dt,mode){
  for(const b of m.blades)b.children[0].material.opacity=1-.5*blur;
  m.ghost.opacity=.24*blur;m.ghosts.forEach((g,k)=>{g.rotation.y=s.rotorAngle-sweep*(k+1)/5;for(const b of g.children)b.rotation.z=b.position.x>0?cone:-cone;g.visible=blur>.02;});
  m.disc.material.opacity=.07*blur;
+ // Blades that hit something are broken off: short stubs on the hub.
+ const stub=s.broken?.32:1;
+ for(const b of m.blades){const mesh=b.children[0];if(mesh.scale.x!==stub){mesh.scale.x=stub;mesh.position.x=b.userData.side*((c.rotor.radius-.15)*stub/2+.07);}}
+ if(s.broken){m.ghosts.forEach(g=>g.visible=false);m.disc.material.opacity=0;}
  m.tailSpin.rotation.z=s.tailAngle;m.tailDisc.material.opacity=.16*Math.min(1,run*1.6);
  m.beacon.visible=s.engineOn&&Math.sin(t*6)>.2;
  // The cabin shakes: the two blades' beat at low revolutions while she runs up,
@@ -174,20 +178,31 @@ function sound(voice,s,scene,mode){
 // A 100 % on her tachometer is 510 o/min of the rotor; she flies at 102 %, and
 // the low-rpm horn and lamp come at 97 %.
 const TACH=H.CARD.rotor.rpm/510;
-const panel={gauges:[
+// In two rows as in her pod: speed, horizon, revolutions, climb and the radar
+// height above; height, heading, manifold pressure, the speed over the ground
+// and fuel and oil below (owner, 31 Dec: what one expects in a helicopter).
+const panel={size:76,gauges:[
  {kind:'asi',max:120,step:20,arcs:[[0,102,'green']],red:102,title:'Fart gennem luften, knob'},
  {kind:'attitude',title:'Kunstig horisont'},
  {kind:'dualTach',max:120,scale:TACH,arcs:[[60,70,'yellow'],[97,104,'green'],[104,110,'yellow']],title:'Motor og rotor, procent'},
  {kind:'vsi',max:2,title:'Stig og synk, 100 fod i minuttet'},
- {kind:'altimeter',title:'Højde, fod'},
- {kind:'heading',title:'Kurs'},
- {kind:'manifold',min:10,max:30,arcs:[[15,23.5,'green'],[23.5,25.4,'yellow']],red:25.4,title:'Manifold-tryk, tommer kviksølv'}],
+ {kind:'radar',title:'Radarhøjde: skiderne over vand eller jord, fod og meter'},
+ // Lower row: height, heading and the manifold pressure.
+ {kind:'altimeter',row:1,title:'Højde, fod'},
+ {kind:'heading',row:1,title:'Kurs'},
+ {kind:'manifold',row:1,min:10,max:30,arcs:[[15,23.5,'green'],[23.5,25.4,'yellow']],red:25.4,title:'Manifold-tryk, tommer kviksølv'},
+ {kind:'gps',row:1,title:'Fart over jord (GPS), knob og km/t'},
+ {kind:'pair',row:1,title:'Brændstof (gallon) og olietemperatur (°F)',
+  left:{label:'FUEL',unit:'GAL',key:'fuel',min:0,max:20,lo:'E',hi:'F',arcs:[[0,2,'red'],[2,20,'green']]},
+  right:{label:'OIL',unit:'°F',key:'oilTemp',min:50,max:250,arcs:[[75,245,'green']],red:245}}],
  lights:[
   {label:'LOW RPM',tone:'red',title:'Rotoren drejer for langsomt',when:h=>h.rotor*TACH<.97&&h.collective>.05&&!h.crashed},
   {label:'CLUTCH',title:'Koblingen strammer remmene',when:h=>h.clutch},
   {label:'STARTER',title:'Starteren kører',when:h=>h.starting},
   {label:'ALT',title:'Generatoren lader ikke',when:h=>!h.engine||h.engineRpm<.5},
-  {label:'GOV',tone:'green',title:'Regulatoren holder omdrejningerne',when:h=>h.engine&&h.engineRpm>.8}],
+  {label:'GOV',tone:'green',title:'Regulatoren holder omdrejningerne',when:h=>h.engine&&h.engineRpm>.8},
+  {label:'OIL',tone:'red',title:'Lavt olietryk',when:h=>h.engine&&h.engineRpm>.5&&h.oilPressure<25},
+  {label:'LOW FUEL',title:'Under 1,5 gallon tilbage',when:h=>h.fuel!=null&&h.fuel<1.5}],
  covers:['Rotor','Last']};
 global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,panel,eye:[.02,-.22,.29],look:1.8,
  about:'Tosædet helikopter',

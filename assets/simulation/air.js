@@ -159,7 +159,9 @@ function groundContact(acc,s,world,r,{k=60000,c=6000,mu=.6}={}){
 // floats that feel the slope and the water's own motion. ground(x,y): dry land,
 // quay or roof height, or null over water. wind(x,y,t): [vx,vy], the way the air
 // moves, at 10 m. obstacles(x,y,z,r): a reason string when the craft hits a
-// house, bridge or mast, else null. edge(x,y): {nx,ny} pointing back in, near
+// house, bridge or mast, else null. solid(x,y,z): what stands at that very point
+// (a house, a mast, a quay, a tree), as words after "ramte", else null; a rotor's
+// blade tips are tried against it. edge(x,y): {nx,ny} pointing back in, near
 // the map's edge.
 //
 // Input to a craft's step, all optional: pitch, roll, yaw -1..1 (stick and
@@ -167,8 +169,8 @@ function groundContact(acc,s,world,r,{k=60000,c=6000,mu=.6}={}){
 // climb -1..1 (W/S held: Easy climbs or sinks, Hard moves the collective or
 // throttle lever, which stays where it is left); engine 'start' or 'stop'.
 // A craft's own taps (flaps, water rudder) come through its tap() in air-mode.js.
-function world({water=()=>0,sea=null,ground=()=>null,wind=()=>[0,0],obstacles=()=>null,edge=null,ceiling=1500}={}){
- return {water,sea:sea||((x,y,t)=>({height:water(x,y,t),slopeX:0,slopeY:0,vx:0,vy:0,vz:0})),ground,wind,obstacles,edge,ceiling};
+function world({water=()=>0,sea=null,ground=()=>null,wind=()=>[0,0],obstacles=()=>null,solid=null,edge=null,ceiling=1500}={}){
+ return {water,sea:sea||((x,y,t)=>({height:water(x,y,t),slopeX:0,slopeY:0,vx:0,vy:0,vz:0})),ground,wind,obstacles,solid,edge,ceiling};
 }
 // Checks the craft against the map's edge and the height limit, and pushes it back.
 // At the edge of the map the craft is turned back in: her way and her nose are

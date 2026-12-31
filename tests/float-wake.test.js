@@ -7,6 +7,8 @@ require('../assets/simulation/air.js')(scope); require('../assets/simulation/air
 globalThis.TackAir = scope.TackAir;
 require('../assets/float-wake.js');
 const F = globalThis.TackFloatWake, card = scope.TackSeaplane.CARD, f = card.floats;
+// The wake is off in the game until the owner says yes; the tests try it switched on.
+F.on = true;
 
 const water = { actors: new Map(), pathAt: () => null, recordPath: (fx, s) => fx.path.unshift({ x: s.x, y: s.y, t: s.time }) };
 const scene = { hullWater: water };

@@ -163,3 +163,58 @@ test('on Easy she hovers and lands back on the pad in a strong wind from any sid
     assert.ok(s.onGround && drift < 8, `${speed} m/s from ${from}°: drift ${drift.toFixed(1)} m`);
   }
 });
+
+// The blades against what stands (owner, 31 Dec): a blade into a mast, a house or
+// the tail rotor into a post breaks them and she goes down; hovering clear of
+// them she does not.
+const standing = ({ posts = [], boxes = [] }) => A.world({
+  water: () => 0,
+  solid: (x, y, z) => {
+    for (const p of posts) if (z < p.high && Math.hypot(p.x - x, p.y - y) < p.r + .12) return p.high > 6 ? 'en mast' : 'en pæl';
+    for (const b of boxes) if (Math.abs(x - b.x) < b.l && Math.abs(y - b.y) < b.w && z < b.top) return 'et hus';
+    return null;
+  }
+});
+const hovering = (world, z = 8) => {
+  const s = H.create(world, { x: 0, y: 0, z });
+  Object.assign(s, { engineOn: true, engineStart: 1, rotorSpeed: omega0, onGround: false });
+  s.collective = H.hoverCollective(s, H.CARD);
+  return s;
+};
+
+test('a blade into a mast breaks, and she goes down', () => {
+  const world = standing({ posts: [{ x: 14, y: 0, r: .15, high: 16 }] });
+  const s = hovering(world);
+  let at = null;
+  fly(s, world, [[0, { pitch: .6 }]], 20, 'easy', s => { if (at == null && s.crashed) at = s.x; });
+  assert.match(String(s.crashed), /^rotoren ramte en mast$/);
+  assert.ok(s.broken, 'the blades are broken');
+  assert.ok(at > 14 - H.CARD.rotor.radius - 1 && at < 14, `hit with the hub at x ${at?.toFixed(1)}`);
+  fly(s, world, [], 4); assert.ok(s.rotorSpeed < 1 && whole(s), `rotor stops: ${s.rotorSpeed.toFixed(2)}`);
+});
+
+test('a blade into a house breaks, and she goes down', () => {
+  const world = standing({ boxes: [{ x: 22, y: 0, l: 5, w: 6, top: 10 }] });
+  const s = hovering(world);
+  fly(s, world, [[0, { pitch: .6 }]], 20);
+  assert.match(String(s.crashed), /^rotoren ramte et hus$/);
+  assert.ok(s.broken);
+});
+
+test('the tail rotor into a post breaks too', () => {
+  const tail = H.CARD.tail, world = standing({ posts: [{ x: tail.arm, y: .16, r: .15, high: 20 }] });
+  const s = hovering(world);
+  fly(s, world, [], 1);
+  assert.match(String(s.crashed), /^halerotoren ramte/);
+});
+
+test('hovering over open water beside a mast just clear of the blades, nothing breaks', () => {
+  const world = standing({ posts: [{ x: 0, y: H.CARD.rotor.radius + 1.6, r: .15, high: 16 }] });
+  const s = hovering(world);
+  fly(s, world, [], 30);
+  assert.ok(!s.crashed && !s.broken && whole(s), `crashed: ${s.crashed}`);
+  // And with nothing at all about her, a long hover and a slow turn stay whole.
+  const open = hovering(standing({}));
+  fly(open, standing({}), [[0, {}], [10, { yaw: .5 }], [20, { pitch: .3 }]], 40);
+  assert.ok(!open.crashed && !open.broken, `crashed: ${open.crashed}`);
+});

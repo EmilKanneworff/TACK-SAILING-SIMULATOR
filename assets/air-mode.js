@@ -35,7 +35,7 @@ function worldFor(env,boat){
   edge:bounds?(x,y)=>{const m=250,d=[[x-bounds.minX,1,0],[bounds.maxX-x,-1,0],[y-bounds.minY,0,1],[bounds.maxY-y,0,-1]].sort((a,b)=>a[0]-b[0])[0];return d[0]<m?{nx:d[1],ny:d[2],depth:m-d[0],zone:m}:null;}:null,
   ceiling:1200
  });
- world.obstacles=obstacles(world.ground);world.now=now;
+ world.obstacles=obstacles(world.ground);world.solid=solid(world.ground);world.now=now;
  return world;
 }
 
@@ -72,6 +72,21 @@ function obstacles(ground){
   for(const [ux,uy] of ring){const px=x+ux*r,py=y+uy*r;
    if(houseAt(px,py,z,ground))return 'ramte et hus';
    const hit=C?.solidAt?.(px,py,z);if(hit)return 'ramte '+(hit.id==='bridge'||hit.kind==='bridge'?'broen':'en kaj eller pæl');}
+  return null;
+ };
+}
+
+// What stands at one point, for a rotor's blade tips: a mast or a pile (also on
+// the moored and sleeping boats), a house, a quay or a bridge, and trees and the
+// rest of what is drawn, from the cameras' own map of heights (camera-clear.js),
+// which is filled about the craft while she flies.
+function solid(ground){
+ const C=global.SailingContact;
+ return (x,y,z)=>{
+  if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&z>q.low-.1&&z<q.high+.1&&Math.hypot(q.x-x,q.y-y)<(q.r||.15)+.12)return q.high-Math.max(0,q.low)>6?'en mast':'en pæl';
+  if(houseAt(x,y,z,ground))return 'et hus';
+  const hit=C?.solidAt?.(x,y,z);if(hit)return hit.id==='bridge'||hit.kind==='bridge'?'broen':'en kaj';
+  const top=mode.clear?.built(x,-y)??-Infinity;if(top>z&&top>(ground(x,y)??0)+1.5)return 'et træ eller et tag';
   return null;
  };
 }
@@ -204,6 +219,8 @@ function draw(scene,env,dt){
  // The hidden boat must not cut her hull's shape out of the water under the craft.
  const bounds=scene.waterUniforms?.hullBounds?.value;if(bounds){if(!mode.bounds)mode.bounds=bounds.clone();bounds.set(1e6,-1e6,0,-1e6);}
  const ang=A.angles(s.q),g=mode.model.group;
+ // The map of what stands about her, for the blades (solid above).
+ if(global.TackCameraClear&&mode.id==='libel'){mode.clear??=new global.TackCameraClear();mode.clear.learn(scene,g.position.x,g.position.z,dt);}
  // World x east, y north, z up; three.js has y up and z south.
  g.position.set(s.x,s.z,-s.y);
  g.quaternion.set(s.q[1],s.q[3],-s.q[2],s.q[0]);
@@ -217,12 +234,16 @@ function draw(scene,env,dt){
   else want=pos.clone().addScaledVector(f,-cam.back).add(new T.Vector3(0,cam.up,0));
   // Never under the water or the land.
   const floor=Math.max(mode.world.water(want.x,-want.z,s.time),mode.world.ground(want.x,-want.z)??-99)+1.2;want.y=Math.max(want.y,floor);
+  // Low over the water the camera rises and looks down a little, so the ring
+  // the rotor or the propeller blows on the water is in sight (Primær's idea).
+  const low=cam.cockpit?0:Math.min(1,Math.max(0,1-(pos.y-Math.max(mode.world.water(pos.x,-pos.z,s.time),mode.world.ground(pos.x,-pos.z)??-99))/14));
+  want.y+=low*(cam.side?2:3.5);
   mode.camPos=mode.camPos?mode.camPos.lerp(want,1-Math.exp(-dt*4)):want.clone();
   // When the heading swings round, in a spin or a tumble, the camera goes round
   // her rather than through her.
   const d=new T.Vector3().subVectors(mode.camPos,pos).setY(0),least=.6*(cam.side||cam.back);
   if(d.length()<least){if(d.lengthSq()<1e-6)d.subVectors(want,pos).setY(0);d.setLength(least);mode.camPos.set(pos.x+d.x,mode.camPos.y,pos.z+d.z);}
-  c.position.copy(mode.camPos);c.up.set(0,1,0);c.lookAt(pos.x,pos.y+1,pos.z);c.fov=55;
+  c.position.copy(mode.camPos);c.up.set(0,1,0);c.lookAt(pos.x,pos.y+1-2.2*low,pos.z);c.fov=55;
  }
  c.far=Math.max(c.far,8000);c.updateProjectionMatrix();c.updateMatrixWorld(true);
  effects(scene,s,env,dt);
@@ -254,7 +275,7 @@ function extras(h,s,dt){
 function panelSpec(craft){
  if(craft.panel)return craft.panel;
  // A light aircraft's six: speed, horizon, height; turn, heading, climb; and the revolutions.
- return {gauges:[{kind:'asi',max:160,step:20},{kind:'attitude'},{kind:'altimeter'},{kind:'turn'},{kind:'heading'},{kind:'vsi',max:2},{kind:'tach',max:35,arcs:[[21,27,'green']],red:27}],covers:['Lufthast.','Omdr.']};
+ return {size:76,gauges:[{kind:'asi',max:160,step:20},{kind:'attitude'},{kind:'altimeter'},{kind:'tach',row:1,max:35,arcs:[[21,27,'green']],red:27},{kind:'turn',row:1},{kind:'heading',row:1},{kind:'vsi',row:1,max:2}],covers:['Lufthast.','Omdr.']};
 }
 function hidePanel(hidden){
  mode.panelHidden=hidden;try{localStorage.setItem('tack.airPanel',hidden?'skjult':'vist');}catch{}
@@ -269,9 +290,11 @@ function hud(show){
  let el=document.getElementById('airHud');
  if(!show){if(el)el.hidden=true;mode.panel=null;mode.panelFor=null;return;}
  if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
-  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:10px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;max-width:calc(100vw - 16px);pointer-events:none}
+  const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:10px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;max-width:min(600px,calc(100vw - 16px));pointer-events:none}
 .air-hud .line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:rgba(10,14,16,.78);border-radius:0 0 14px 14px;padding:6px 12px 8px}
-.air-hud.gauges-hidden .line{border-radius:14px}.air-hud.gauges-hidden .air-gauges,.air-hud.gauges-hidden .air-lamps{display:none}
+.air-hud.gauges-hidden .line{border-radius:14px}
+/* In the cockpit the gauges move up into the corner, small, so the yoke and the view stay free (owner, 31 Dec). */
+.air-hud.in-cockpit{left:8px;right:auto;top:64px;bottom:auto;margin:0;zoom:.62;opacity:.94}.air-hud.in-cockpit .keys{display:none}.air-hud.in-cockpit .line{font-size:17px}.air-hud.gauges-hidden .air-gauges,.air-hud.gauges-hidden .air-lamps{display:none}
 .air-hud .fig{display:none}.air-hud.gauges-hidden .fig{display:inline}.air-hud .fig b{font-size:18px;font-weight:600}
 .air-hud .warn{color:#ffcf6b}.air-hud .bad{color:#ff7a6b}.air-hud .say small{opacity:.75}.air-hud .keys{opacity:.8;font-size:12px}
 .air-hud .hide{pointer-events:auto;cursor:pointer;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font:12px -apple-system,system-ui,sans-serif;padding:3px 8px}
@@ -281,7 +304,7 @@ body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-o
   mode.game?.bottom?.(el);}
  el.hidden=false;const craft=CRAFT[mode.id],h=craft.physics.hud(mode.s,mode.world);
  if(mode.panelHidden==null){try{mode.panelHidden=localStorage.getItem('tack.airPanel')==='skjult';}catch{mode.panelHidden=false;}}
- el.classList.toggle('gauges-hidden',!!mode.panelHidden||!global.TackAirPanel);
+ el.classList.toggle('gauges-hidden',!!mode.panelHidden||!global.TackAirPanel);el.classList.toggle('in-cockpit',!!mode.cockpit);
  // A new craft gets its own panel.
  if(mode.panelFor!==mode.id&&global.TackAirPanel){el.textContent='';mode.panel=global.TackAirPanel.create(el,panelSpec(craft));mode.panelFor=mode.id;lastSeen=null;
   const line=document.createElement('div');line.className='line';el.appendChild(line);}

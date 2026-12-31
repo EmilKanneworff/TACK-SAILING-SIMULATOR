@@ -44,6 +44,11 @@ class CameraClear{
     let h=land[n];if(h===NONE)h=land[n]=Math.round(global.SailingWorld.shownHeight(CELL*(i+.5),-CELL*(j+.5))*10);
     return (built&&built[n]>h?built[n]:h)/10;
   }
+  // Only what is built or grown at x, z, not the ground: -Infinity where nothing stands.
+  built(x,z){
+    const i=Math.floor(x/CELL),j=Math.floor(z/CELL),key=((i>>5)+32768)*65536+(j>>5)+32768,t=this.tiles.get(key);
+    const h=t?t[(j&31)*SIZE+(i&31)]:NONE;return h===NONE?-Infinity:h/10;
+  }
   triangle(ax,ay,az,bx,by,bz,cx,cy,cz){
     const area=(bx-ax)*(cz-az)-(cx-ax)*(bz-az);if(Math.abs(area)<.1)return;
     const i0=Math.ceil(Math.min(ax,bx,cx)/CELL-.5),i1=Math.floor(Math.max(ax,bx,cx)/CELL-.5),j0=Math.ceil(Math.min(az,bz,cz)/CELL-.5),j1=Math.floor(Math.max(az,bz,cz)/CELL-.5);

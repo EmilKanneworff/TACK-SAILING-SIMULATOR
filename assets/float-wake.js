@@ -40,6 +40,7 @@ function lay(map,s,fx){
 
 // Each drawn picture: the floats' place in the water, or null when none is near.
 function show(scene,time,craft){
+ if(!root.TackFloatWake.on){hull=null;return null;}
   const s=craft?.active&&craft.state,wet=s&&s.floatWet,card=s&&s.card;
   if(!card?.floats){hull=null;return null;}
   if(hull?.card!==card||time<hull.fx.time)hull=make(card);
@@ -59,5 +60,7 @@ function among(water,floats){
   if(!floats)return water;
   return {actors:new Map([...water.actors,['floats',floats.fx]]),pathAt:(path,time)=>water.pathAt(path,time)};
 }
-root.TackFloatWake={show,among};
+// On since the owner's yes (31 Dec): "Fælles kølvand på pontonerne: må det gå live?: Ja, live".
+// Set on to false to turn it off.
+root.TackFloatWake={show,among,on:true};
 })(globalThis);

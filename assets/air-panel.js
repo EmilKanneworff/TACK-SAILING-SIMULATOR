@@ -23,9 +23,9 @@ const KINDS={
   value:h=>(h.airspeed??h.speed)*KT,
   angle:(g,v)=>10+clamp(v,0,g.max)/g.max*320,
   face(g,ctx,R){arcs(g,ctx,R);scale(g,ctx,R,0,g.max,g.step||20,(g.step||20)/2);if(g.red)tick(ctx,R,this.angle(g,g.red),.62,C.red,3.2);label(ctx,R,g.label||this.label,.36);},
-  hands(g,ctx,R){needle(ctx,R,this.angle(g,g.v),.8);}},
+  hands(g,ctx,R){window_(ctx,R,Math.round(Math.max(0,g.v)*1.852)+' km/t',.58);needle(ctx,R,this.angle(g,g.v),.8);}},
  altimeter:{label:'ALT',tau:.3,
-  value:h=>Math.max(0,h.height)*FT,
+  value:h=>Math.max(0,h.altitude??h.height)*FT,
   face(g,ctx,R){for(let i=0;i<50;i++)tick(ctx,R,i*7.2,i%5?.88:.8,C.mark,i%5?1:2);for(let i=0;i<10;i++)num(ctx,R,String(i),i*36,.66,.2);
    label(ctx,R,'ALT',-.3,.1,-.3);label(ctx,R,'FEET',.32,.1,-.25);
    ctx.fillStyle='#000';ctx.fillRect(R*.3,-R*.09,R*.42,R*.18);ctx.fillStyle=C.white;ctx.font=`${R*.13}px ui-monospace,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('1013',R*.51,0);},
@@ -80,6 +80,32 @@ const KINDS={
   angle:(g,v)=>-135+(clamp(v,g.min,g.max)-g.min)/(g.max-g.min)*270,
   face(g,ctx,R){arcs(g,ctx,R);scale(g,ctx,R,g.min,g.max,5,1);if(g.red)tick(ctx,R,this.angle(g,g.red),.62,C.red,3.2);label(ctx,R,this.label,.34,.1);label(ctx,R,'IN HG',.5,.09);},
   hands(g,ctx,R){needle(ctx,R,this.angle(g,g.v),.8);}},
+ // Radar height: the craft over what is right under her, in feet and metres,
+ // and which it is, water or land. A real one reads up to 2,500 feet.
+ radar:{tau:.15,
+  value:h=>[Math.max(0,h.agl??h.height)*FT,(h.overWater??h.surface==='vand')?1:0],
+  face(g,ctx,R){label(ctx,R,'RADAR ALT',-.56,.14);label(ctx,R,'FT',-.06,.12,.62);},
+  hands(g,ctx,R){const ft=g.v[0],over=ft>2500;digits(ctx,R,over?'----':String(Math.round(ft)),-.06,.42);
+   digits(ctx,R,over?'':Math.round(ft/FT)+' m',.3,.2,C.white);label(ctx,R,g.v[1]>.5?'over vand':'over jord',.6,.13);}},
+ // The speed over the ground, as a GPS gives it, in knots and km/h.
+ gps:{tau:.3,
+  value:h=>(h.groundSpeed??h.speed)*KT,
+  face(g,ctx,R){label(ctx,R,'GPS FART',-.56,.14);label(ctx,R,'KT',-.06,.12,.62);},
+  hands(g,ctx,R){digits(ctx,R,String(Math.round(Math.max(0,g.v))),-.06,.42);digits(ctx,R,Math.round(Math.max(0,g.v)*1.852)+' km/t',.3,.2,C.white);label(ctx,R,'over jord',.6,.13);}},
+ // Two needles on one dial, each on its own half, as the small engine gauges:
+ // left and right each {label, key, min, max, arcs, red}.
+ pair:{tau:.5,
+  value:(h,g)=>[+(h[g.left.key]??g.left.min),+(h[g.right.key]??g.right.min)],
+  angle:(half,v,side)=>side*(150-(clamp(v,half.min,half.max)-half.min)/(half.max-half.min)*120),
+  face(g,ctx,R){for(const [half,side] of [[g.left,-1],[g.right,1]]){
+    for(const [from,to,color] of half.arcs||[]){ctx.strokeStyle=C[color]||color;ctx.lineWidth=R*.08;ctx.beginPath();
+     const a=(this.angle(half,from,side)-90)/DEG,b=(this.angle(half,to,side)-90)/DEG;ctx.arc(0,0,R*.84,Math.min(a,b),Math.max(a,b));ctx.stroke();}
+    for(const v of [half.min,(half.min+half.max)/2,half.max])tick(ctx,R,this.angle(half,v,side),.72,C.mark,1.6);
+    if(half.red!=null)tick(ctx,R,this.angle(half,half.red,side),.66,C.red,3);
+    label(ctx,R,half.label,.0,.1,side*.45);label(ctx,R,half.unit||'',.16,.085,side*.45);
+    num(ctx,R,half.lo??String(half.min),this.angle(half,half.min,side),.56,.12);num(ctx,R,half.hi??String(half.max),this.angle(half,half.max,side),.56,.12);}},
+  hands(g,ctx,R){needle(ctx,R,this.angle(g.left,g.v[0],-1),.8,R*.05);needle(ctx,R,this.angle(g.right,g.v[1],1),.8,R*.05);
+   ctx.beginPath();ctx.arc(0,0,R*.08,0,Math.PI*2);ctx.fillStyle=C.rim;ctx.fill();}},
  // Turn coordinator: the little plane banks with the rate of turn, the ball
  // shows the slip.
  turn:{tau:.3,
@@ -101,6 +127,11 @@ function num(ctx,R,text,deg,at,size,upright){const [x,y]=polar(R*at,deg);ctx.sav
 function label(ctx,R,text,y,size=.11,x=0){ctx.fillStyle=C.dim;ctx.font=`600 ${R*size}px -apple-system,system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,R*x,R*y);}
 function needle(ctx,R,deg,len,width=R*.05,color=C.needle){ctx.save();ctx.rotate(deg/DEG);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-width/2,R*.12);ctx.lineTo(-width*.35,-R*len);ctx.lineTo(0,-R*(len+.05));ctx.lineTo(width*.35,-R*len);ctx.lineTo(width/2,R*.12);ctx.closePath();ctx.fill();
  ctx.beginPath();ctx.arc(0,0,R*.07,0,Math.PI*2);ctx.fillStyle='#202325';ctx.fill();ctx.restore();}
+// A small dark window with a reading in it, below the middle.
+function window_(ctx,R,text,y){ctx.font=`600 ${R*.13}px ui-monospace,monospace`;const w=ctx.measureText(text).width+R*.12;
+ ctx.fillStyle='#000';ctx.fillRect(-w/2,R*y-R*.1,w,R*.2);ctx.fillStyle=C.white;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,0,R*y);}
+// A reading in figures, at y below the middle, size of R.
+function digits(ctx,R,text,y,size,color=C.white){ctx.fillStyle=color;ctx.font=`600 ${R*size}px ui-monospace,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,0,R*y);}
 function tri(ctx,x,y,s,dir){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-s,y-dir*s*1.4);ctx.lineTo(x+s,y-dir*s*1.4);ctx.closePath();ctx.fill();}
 
 // One gauge: a canvas, its kept face and its needle's present value.
@@ -139,13 +170,17 @@ function paint(g){
 // The panel for one craft: its gauges in a row, its warning lamps under them.
 function create(host,spec){
  const el=document.createElement('div');el.className='air-gauges';host.appendChild(el);
- const gauges=(spec.gauges||[]).map(s=>gauge(s)).filter(Boolean);for(const g of gauges)el.appendChild(g.canvas);
+ // Gauges stand in rows as in the craft's own panel (row in each spec, 0 first).
+ const gauges=(spec.gauges||[]).map(s=>gauge(s)).filter(Boolean),rows=[];
+ for(const g of gauges){const k=g.row||0;if(!rows[k]){rows[k]=document.createElement('div');rows[k].className='air-row';}rows[k].appendChild(g.canvas);}
+ for(const r of rows)if(r)el.appendChild(r);
+ const across=Math.max(1,...rows.map(r=>r?r.children.length:0));
  const lamps=document.createElement('div');lamps.className='air-lamps';host.appendChild(lamps);
  const lights=(spec.lights||[]).map(l=>{const b=document.createElement('span');b.className='air-lamp';b.textContent=l.label;b.title=l.title||'';lamps.appendChild(b);return {...l,el:b,on:null};});
  if(!lights.length)lamps.remove();
  const panel={el,gauges,lights,last:0,size:0,
   // The gauges' size follows the screen: smaller on a small one, two rows if need be.
-  fit(){const w=global.innerWidth||1200,n=gauges.length||1,size=Math.round(clamp((w-36)/n-10,40,spec.size||92));
+  fit(){const w=global.innerWidth||1200,n=across,size=Math.round(clamp((w-36)/n-10,40,spec.size||92));
    if(size!==panel.size){panel.size=size;for(const g of gauges)layout(g,size);}},
   draw(h,dt,now){
    panel.fit();
@@ -158,8 +193,8 @@ function create(host,spec){
  return panel;
 }
 
-const CSS=`.air-gauges{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px 10px;background:linear-gradient(#24282b,#16191b);border-radius:14px 14px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.air-gauge{border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+const CSS=`.air-gauges{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;background:linear-gradient(#24282b,#16191b);border-radius:14px 14px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.air-row{display:flex;gap:8px;justify-content:center}.air-gauge{border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .air-lamps{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:5px 8px;background:#16191b}
 .air-lamp{font:700 10px/1 ui-monospace,monospace;letter-spacing:.04em;padding:4px 6px;border-radius:3px;background:${C.lampOff};color:#555b5e}
 .air-lamp.on.amber{background:#e6a51c;color:#201400;box-shadow:0 0 8px #e6a51c}.air-lamp.on.red{background:#e0412f;color:#fff;box-shadow:0 0 8px #e0412f}.air-lamp.on.green{background:#3fbf5a;color:#002b0c}`;
