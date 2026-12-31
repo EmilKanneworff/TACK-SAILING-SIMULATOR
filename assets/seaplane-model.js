@@ -227,9 +227,14 @@ function laySheet(sheet,f,{x0,length,width,height,waterY,strength,t}){
 function makeWake(scene){
  const T=scene.T,n=80,pos=new Float32Array(n*2*2*3),alpha=new Float32Array(n*2*2),idx=[];
  for(const f of [0,1])for(let i=0;i<n-1;i++){const a=(f*n+i)*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('alpha',new T.BufferAttribute(alpha,1));g.setIndex(idx);
- const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'attribute float alpha;varying float a;void main(){a=alpha;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float a;void main(){gl_FragColor=vec4(.95,.97,.98,a*.55);}'});
+ // Each strip has a side 0 and a side 1: foam is thickest down its middle,
+ // fades to its edges, and breaks up in patches, as foam does on the water.
+ const side=new Float32Array(n*2*2);for(let i=0;i<side.length;i++)side[i]=i%2;
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('alpha',new T.BufferAttribute(alpha,1));g.setAttribute('side',new T.BufferAttribute(side,1));g.setIndex(idx);
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},
+  vertexShader:'attribute float alpha;attribute float side;varying float a;varying float v;varying vec2 w;void main(){a=alpha;v=side;w=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying float a;varying float v;varying vec2 w;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}'+
+   'void main(){float e=1.-pow(abs(v*2.-1.),1.6);float b=n(w*1.7)*.6+n(w*5.3)*.4;float k=a*e*smoothstep(.25,.75,b);if(k<.01)discard;gl_FragColor=vec4(.95,.97,.98,k*.6);}'});
  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;scene.scene.add(mesh);
  return {mesh,pos,alpha,n,trail:[[],[]],last:0};
 }
