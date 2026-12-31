@@ -67,3 +67,22 @@ test('a motor boat has no tell tales', async ({ page }) => {
   await page.locator('#sea').focus(); await page.keyboard.press('Semicolon');
   await expect(page.locator('#tellView')).toBeHidden();
 });
+
+// The owner's rule: the chart changes when the tell tales are chosen, never
+// because one goes into the sails.
+test('going into the sails leaves the chart where it is', async ({ page }) => {
+  await sail(page, 'yacht');
+  const chart = async () => {
+    await page.clock.runFor(400);
+    await expect(page.locator('#tellView')).toBeHidden();
+    await expect(page.locator('#map')).toBeVisible();
+  };
+  await page.locator('#sea').focus();
+  for (const key of ['KeyF', 'Digit4', 'Digit5', 'Digit6', 'KeyF', 'Digit4', 'Escape', 'KeyG', 'Digit4', 'Escape']) {
+    await page.keyboard.press(key); await chart();
+  }
+  for (const name of ['jib', 'main']) {
+    await page.evaluate(name => document.querySelector('[data-sheet-sail="' + name + '"]').click(), name); await chart();
+  }
+  expect(page.errors).toEqual([]);
+});
