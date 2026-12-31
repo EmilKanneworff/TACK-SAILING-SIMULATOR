@@ -70,8 +70,10 @@ function floatPoints(c){
 // as a pilot would take off, or the longest when it is calm. Null when none.
 function openWater(world,x,y,card=CARD){
  if(!world.ground)return null;
- const dry=(px,py)=>world.ground(px,py)!=null,clear=(px,py)=>{if(dry(px,py))return false;for(let k=0;k<8;k++){const a=k*Math.PI/4;if(dry(px+Math.cos(a)*card.span,py+Math.sin(a)*card.span))return false;}return true;};
- const run=(px,py,a)=>{let d=0;for(;d<600;d+=20)if(dry(px+Math.cos(a)*d,py+Math.sin(a)*d))break;return d;};
+ // Land, and anything standing in the water: piers, boathouses, moored boats.
+ const dry=(px,py)=>world.ground(px,py)!=null||!!world.obstacles?.(px,py,1.5,card.span/2),clear=(px,py)=>{if(dry(px,py))return false;for(let k=0;k<8;k++){const a=k*Math.PI/4;if(dry(px+Math.cos(a)*card.span,py+Math.sin(a)*card.span))return false;}return true;};
+ // Every 10 m, so that a pier no wider than the wing's half span is not stepped over.
+ const run=(px,py,a)=>{let d=0;for(;d<600;d+=10)if(dry(px+Math.cos(a)*d,py+Math.sin(a)*d))break;return d;};
  for(let r=0;r<=900;r+=20){const n=r?Math.max(8,Math.round(r/8)):1;let best=null;
   for(let k=0;k<n;k++){const b=k/n*Math.PI*2,px=x+Math.cos(b)*r,py=y+Math.sin(b)*r;if(!clear(px,py))continue;
    const wv=world.wind?.(px,py,0)||[0,0],into=Math.atan2(-wv[1],-wv[0]),windy=Math.hypot(wv[0],wv[1])>1;

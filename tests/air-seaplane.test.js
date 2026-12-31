@@ -175,3 +175,12 @@ test('glassy water holds on to the floats: a longer run than a light chop', () =
   const glassy = runTo({ waveHeight: 0, wind: 0 }), chop = runTo({ waveHeight: .25, wind: 4 });
   assert.ok(glassy > chop * 1.03, `glassy ${glassy?.toFixed(0)} m, chop ${chop?.toFixed(0)} m`);
 });
+
+test('the free run she is started on is clear of things standing in the water', () => {
+  // Open water, but a pier from (150,-30) to (150,30) across the line east.
+  const pier = (x, y, r = 0) => Math.abs(x - 150) < 2 + r && Math.abs(y) < 30 + r ? 'ramte en bro' : null;
+  const world = A.world({ obstacles: (x, y, z, r) => pier(x, y, r), wind: () => [-6, 0] });
+  const s = P.create(world, { x: 0, y: 0, theta: 0, place: true });
+  const th = A.angles(s.q).theta;
+  for (let d = 0; d < 500; d += 10) assert.equal(pier(s.x + Math.cos(th) * d, s.y + Math.sin(th) * d), null, `pier at ${d} m`);
+});
