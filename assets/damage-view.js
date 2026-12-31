@@ -195,9 +195,17 @@ function drawPuffs(dt,wind){
 
 // ---- Wreckage ----------------------------------------------------------------
 function part(mesh,p){run.group.add(mesh);D().addPart(run.parts,{mesh,...p});}
+// A torn piece of skin: a thin plate with a jagged outline, longer one way, as
+// broken glass fibre, aluminium or planking come away. Not a box.
+function shard(T,s){
+ const long=s*rnd(.5,1.25),wide=s*rnd(.2,.5),n=5+(Math.random()*4|0),shape=new T.Shape();
+ for(let i=0;i<n;i++){const a=i/n*6.283+rnd(-.25,.25),r=rnd(.55,1);const x=Math.cos(a)*long*r,y=Math.sin(a)*wide*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}
+ const g=new T.ExtrudeGeometry(shape,{depth:Math.max(.006,s*rnd(.04,.09)),bevelEnabled:false,curveSegments:1});
+ g.rotateX(Math.PI/2);return g;
+}
 function splinters(n,at,colour,speed,up,size){
- const T=run.scene.T,mat=new T.MeshLambertMaterial({color:colour});
- for(let i=0;i<n;i++){const s=rnd(.5,1.5)*size,m=new T.Mesh(own(new T.BoxGeometry(s*rnd(1,2.5),s*.18,s*rnd(.4,1))),mat),a=rnd(0,6.283),v=rnd(.3,1)*speed;
+ const T=run.scene.T,mat=new T.MeshLambertMaterial({color:colour,side:T.DoubleSide});
+ for(let i=0;i<n;i++){const s=rnd(.5,1.5)*size,m=new T.Mesh(own(shard(T,s)),mat),a=rnd(0,6.283),v=rnd(.3,1)*speed;
   part(m,{x:at[0],y:at[1],z:at[2],vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:rnd(.3,1)*speed*up,wx:rnd(-8,8),wy:rnd(-8,8),wz:rnd(-8,8),size:s,floats:i%4!==3,drag:.4});}
 }
 // Cuts real pieces off a model: copies of its meshes, thrown from where they
