@@ -58,13 +58,70 @@ test('with damage off nothing is damaged', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('a boat not yet included is left as before', async ({ page }) => {
+// Every craft in the list, new ones too, through all three stages. Numbers must
+// stay numbers, and afterwards all she was given and all that was hidden or bent
+// must be as before.
+test('every craft takes all three stages, stays finite and is put back', async ({ page }) => {
+  test.setTimeout(600000);
+  const { ids } = require('./boats.cjs');
+  const errors = await aboard(page, 'speedboat');
+  const look = () => page.evaluate(() => {
+    const w = SAILING_GAME.scene, air = TackAirMode.active, root = air ? TackAirMode.mode.model.group : w.boatRoot;
+    let shown = 0, shapes = 0, bad = 0; root.updateMatrixWorld(true);
+    root.traverse(o => { if (o.isMesh) { shapes++; let v = o.visible; o.traverseAncestors(p => { v &&= p.visible; }); if (v) shown++; } if (!o.matrixWorld.elements.every(Number.isFinite)) bad++; });
+    const r = TackDamageView.run;
+    for (const p of r?.parts || []) if (![p.x, p.y, p.z, p.vx, p.vy, p.vz, p.rx].every(Number.isFinite)) bad++;
+    for (const p of r?.puffs || []) if (![p.x, p.y, p.z].every(Number.isFinite)) bad++;
+    if (!w.camera.position.toArray().every(Number.isFinite)) bad++;
+    return { shown, shapes, bad, stage: r?.d.stage || 0, cls: r?.d.cls, parts: r?.parts.length || 0, fire: r?.d.fire };
+  });
+  for (const id of ids) for (const stage of [1, 2, 3]) {
+    await page.evaluate(id => document.querySelector('#boatPicker [data-boat="' + id + '"]').click(), id);
+    await page.waitForFunction(id => SAILING_GAME.state.boatId === id && TackDamageView.run?.card.id === id, id);
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(stage => TackDamageView.force(stage), stage), `${id} ${stage}`).toBe(true);
+    await page.waitForTimeout(700);
+    const hurt = await look();
+    expect(hurt.bad, `${id} ${stage}: not a number`).toBe(0);
+    expect(hurt.stage).toBe(stage);
+    expect(hurt.parts).toBeLessThanOrEqual(40);
+    if (stage < 3) expect(hurt.fire, id).toBe(false);
+    await page.keyboard.press('r');
+    await page.waitForFunction(() => !TackDamageView.run?.d.stage);
+    await page.waitForTimeout(100);
+    const whole = await page.evaluate(() => { const w = SAILING_GAME.scene; let extra = 0; w.hull.traverse(o => { if (o.geometry?.userData.own) extra++; }); return { extra, boomDown: Math.abs(w.boomPivot?.rotation.z || 0) > .05 }; });
+    expect(whole, `${id} ${stage}: left behind`).toEqual({ extra: 0, boomDown: false });
+  }
+  for (const air of ['libel', 'terne']) for (const how of [{ z: 9, vz: -15, v: 17 }, { z: 1.5, vz: -5, v: 6 }, { z: 1.2, vz: -2, v: 1 }]) {
+    await page.evaluate(id => TackAirMode.enter(id, { get state() { return SAILING_GAME.state; }, env: () => SAILING_GAME.env, bottom: () => {} }), air);
+    await page.waitForTimeout(600);
+    await page.evaluate(h => { const s = TackAirMode.mode.s, a = TackAir.angles(s.q).theta; Object.assign(s, { z: s.z + h.z, vx: h.v * Math.cos(a), vy: h.v * Math.sin(a), vz: h.vz, engineOn: false, collective: 0, throttle: 0, onGround: false, flown: true }); }, how);
+    await page.waitForTimeout(2500);
+    const got = await look();
+    expect(got.bad, `${air}: not a number`).toBe(0);
+    await page.evaluate(() => TackAirMode.exit());
+  }
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => { let left = 0; SAILING_GAME.scene.scene.traverse(o => { if (o.geometry?.userData.own) left++; }); return left; })).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('R is the anchor on a whole boat and starts again only on a damaged one', async ({ page }) => {
   test.setTimeout(120000);
-  const errors = await aboard(page, 'rib');
-  await drive(page, 'rib', 24);
-  await page.waitForFunction(() => SAILING_GAME.state.touch?.n > 0, null, { timeout: 60000 });
-  await page.waitForTimeout(500);
-  expect(await run(page)).toBeNull();
+  const errors = await aboard(page, 'speedboat');
+  const said = () => page.evaluate(() => document.getElementById('toast').textContent);
+  await page.evaluate(() => { window.restarts = 0; document.getElementById('restartButton').addEventListener('click', () => restarts++); });
+  // Whole: R is the anchor's, as ever (here it answers for itself), and nothing starts again.
+  await page.keyboard.press('r');
+  await page.waitForFunction(() => /ank(er|re)/i.test(document.getElementById('toast').textContent));
+  expect(await page.evaluate(() => restarts)).toBe(0);
+  // Damaged: R starts again, and the anchor key never reaches the gear.
+  expect(await page.evaluate(() => TackDamageView.force(2))).toBe(true);
+  await page.keyboard.press('r');
+  await page.waitForFunction(() => !TackDamageView.run?.d.stage);
+  expect(await page.evaluate(() => restarts)).toBe(1);
+  await page.waitForTimeout(300);
+  expect(await said()).not.toMatch(/ank(er|re)/i);
   expect(errors).toEqual([]);
 });
 

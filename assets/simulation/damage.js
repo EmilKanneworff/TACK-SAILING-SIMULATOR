@@ -13,18 +13,27 @@
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
-// Closing speeds in m/s at which each of the three stages starts, per class.
-// A class that is not `ready` takes no damage yet (the owner approves the
-// example first).
+// Per class: the closing speeds in m/s at which each of the three stages starts,
+// the stage from which the people leave her and she is out of the game (jumpAt),
+// and whether the worst stage can catch fire.
 const CLASSES={
- sail:{at:[1.5,4,8],ready:false},
- inflatable:{at:[2,5,10],ready:false},
- motor:{at:[1.5,4,9],ready:true,fire:true,sinks:true},
- big:{at:[1,3,6],ready:false},
- jetski:{at:[2,5,10],ready:false},
- seaplane:{at:[2,6,15],ready:false},
- helicopter:{at:[1.8,4,12],ready:true,fire:true}
+ sail:{at:[1.5,4,8],jumpAt:3},
+ inflatable:{at:[2,5,10],jumpAt:3},
+ motor:{at:[1.5,4,9],jumpAt:2,fire:true},
+ big:{at:[1,3,6],jumpAt:3,fire:true},
+ jetski:{at:[2,5,10],jumpAt:1,fire:true},
+ seaplane:{at:[2,6,15],jumpAt:2,fire:true},
+ helicopter:{at:[1.8,4,12],jumpAt:2,fire:true}
 };
+// What becomes of her afterwards, from her class, the stage and her own weight:
+// sink, capsize (light and without ballast), flip or roll.
+function fateFor(cls,stage,card={}){
+ if(cls==='motor')return stage>=2?'sink':null;
+ if(cls==='sail')return stage<3?null:card.ballastMass||card.mass>=1000?'sink':'capsize';
+ if(cls==='inflatable')return stage>=3?'flip':null;
+ if(cls==='jetski')return stage>=2?'roll':null;
+ return null;
+}
 // How hard the thing that is hit is, as a factor on the closing speed.
 const TARGET={quay:1,mole:1.05,stone:1.1,pier:1,bridge:1,house:1,land:.9,pile:1.1,beacon:1,boat:.8,moored:.8,buoy:.35,car:.9,trailer:.9,water:.75};
 const hardness=t=>TARGET[t]??1;
@@ -59,7 +68,8 @@ function airStage(cls,{speed,sink=0,broken=false,crashed=false,target='land'}){
  const c=CLASSES[cls];if(!c)return 0;
  if(!crashed)return sink>=c.at[0]*.75?1:0;
  const v=speed*hardness(target);
- if(v>=c.at[2])return 3;
+ // A seaplane only blows apart against something solid: the water lets her slide.
+ if(v>=c.at[2]&&!(cls==='seaplane'&&target==='water'))return 3;
  return broken||v>=c.at[1]?2:1;
 }
 
@@ -71,17 +81,17 @@ function breakBlades(s){if(s.crashed)s.broken=true;}
 function hit(d,stage,info={}){
  if(!stage||stage<=d.stage)return 0;
  Object.assign(d,info,{stage,t:0});
- if(stage>=2&&CLASSES[d.cls]?.sinks)d.sinking=true;
+ d.fate=fateFor(d.cls,stage,d.card);
  if(stage>=3&&CLASSES[d.cls]?.fire&&d.fuel&&info.target!=='water')d.fire=true;
  return stage;
 }
-const create=card=>({stage:0,cls:classOf(card),fuel:hasFuel(card),t:0,flood:0,fire:false,sinking:false});
+const create=card=>({stage:0,cls:classOf(card),card,fuel:hasFuel(card),t:0,flood:0,fire:false,fate:null});
 // Water comes in through the hole; hard fills her in about half a minute,
 // violent burns first and then fills her.
 function step(d,dt){
  if(!d.stage)return d;
  d.t+=dt;
- if(d.sinking&&!(d.fire&&d.t<20))d.flood=Math.min(1,d.flood+dt/(d.stage>=3?35:30));
+ if(d.fate==='sink'&&!(d.fire&&d.t<20))d.flood=Math.min(1,d.flood+dt/(d.stage>=3?35:30));
  if(d.fire&&d.flood>.6)d.fire=false;
  return d;
 }
@@ -115,7 +125,12 @@ function stepParts(list,world,dt,time,wind=[0,0]){
    const rx=p.vx-wind[0],ry=p.vy-wind[1],k=Math.min(1,p.drag*dt*Math.hypot(rx,ry,p.vz)/10);
    p.vx-=rx*k;p.vy-=ry*k;p.vz-=p.vz*k;
   }
-  p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.rx+=p.wx*dt;p.ry+=p.wy*dt;p.rz+=p.wz*dt;
+  const nx=p.x+p.vx*dt,ny=p.y+p.vy*dt,nz=p.z+p.vz*dt;
+  // Houses, masts, quays and hulls stop it (world.solid). A part that began
+  // inside one is let out. It bounces back along the ground and goes on falling.
+  if(p.vx*p.vx+p.vy*p.vy>.2&&world.solid?.(nx,ny,nz)&&!world.solid(p.x,p.y,p.z)){p.vx*=-.25;p.vy*=-.25;p.wx*=.5;p.wz*=.5;p.hits=(p.hits||0)+1;}
+  else{p.x=nx;p.y=ny;}
+  p.z=nz;p.rx+=p.wx*dt;p.ry+=p.wy*dt;p.rz+=p.wz*dt;
  }
  return list;
 }
@@ -126,5 +141,5 @@ let on=true;try{on=root.localStorage?.getItem(KEY)!=='off';}catch{}
 const enabled=()=>on;
 function setEnabled(v){on=!!v;try{root.localStorage?.setItem(KEY,on?'on':'off');}catch{}}
 
-root.TackDamage={CLASSES,TARGET,MAX_PARTS,PART_LIFE,classOf,hasFuel,effective,stageFor,airStage,breakBlades,create,hit,step,addPart,stepParts,enabled,setEnabled};
+root.TackDamage={CLASSES,TARGET,MAX_PARTS,PART_LIFE,classOf,fateFor,hasFuel,effective,stageFor,airStage,breakBlades,create,hit,step,addPart,stepParts,enabled,setEnabled};
 });

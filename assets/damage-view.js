@@ -11,7 +11,12 @@
 'use strict';
 const D=()=>global.TackDamage,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rnd=(a,b)=>a+Math.random()*(b-a);
 const NAMES=['','Let skade','Hård skade','Voldsomt havari'];
-const WORDS={motor:['','skrammer i siden','hul i skroget: hun tager vand ind og synker','motorbrand'],
+const WORDS={sail:['','skrammer og ryk','revne i skroget og knækket bom','masten knækkede'],
+ inflatable:['','hun hoppede tilbage','en ponton er punkteret','hun væltede rundt'],
+ motor:['','skrammer i siden','hul i skroget: hun tager vand ind og synker','motorbrand'],
+ big:['','et tungt stød','stævnen er bulet','brand om bord'],
+ jetski:['','føreren røg i vandet','maskinen rullede rundt','brand'],
+ seaplane:['','et hårdt slag på pontonerne','knækket vinge','hun eksploderede'],
  helicopter:['','hård landing på mederne','rotoren knækkede','hun blev revet fra hinanden']};
 const CAMERA_SECONDS=[0,3,7,10];
 let run=null,lastTime=performance.now();
@@ -19,15 +24,105 @@ let run=null,lastTime=performance.now();
 // ---- One wreck at a time -----------------------------------------------------
 function begin(scene,key,card,air){
  end();const T=scene.T;
- run={scene,key,card,air,d:D().create(card),parts:[],puffs:[],people:[],group:new T.Group(),n:0,prev:null,hole:null,camera:null,hidden:[],fireAt:null,sink:0,burst:0};
- scene.scene.add(run.group);run.cloud=cloud(T,run.group,T.NormalBlending);run.glow=cloud(T,run.group,T.AdditiveBlending);
+ run={scene,key,card,air,d:D().create(card),parts:[],puffs:[],people:[],group:new T.Group(),n:0,prev:null,hole:null,camera:null,hidden:[],kept:[],bent:[],rig:null,fireAt:null,burst:0,world:null};
+ scene.scene.add(run.group);
 }
 function end(){
  const r=run;run=null;if(!r)return;
- r.group.parent?.remove(r.group);for(const c of [r.cloud,r.glow]){c.geometry.dispose();c.material.dispose();}
- r.hole?.parent?.remove(r.hole);
+ r.group.parent?.remove(r.group);for(const c of [r.cloud,r.glow])if(c){c.geometry.dispose();c.material.dispose();}
+ for(const o of [r.hole,r.rig]){if(!o)continue;o.parent?.remove(o);release(o);}
+ release(r.group);
+ for(const [mesh,was] of r.bent){mesh.geometry.dispose();mesh.geometry=was;}
  for(const o of r.hidden)o.visible=true;
- r.voice?.stop();
+
+}
+
+// Frees what was made here; copies that share the model's own shapes are left.
+function release(root){root.traverse(o=>{if(o.geometry?.userData.own)o.geometry.dispose();});}
+// A cloned shape shares its userData with the model's own, so it gets a new one.
+const own=g=>(g.userData={...g.userData,own:true},g);
+
+// Bends her shape: `move` is given each corner of each still mesh, in the frame
+// of `ref`, and returns true if it moved it. The model's own shapes are kept
+// and put back afterwards.
+function bend(root,ref,move){
+ const r=run,T=r.scene.T,v=new T.Vector3();ref.updateWorldMatrix(true,true);root.updateWorldMatrix(true,true);
+ const into=ref.matrixWorld.clone().invert();
+ root.traverse(o=>{const at=o.geometry?.attributes.position;
+  if(!o.isMesh||o.isInstancedMesh||!o.visible||!at||at.usage===T.DynamicDrawUsage||o.parent===r.hole||o===r.hole)return;
+  const to=into.clone().multiply(o.matrixWorld),back=to.clone().invert();let copy=null;
+  for(let i=0;i<at.count;i++){v.fromBufferAttribute(at,i).applyMatrix4(to);if(!move(v))continue;
+   copy??=o.geometry.clone();v.applyMatrix4(back);copy.attributes.position.setXYZ(i,v.x,v.y,v.z);}
+  if(copy){copy.computeVertexNormals();copy.computeBoundingSphere();r.bent.push([o,o.geometry]);o.geometry=copy;}
+ });
+}
+
+// The rig comes down: copies of all that stands high are laid over the side
+// about the mast's foot, and the standing ones are put away.
+function fellRig(){
+ const r=run,T=r.scene.T,hull=r.scene.hull,rig=r.scene.rig||{},deck=r.card.deckY||.3,top=rig.mastTop||r.card.mastTop||6;
+ hull.updateWorldMatrix(true,true);
+ const into=hull.matrixWorld.clone().invert(),box=new T.Box3(),found=[];
+ const crew=new Set();for(const o of [r.scene.sailor,...(r.scene.racingCrew||[]).map(c=>c.person?.group)])o?.traverse(c=>crew.add(c));
+ const boom=new Set();r.scene.boomPivot?.traverse(c=>boom.add(c));
+ hull.traverse(o=>{if(!(o.isMesh||o.isLine)||!o.visible||!o.geometry?.attributes.position||crew.has(o)||o===r.hole||o.parent===r.hole)return;
+  o.geometry.computeBoundingBox();const to=into.clone().multiply(o.matrixWorld);box.copy(o.geometry.boundingBox).applyMatrix4(to);
+  if(boom.has(o)||box.max.y>deck+(top-deck)*.3&&box.max.y+box.min.y>2*(deck+.3))found.push([o,to]);});
+ const foot=new T.Vector3(rig.mastX??r.card.mastX??0,deck+.25,0),pivot=new T.Group(),inner=new T.Group();
+ pivot.position.copy(foot);inner.position.copy(foot).negate();pivot.add(inner);
+ for(const [o,to] of found){const c=o.clone(false);c.matrixAutoUpdate=false;c.matrix.copy(to);c.visible=true;c.frustumCulled=false;inner.add(c);o.visible=false;r.kept.push(o);r.hidden.push(o);}
+ hull.add(pivot);r.rig=pivot;
+}
+
+// The boom snaps: two pieces stand in for it, the outer one down, and what was
+// set on it (sail, cover, lines) sags with it. Her own are put away.
+function breakBoom(){
+ const r=run,T=r.scene.T,pivot=r.scene.boomPivot,whole=r.scene.boom,length=r.scene.rig?.boomLength||r.card.boomLength,hull=r.scene.hull;
+ if(!pivot||!length||!pivot.visible)return;
+ let material=whole?.isMesh?whole.material:null;pivot.traverse(o=>{if(!material&&o.isMesh)material=o.material;});
+ material??=new T.MeshStandardMaterial({color:'#3b3f44'});
+ const group=new T.Group(),radius=Math.max(.03,length*.016),drop=Math.max(.4,((r.scene.rig?.boomY??1.5)-(r.card.deckY||.3))*.9);
+ const snap=.45,slope=Math.atan2(drop,length*(1-snap));
+ const piece=(from,to,angle)=>{const long=to-from,g=own(new T.CylinderGeometry(radius,radius,long,8));g.rotateZ(Math.PI/2);g.translate(-long/2,0,0);const m=new T.Mesh(g,material);m.position.x=-from;m.rotation.z=angle;group.add(m);};
+ piece(0,length*snap,0);piece(length*(snap+.03),length*1.02,slope);
+ pivot.updateWorldMatrix(true,true);hull.updateWorldMatrix(true,true);
+ const into=pivot.matrixWorld.clone().invert(),box=new T.Box3(),mid=new T.Vector3(),v=new T.Vector3();
+ const crew=new Set();for(const o of [r.scene.sailor,...(r.scene.racingCrew||[]).map(c=>c.person?.group)])o?.traverse(c=>crew.add(c));
+ const found=[];
+ hull.traverse(o=>{if(!(o.isMesh||o.isLine)||o.isInstancedMesh||!o.visible||!o.geometry?.attributes.position||crew.has(o)||o===r.hole)return;
+  o.geometry.computeBoundingBox();const to=into.clone().multiply(o.matrixWorld);box.copy(o.geometry.boundingBox).applyMatrix4(to);box.getCenter(mid);
+  if(o===whole||mid.x<-.15&&box.min.x<-length*snap&&box.min.x>-length*1.5&&mid.y>-.4&&Math.abs(mid.z)<length*.4)found.push([o,to]);});
+ for(const [o,to] of found){
+  o.visible=false;r.kept.push(o);r.hidden.push(o);if(o===whole)continue;
+  const g=own(o.geometry.clone()),at=g.attributes.position;g.applyMatrix4(to);
+  for(let i=0;i<at.count;i++){v.fromBufferAttribute(at,i);const u=-v.x/length;if(u<=snap)continue;at.setY(i,v.y-Math.min(1,(u-snap)/(1-snap))*drop*clamp(1-v.y/(length*1.3),0,1));}
+  g.computeVertexNormals();const copy=o.clone(false);copy.geometry=g;copy.position.set(0,0,0);copy.quaternion.identity();copy.scale.set(1,1,1);copy.matrixAutoUpdate=true;copy.visible=true;copy.frustumCulled=false;group.add(copy);
+ }
+ pivot.add(group);r.rig=group;
+ const q=pivot.localToWorld(new T.Vector3(-length*snap,0,0));splinters(10,[q.x,-q.z,q.y],'#20272b',3,1,.22);
+}
+
+// Cuts a merged model into chunks and throws them: for craft whose still parts
+// are one mesh. Each chunk keeps its colour.
+function shatter(model,throwAt,most=30){
+ const T=run.scene.T,cells=new Map(),v=new T.Vector3();model.updateMatrixWorld(true);
+ const into=model.matrixWorld.clone().invert();
+ model.traverse(o=>{const g=o.geometry,at=g?.attributes.position;if(!o.isMesh||!o.visible||!at||o.material?.transparent&&o.material.opacity<.6)return;
+  const to=into.clone().multiply(o.matrixWorld),index=g.index,count=index?index.count:at.count,names=Object.keys(g.attributes);
+  for(let i=0;i+2<count;i+=3){const ids=[0,1,2].map(k=>index?index.getX(i+k):i+k);v.fromBufferAttribute(at,ids[0]).applyMatrix4(to);
+   const key=o.uuid+':'+Math.round(v.x/1.6)+':'+Math.round(v.y/1.4)+':'+Math.round(v.z/1.8);
+   let c=cells.get(key);if(!c)cells.set(key,c={o,names,ids:[]});c.ids.push(...ids);}
+ });
+ const list=[...cells.values()].sort((a,b)=>b.ids.length-a.ids.length).slice(0,most);
+ for(const c of list){
+  const g=own(new T.BufferGeometry());
+  for(const name of c.names){const a=c.o.geometry.attributes[name],n=a.itemSize,data=new Float32Array(c.ids.length*n);
+   c.ids.forEach((id,i)=>{data[i*n]=a.getX(id);if(n>1)data[i*n+1]=a.getY(id);if(n>2)data[i*n+2]=a.getZ(id);if(n>3)data[i*n+3]=a.getW(id);});g.setAttribute(name,new T.BufferAttribute(data,n,false));}
+  g.applyMatrix4(c.o.matrixWorld);g.computeBoundingBox();const mid=g.boundingBox.getCenter(new T.Vector3()),size=g.boundingBox.getSize(new T.Vector3());g.translate(-mid.x,-mid.y,-mid.z);
+  const material=c.o.material,wrap=new T.Group();wrap.add(new T.Mesh(g,material));
+  part(wrap,{x:mid.x,y:-mid.z,z:mid.y,size:Math.min(1.2,Math.max(size.x,size.y,size.z)),floats:Math.random()<.7,drag:.25,...throwAt({at:mid})});
+ }
+ return list.length;
 }
 
 // ---- Smoke, fire and sparks: two clouds of soft dots, two draw calls ---------
@@ -58,7 +153,7 @@ function puff(kind,x,y,z,vx=0,vy=0,vz=0,scale=1){
 }
 function burst(kind,n,at,speed,up=1,scale=1){for(let i=0;i<n;i++){const a=rnd(0,6.283),v=rnd(.2,1)*speed;puff(kind,at[0]+rnd(-.4,.4),at[1]+rnd(-.4,.4),at[2]+rnd(-.2,.4),Math.cos(a)*v,Math.sin(a)*v,rnd(0,speed*up),scale*rnd(.7,1.3));}}
 function drawPuffs(dt,wind){
- const r=run,n=[0,0];
+ const r=run,n=[0,0],T=r.scene.T;if(!r.cloud){if(!r.puffs.length)return;r.cloud=cloud(T,r.group,T.NormalBlending);r.glow=cloud(T,r.group,T.AdditiveBlending);}
  for(let i=r.puffs.length-1;i>=0;i--){const p=r.puffs[i];p.age+=dt;if(p.age>=p.k.life)r.puffs.splice(i,1);}
  for(const p of r.puffs){const k=p.k,t=p.age/k.life,drag=Math.exp(-dt*1.6);
   // Air takes hold: a puff ends up going with the wind; sparks and chips fall.
@@ -77,7 +172,7 @@ function drawPuffs(dt,wind){
 function part(mesh,p){run.group.add(mesh);D().addPart(run.parts,{mesh,...p});}
 function splinters(n,at,colour,speed,up,size){
  const T=run.scene.T,mat=new T.MeshLambertMaterial({color:colour});
- for(let i=0;i<n;i++){const s=rnd(.5,1.5)*size,m=new T.Mesh(new T.BoxGeometry(s*rnd(1,2.5),s*.18,s*rnd(.4,1)),mat),a=rnd(0,6.283),v=rnd(.3,1)*speed;
+ for(let i=0;i<n;i++){const s=rnd(.5,1.5)*size,m=new T.Mesh(own(new T.BoxGeometry(s*rnd(1,2.5),s*.18,s*rnd(.4,1))),mat),a=rnd(0,6.283),v=rnd(.3,1)*speed;
   part(m,{x:at[0],y:at[1],z:at[2],vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:rnd(.3,1)*speed*up,wx:rnd(-8,8),wy:rnd(-8,8),wz:rnd(-8,8),size:s,floats:i%4!==3,drag:.4});}
 }
 // Cuts real pieces off a model: copies of its meshes, thrown from where they
@@ -99,7 +194,7 @@ function tear(model,pick,throwAt,most=28){
 
 // ---- People jumping clear ----------------------------------------------------
 function person(T){
- const g=new T.Group(),mat=c=>new T.MeshLambertMaterial({color:c}),add=(geo,m,x,y,z)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o;};
+ const g=new T.Group(),mat=c=>new T.MeshLambertMaterial({color:c}),add=(geo,m,x,y,z)=>{const o=new T.Mesh(own(geo),m);o.position.set(x,y,z);g.add(o);return o;};
  const vest=mat('#e8641c'),skin=mat('#d8a582'),dark=mat('#1d2b3a');
  add(new T.CylinderGeometry(.2,.17,.55,8),vest,0,1.12,0);add(new T.SphereGeometry(.13,10,8),skin,0,1.55,0);
  for(const s of [-1,1]){add(new T.CylinderGeometry(.075,.06,.85,6),dark,0,.43,s*.11);const arm=add(new T.CylinderGeometry(.05,.04,.6,6),vest,0,1.15,s*.3);arm.rotation.x=-s*.5;g.userData['arm'+s]=arm;}
@@ -158,7 +253,9 @@ function crackle(dt){
 
 // Said a moment later, so that it follows the knock's own words and stays.
 function say(text,later=900){
- const mine=run;clearTimeout(mine.words);mine.words=setTimeout(()=>{const t=document.getElementById('toast');if(run!==mine||!t)return;t.textContent=text;t.hidden=false;clearTimeout(mine.toast);mine.toast=setTimeout(()=>t.hidden=true,6000);},later);
+ const mine=run,show=hold=>()=>{const t=document.getElementById('toast');if(run!==mine||!t)return;t.textContent=text;t.hidden=false;clearTimeout(mine.toast);mine.toast=setTimeout(()=>t.hidden=true,hold);};
+ // Twice: the knock's own words may come in between.
+ for(const id of mine.words||[])clearTimeout(id);mine.words=[setTimeout(show(6000),later),setTimeout(show(5000),later+1800)];
 }
 
 // ---- Boats -------------------------------------------------------------------
@@ -182,7 +279,7 @@ function skin(x,y,side){
  return found?hull.worldToLocal(found.point.clone()):null;
 }
 function hullPoint(s){
- const r=run,d=r.d,half=(r.card.beam||2)/2,x=clamp(d.x??0,-r.card.length*.4,r.card.length*.2);
+ const r=run,d=r.d,half=(r.card.beam||2)/2,x=clamp(d.x??0,-r.card.length*.4,r.card.length*(d.cls==='big'?.4:.2));
  const T=r.scene.T,hull=r.scene.hull,y=(r.card.deckY||.8)*.5;
  hull.updateWorldMatrix(true,true);
  const local=skin(x,y,d.side)||new T.Vector3(x,y,d.side*half*.85);
@@ -196,61 +293,92 @@ function makeHole(at,side,size){
   const v=points.map(([dx,dy])=>{const p=skin(at.x+dx,at.y+dy,side)||new T.Vector3(at.x+dx,at.y+dy,at.z);return [p.x,p.y,p.z+out*side];});
   const geo=new T.BufferGeometry(),flat=[];for(let i=1;i<=n;i++)flat.push(...v[0],...v[i],...v[i%n+1]);
   geo.setAttribute('position',new T.Float32BufferAttribute(flat,3));
-  g.add(new T.Mesh(geo,new T.MeshBasicMaterial({color:colour,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4})));
+  g.add(new T.Mesh(own(geo),new T.MeshBasicMaterial({color:colour,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4})));
  };
  ring(1,'#b9955f',.04);ring(.7,'#0b0807',.06);
  r.hole?.parent?.remove(r.hole);r.scene.hull.add(g);r.hole=g;
 }
 // Long scrapes in the paint, laid onto her skin the same way.
-function makeScratches(at,side){
+function makeScratches(at,side,colour='#4a4038',jag=0){
  const r=run,T=r.scene.T,flat=[];
  for(const [dy,from,to,w] of [[.34,-.8,.55,.03],[.24,-.5,.85,.05],[.15,-.7,.25,.025]]){
-  const line=[];for(let i=0;i<=8;i++){const dx=from+(to-from)*i/8,thin=w*Math.sin(Math.PI*(i+.5)/9);
-   line.push([1,-1].map(k=>{const p=skin(at.x+dx,at.y+dy+dx*.07+k*thin,side)||new T.Vector3(at.x+dx,at.y+dy,at.z);return [p.x,p.y,p.z+.025*side];}));}
+  const line=[];for(let i=0;i<=8;i++){const dx=from+(to-from)*i/8,thin=w*Math.sin(Math.PI*(i+.5)/9),zig=(i%2?jag:-jag);
+   line.push([1,-1].map(k=>{const p=skin(at.x+dx,at.y+dy+dx*.07+k*thin+zig,side)||new T.Vector3(at.x+dx,at.y+dy,at.z);return [p.x,p.y,p.z+.025*side];}));}
   for(let i=0;i<8;i++){const [a,b]=line[i],[c,d]=line[i+1];flat.push(...a,...b,...c,...b,...d,...c);}
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(flat,3));
- r.hole?.parent?.remove(r.hole);r.hole=new T.Mesh(geo,new T.MeshBasicMaterial({color:'#4a4038',side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4}));r.scene.hull.add(r.hole);
+ r.hole?.parent?.remove(r.hole);r.hole=new T.Mesh(own(geo),new T.MeshBasicMaterial({color:colour,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4}));r.scene.hull.add(r.hole);
 }
 function boatStage(s,stage){
- const r=run,d=r.d,at=hullPoint(s),p=[at.world.x,-at.world.z,at.world.y],out=Math.atan2(d.ny??0,d.nx??1);
+ const r=run,d=r.d,at=hullPoint(s),p=[at.world.x,-at.world.z,at.world.y],out=Math.atan2(d.ny??0,d.nx??1),cls=d.cls;
+ const L=r.card.length||6,beam=r.card.beam||2,deck=r.card.deckY||.5,T=r.scene.T,paint=cls==='sail'?'#e9e6dc':'#d9d6cc';
  SOUND[stage]();r.camera={t:0,seconds:CAMERA_SECONDS[stage],stage,bearing:s.theta-d.side*1.35};
- say(NAMES[stage]+': '+(WORDS[d.cls]?.[stage]||'')+'. Tryk R for at starte forfra.');
- if(stage===1){makeScratches(at.local,d.side);burst('chip',26,p,3,1);burst('spark',8,p,3,1);return;}
- r.holeAt=at.local;makeHole(at.local,d.side,stage===2?.45:.6);
- burst('chip',50,p,5,1.2);splinters(stage===2?10:22,p,'#e9e6dc',stage===2?4:8,1,stage===2?.28:.42);splash(p,8,3);
- jump([s.x,s.y,p[2]+.3],out);
- if(stage===3){
-  const c=Math.cos(s.theta),sn=Math.sin(s.theta),back=-r.card.length*.33;r.fireAt=back;
-  const engine=[s.x+c*back,s.y+sn*back,(s.heave||0)+(r.card.deckY||.8)*.9];
-  if(d.fire){burst('ball',34,engine,4,1,1.1);burst('smoke',26,engine,3,1,1.2);splinters(12,engine,'#3a2a1c',9,1.2,.35);}
+ say(NAMES[stage]+': '+(WORDS[cls]?.[stage]||'')+'. Tryk R for at starte forfra.');
+ if(stage>=D().CLASSES[cls].jumpAt)jump([s.x,s.y,p[2]+.3],out,cls==='jetski'?1:cls==='big'?4:2);
+ if(cls==='inflatable'&&stage===1){const v=Math.min(4,(d.speed||2)*.6),real=global.SAILING_GAME?.state;if(real){real.vx+=(d.nx||0)*v;real.vy+=(d.ny||0)*v;}splash(p,10,3);return;}
+ if(cls==='jetski'&&stage===1){splash(p,10,3);return;}
+ if(stage===1){if(cls!=='big')makeScratches(at.local,d.side);burst('chip',cls==='big'?40:26,p,3,1);burst('spark',8,p,3,1);return;}
+ splash(p,cls==='big'?20:8,cls==='big'?5:3);burst('chip',50,p,5,1.2);
+ splinters(stage===2?10:22,p,paint,stage===2?4:8,1,(stage===2?.28:.42)*Math.min(2,Math.max(1,L/9)));
+ // What breaks, by class.
+ if(cls==='sail'){
+  if(stage===2){makeScratches(at.local,d.side,'#120d0a',.05);breakBoom();}
+  else{fellRig();splinters(14,[s.x,s.y,p[2]+deck+1],'#20272b',5,1,.45);if(d.fate==='sink'){r.holeAt=at.local;makeHole(at.local,d.side,.45);}}
+ }
+ if(cls==='motor'){r.holeAt=at.local;makeHole(at.local,d.side,stage===2?.45:.6);}
+ if(cls==='big'){
+  const from=L*.33,depth=L*(stage===2?.085:.11);
+  bend(r.scene.boatRoot,r.scene.hull,v=>{if(v.x<=from)return false;const k=Math.min(1,(v.x-from)/(L*.14)),crease=Math.sin(v.y*7+v.z*5);v.x-=depth*k*(.7+.3*crease);v.z*=1-.3*k*Math.max(0,crease);v.y-=depth*.2*k;return true;});
+  const scrape=skin(L*.3,deck*.55,d.side);if(scrape&&stage===2)makeScratches(scrape,d.side,'#2b211b',.07);
+ }
+ if(cls==='inflatable'&&stage>=2){
+  // The tube on the struck side goes flat and hangs, creased, from the hull.
+  const x0=clamp(d.x??0,-L*.12,L*.12),reach=L*.38,side=d.side;
+  bend(r.scene.boatRoot,r.scene.hull,v=>{const u=(v.x-x0)/reach;if(u*u>=1||v.z*side<beam*.27||v.y>deck+.4)return false;const k=Math.min(1,(1-u*u)*1.6),crease=Math.sin(v.x*11)*Math.sin(v.y*23+v.z*9);
+   const low=deck*.05;if(v.y>low)v.y-=(v.y-low)*.85*k;v.y-=k*(.12+.07*crease);v.z+=side*k*(.04*crease-.1);return true;});
+ }
+ if(stage===3&&d.fire){
+  const c=Math.cos(s.theta),sn=Math.sin(s.theta),back=-L*(cls==='big'?.12:.33),up=(s.heave||0)+(cls==='big'?deck+1.5:deck*.9);r.fireAt=back;
+  const engine=[s.x+c*back,s.y+sn*back,up];
+  burst('ball',34,engine,4,1,1.1);burst('smoke',26,engine,3,1,1.2);splinters(12,engine,'#3a2a1c',9,1.2,.35);
  }
 }
+const ease=k=>{k=clamp(k,0,1);return k*k*(3-2*k);};
 function boatFrame(scene,s,state,env,dt,world){
  const r=run,d=r.d,dmg=D();
  boatBlow(state,r.prev??0);r.prev=Math.hypot(state.vx,state.vy);
  dmg.step(d,dt);
  if(!d.stage)return;
- if(d.stage>=2){
-  // The engine is dead and the way goes off her.
+ const L=r.card.length||6,beam=r.card.beam||2,deck=r.card.deckY||.5;
+ if(d.stage>=dmg.CLASSES[d.cls].jumpAt){
+  // The engine is dead and the way goes off her; nobody is left aboard.
   const e=state.gear?.engine;if(e){e.order=0;e.shaft=0;e.rpm=0;}
   const k=Math.exp(-dt*.9);state.vx*=k;state.vy*=k;
   for(const o of [scene.sailor,...(scene.racingCrew||[]).map(c=>c.person?.group)])if(o){if(o.visible)r.hidden.push(o);o.visible=false;}
  }
- const deck=r.card.deckY||.8;
+ for(const o of r.kept)o.visible=false;
+ const open=()=>scene.waterUniforms?.hullBounds?.value.set(1e6,-1e6,0,-1e6);
+ if(r.rig&&d.stage===3){r.rig.rotation.x=d.side*ease(d.t/1.8)**1.6*1.75;}
+ if(d.cls==='big'&&d.t<3){scene.hull.rotation.x+=Math.sin(d.t*13)*Math.exp(-d.t*1.8)*.012*d.stage;scene.hull.rotation.z+=Math.sin(d.t*9)*Math.exp(-d.t*2)*.008*d.stage;}
+ if(d.cls==='inflatable'&&d.stage===2){scene.hull.rotation.x+=d.side*ease(d.t/3)*.12;}
+ if(d.fate==='flip'||d.fate==='roll'){
+  const turns=d.fate==='roll'?3*Math.PI:Math.PI,k=ease(d.t/(d.fate==='roll'?2.2:1.4));
+  scene.hull.rotation.x+=d.side*turns*k;scene.boatRoot.position.y+=Math.sin(Math.PI*k)*beam*.7+k*deck*.9;open();
+ }
+ if(d.fate==='capsize'){const k=ease((d.t-.6)/2.4);scene.hull.rotation.x+=d.side*1.5*k;scene.boatRoot.position.y+=k*.15;if(k>.2)open();}
  if(d.flood>0){
-  const f=d.flood*d.flood*(3-2*d.flood);
-  scene.boatRoot.position.y-=f*(deck+1.1);
+  const f=ease(d.flood);
+  scene.boatRoot.position.y-=f*(deck+1.1+L*.04);
   scene.hull.rotation.x+=d.side*f*.35;scene.hull.rotation.z+=((d.x??0)>0?-1:1)*f*.22;
   // Full of water, she no longer keeps the sea out of her own shape.
-  if(d.flood>.2)scene.waterUniforms?.hullBounds?.value.set(1e6,-1e6,0,-1e6);
+  if(d.flood>.2)open();
   if(d.flood<.95&&Math.random()<dt*14){const q=r.holeAt?scene.hull.localToWorld(r.holeAt.clone()):scene.boatRoot.position;splash([q.x,-q.z,world.water(q.x,-q.z,s.time)],1,1.1);}
-  if(d.flood>=1&&!r.gone){r.gone=true;say('Båden er gået ned. Besætningen er i sikkerhed. Tryk R for at starte forfra.');}
+  if(d.flood>=1&&!r.gone){r.gone=true;say('Båden er gået ned. Besætningen er i sikkerhed. Tryk R for at starte forfra.',0);}
  }
  if(d.fire){
-  const q=scene.hull.localToWorld(new scene.T.Vector3(r.fireAt??-r.card.length*.33,deck*.75,0));
-  for(let i=0;i<3;i++)if(Math.random()<dt*26)puff('fire',q.x+rnd(-.5,.5),-q.z+rnd(-.5,.5),q.y+rnd(0,.3),0,0,rnd(.5,1.5),rnd(.6,1.2));
-  if(Math.random()<dt*16)puff('smoke',q.x+rnd(-.3,.3),-q.z+rnd(-.3,.3),q.y+.7,0,0,1,rnd(.8,1.3));
+  const q=scene.hull.localToWorld(new scene.T.Vector3(r.fireAt??-L*.33,d.cls==='big'?deck+1.3:deck*.75,0)),big=d.cls==='big'?2:1;
+  for(let i=0;i<3*big;i++)if(Math.random()<dt*26)puff('fire',q.x+rnd(-.5,.5)*big,-q.z+rnd(-.5,.5)*big,q.y+rnd(0,.3),0,0,rnd(.5,1.5),rnd(.6,1.2)*big);
+  if(Math.random()<dt*16)puff('smoke',q.x+rnd(-.3,.3),-q.z+rnd(-.3,.3),q.y+.7,0,0,1,rnd(.8,1.3)*big);
   crackle(dt);
  }
 }
@@ -260,7 +388,7 @@ function boatFrame(scene,s,state,env,dt,world){
 // How fast she was going just before says how bad it is.
 function airFrame(scene,air,env,dt,world){
  const r=run,d=r.d,s=air.s,dmg=D(),before=r.prev,model=air.model;
- const now={v:Math.hypot(s.vx,s.vy,s.vz),sink:-s.vz,crashed:!!s.crashed,onGround:!!s.onGround};
+ const now={v:Math.hypot(s.vx,s.vy,s.vz),sink:-s.vz,crashed:!!s.crashed,onGround:!!s.onGround,landing:s.landing},rotor=!!r.card.rotor;
  const was=before||now;
  // Keep the speed she had before the ground took it from her.
  r.prev={...now,fast:Math.max(now.v,(was.fast||0)-30*dt)};
@@ -269,14 +397,23 @@ function airFrame(scene,air,env,dt,world){
  const target=wet?'water':/hus|tag/.test(why)?'house':/kaj|pæl/.test(why)?'quay':/bro/.test(why)?'bridge':'land';
  if(now.crashed&&!was.crashed)stage=dmg.airStage(d.cls,{speed:was.fast??was.v,broken:s.broken,crashed:true,target}),info={speed:was.fast??was.v,target};
  else if(!now.crashed&&now.onGround&&before&&!before.onGround)stage=dmg.airStage(d.cls,{speed:was.v,sink:was.sink}),info={speed:was.v,target};
+ // A float plane says herself how she met the water.
+ else if(!now.crashed&&now.landing==='hård'&&was.landing!=='hård')stage=1,info={speed:was.v,target};
  const at=[s.x,s.y,s.z];
  if(stage&&dmg.hit(d,stage,info)){
   if(stage>=2)dmg.breakBlades(s);
   SOUND[stage]();r.camera={t:0,seconds:CAMERA_SECONDS[stage],stage,bearing:(s.hitBearing??Math.atan2(-s.vy,-s.vx))+1.2};
-  say(NAMES[stage]+': '+WORDS.helicopter[stage]+'. Tryk R for at starte forfra.');
+  say(NAMES[stage]+': '+WORDS[d.cls][stage]+'. Tryk R for at starte forfra.');
   const floor=wet?sea:g;
   if(stage===1){burst(wet?'chip':'dust',24,[s.x,s.y,floor+.2],3,.3);}
-  if(stage===2){
+  if(stage===2&&!rotor){
+   // A wing breaks and hangs.
+   const side=Math.random()<.5?-1:1,z0=side*r.card.span*.17,y0=r.card.wing.height,c=Math.cos(.7),sn=Math.sin(.7);
+   bend(model.group,model.group,v=>{if(v.y<y0-.4||v.z*side<=z0*side)return false;const dz=v.z-z0,dy=v.y-y0;v.y=y0+dy*c-Math.abs(dz)*sn;v.z=z0+dz*c+side*dy*sn;return true;});
+   const q=model.group.localToWorld(new scene.T.Vector3(0,y0,z0));
+   splinters(14,[q.x,-q.z,q.y],'#e8e4da',7,.8,.35);burst('spark',20,[q.x,-q.z,q.y],7,.6);
+  }
+  if(stage===2&&rotor){
    burst('spark',40,[s.x,s.y,s.z+1.2],9,.6);burst(wet?'chip':'dust',26,[s.x,s.y,floor+.3],4,.5);
    // The blades fly off as whole pieces, each its own way.
    const R=r.card.rotor?.radius||3;
@@ -285,8 +422,9 @@ function airFrame(scene,air,env,dt,world){
   }
   if(stage===3){
    const mid=new scene.T.Vector3(s.x,s.z,-s.y),speed=Math.min(18,info.speed);
-   tear(model.group,()=>true,f=>{const away=f.at.clone().sub(mid),a=Math.atan2(-away.z,away.x)+rnd(-.5,.5),v=rnd(3,6)+speed*.25;
-    return {vx:s.vx*.35+Math.cos(a)*v,vy:s.vy*.35+Math.sin(a)*v,vz:rnd(2,8)+away.y*2,wx:rnd(-9,9),wy:rnd(-9,9),wz:rnd(-9,9)};},34);
+   const fling=f=>{const away=f.at.clone().sub(mid),a=Math.atan2(-away.z,away.x)+rnd(-.5,.5),v=rnd(3,6)+speed*.25;
+    return {vx:s.vx*.35+Math.cos(a)*v,vy:s.vy*.35+Math.sin(a)*v,vz:rnd(2,8)+away.y*2,wx:rnd(-9,9),wy:rnd(-9,9),wz:rnd(-9,9)};};
+   if(rotor)tear(model.group,()=>true,fling,34);else shatter(model.group,fling,34);
    model.group.visible=false;r.hidden.push(model.group);
    splinters(14,at,'#b9c2c6',12,.9,.3);burst('spark',60,at,12,.7);burst(wet?'chip':'dust',30,[s.x,s.y,floor+.4],6,.6,1.6);
    if(d.fire){burst('ball',40,[s.x,s.y,floor+1],5,.8,1.4);burst('smoke',34,[s.x,s.y,floor+1],4,1,1.5);r.fireAt=[s.x,s.y,floor+.4];}
@@ -295,7 +433,8 @@ function airFrame(scene,air,env,dt,world){
   if(stage>1)jump([s.x,s.y,Math.max(s.z,floor+.5)],Math.atan2(-s.vy,-s.vx)+rnd(-.6,.6));
  }
  dmg.step(d,dt);
- if(d.stage===1&&d.t<8){
+ if(!rotor){}
+ else if(d.stage===1&&d.t<8){
   // Splayed skids: she sits low and a little askew.
   const k=Math.min(1,d.t*6);model.body.position.y-=.09*k;model.body.rotation.z+=.035*k;model.body.rotation.x+=.02*k;
  }else if(d.stage===1){model.body.position.y-=.09;model.body.rotation.z+=.035;model.body.rotation.x+=.02;}
@@ -311,7 +450,7 @@ function airFrame(scene,air,env,dt,world){
 // ---- The camera that follows -------------------------------------------------
 function follow(scene,target,length,dt,world){
  const c=run.camera;if(!c)return;c.t+=dt;if(c.t>c.seconds){run.camera=null;return;}
- const T=scene.T,cam=scene.camera,far=clamp(length*1.6+(c.stage===3?6:3),9,24),a=c.bearing+c.t*.14;
+ const T=scene.T,cam=scene.camera,far=clamp(length*1.5+(c.stage===3?6:3),9,70),a=c.bearing+c.t*.14;
  const want=new T.Vector3(target.x+Math.cos(a)*far,target.y+far*.36,target.z-Math.sin(a)*far);
  want.y=Math.max(want.y,Math.max(world.water(want.x,-want.z,c.t),world.ground(want.x,-want.z)??-99)+1.4);
  // It swings out from where the helm's camera was, and back again at the end.
@@ -321,7 +460,8 @@ function follow(scene,target,length,dt,world){
 }
 
 // ---- One call a frame --------------------------------------------------------
-const boatWorld=(scene,env,s)=>({water:(x,y,t)=>scene.P.waveHeightAt(x,y,t??s.time,env),ground:(x,y)=>{const h=global.SailingWorld?.heightAt?.(x,y);return h>.05?h:null;}});
+// The flying craft's view of the world is used for boats too: sea, land, and
+// all that stands (houses, masts, quays, hulls), so that wreckage stops at it.
 function frame(scene,s,env){
  const dmg=D();if(!dmg||!scene?.T)return;
  // Real time between frames: the scene's own dt is zero on a paused picture.
@@ -330,18 +470,25 @@ function frame(scene,s,env){
  const key=air?air.s:global.SAILING_GAME?.state;if(!key)return;
  if(!dmg.enabled()||global.FriVindLobby?.fleet?.inWorld){end();return;}
  const card=air?air.s.card:global.SailingBoats.get(key.boatId);
- if(!dmg.CLASSES[dmg.classOf(card)]?.ready){end();return;}
- if(!run||run.key!==key||run.scene!==scene){if(air&&!air.model)return;begin(scene,key,card,!!air);run.n=air?0:key.touch?.n||0;}
- const world=air?air.world:boatWorld(scene,env,s),r=run;
+ if(!run||run.key!==key||run.scene!==scene||run.card.id!==card.id){if(air&&!air.model){end();return;}begin(scene,key,card,!!air);run.n=air?0:key.touch?.n||0;}
+ const r=run;
+ const world=air?air.world:(r.world??=global.TackAirMode.worldFor(env,s));
+ if(!air){world.now.env=env;world.now.boat=key;}
  if(air)airFrame(scene,air,env,dt,world);else boatFrame(scene,s,key,env,dt,world);
  if(!r.d.stage)return;
  let wind=[0,0];try{const w=scene.P.windAt(key.x,key.y,key.time||s.time,env,3);wind=[w.vx,w.vy];}catch{}
  dmg.stepParts(r.parts,world,dt,s.time,wind);
  for(const p of r.parts){p.mesh.position.set(p.x,p.z,-p.y);p.mesh.rotation.set(p.rx,p.ry,p.rz);
   if(p.splash){if(p.splash>3)splash([p.x,p.y,world.water(p.x,p.y,s.time)],Math.min(5,p.splash|0),Math.min(5,p.splash*.4));p.splash=0;}}
- for(const m of r.group.children.slice())if(!r.parts.some(p=>p.mesh===m)&&!r.people.some(p=>p.m===m)&&!m.isPoints)r.group.remove(m);
+ for(const m of r.group.children.slice())if(!r.parts.some(p=>p.mesh===m)&&!r.people.some(p=>p.m===m)&&!m.isPoints){r.group.remove(m);release(m);}
  movePeople(dt,world,s.time);drawPuffs(dt,wind);
  follow(scene,air?air.model.group.position.clone():scene.boatRoot.position.clone().setY(Math.max(0,scene.boatRoot.position.y)),card.length||8,dt,world);
+}
+// For tests and videos: a blow of the given stage where she lies now.
+function force(stage,info={}){
+ const r=run,s=global.SAILING_GAME?.state;if(!r||r.air)return false;
+ const t=s.theta;if(!D().hit(r.d,stage,{target:'quay',x:(r.card.length||6)*.3,side:1,nx:-Math.cos(t),ny:-Math.sin(t),speed:D().CLASSES[r.d.cls].at[stage-1],...info}))return false;
+ boatStage(s,stage);return true;
 }
 
 // R puts a damaged boat back as new (a flying craft has its own R).
@@ -359,5 +506,5 @@ function setting(){
 }
 if(global.document)document.readyState==='loading'?document.addEventListener('DOMContentLoaded',setting):setting();
 
-global.TackDamageView={frame,end,get run(){return run;}};
+global.TackDamageView={frame,end,force,get run(){return run;}};
 })(globalThis);

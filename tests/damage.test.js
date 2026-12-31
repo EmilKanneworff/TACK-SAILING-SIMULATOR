@@ -48,7 +48,7 @@ test('damage only gets worse; fire needs fuel, a hard blow and no water', () => 
   const card = sim.profiles.get('speedboat'), d = D.create(card);
   assert.equal(D.hit(d, 2, { target: 'quay' }), 2);
   assert.equal(D.hit(d, 1, {}), 0);
-  assert.ok(d.sinking && !d.fire);
+  assert.ok(d.fate === 'sink' && !d.fire);
   assert.equal(D.hit(d, 3, { target: 'quay' }), 3);
   assert.ok(d.fire);
   const wet = D.create({ kind: 'air', type: 'helicopter', engine: {} });
@@ -70,6 +70,22 @@ test('wreckage is capped, stays finite, floats or sinks, and is cleared away', (
   for (const p of atSea) assert.ok(p.floats ? Math.abs(p.z) < .5 : p.z < -1, `${p.floats} ${p.z}`);
   for (let i = 0; i < 60 * 30; i++) D.stepParts(list, world, 1 / 60, 15 + i / 60, [6, 2]);
   assert.equal(list.length, 0);
+});
+
+test('what becomes of her follows her class and weight', () => {
+  const fate = (id, stage) => { const c = sim.profiles.get(id); return D.fateFor(D.classOf(c), stage, c); };
+  assert.deepEqual([fate('laser', 2), fate('laser', 3), fate('yacht', 3), fate('rib', 3), fate('jetski', 2), fate('speedboat', 2), fate('faaborg3', 3)],
+    [null, 'capsize', 'sink', 'flip', 'roll', 'sink', null]);
+  assert.equal(D.airStage('seaplane', { speed: 30, crashed: true, target: 'water' }), 2);
+  assert.equal(D.airStage('seaplane', { speed: 30, crashed: true, target: 'house' }), 3);
+});
+
+test('wreckage stops at what is solid', () => {
+  const list = [], world = { water: () => 0, ground: () => null, solid: x => x > 5 };
+  D.addPart(list, { x: 0, z: 3, vx: 20, vz: 5 });
+  for (let i = 0; i < 600; i++) D.stepParts(list, world, 1 / 60, i / 60);
+  assert.ok(list[0].x <= 5, String(list[0].x));
+  assert.ok(list[0].hits > 0);
 });
 
 test('damage can be turned off and on', () => {
