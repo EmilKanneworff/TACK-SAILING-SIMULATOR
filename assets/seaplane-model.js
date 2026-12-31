@@ -8,7 +8,7 @@
  * Model space: x forward, y up, z to the right (body y is -z), centre of mass at 0. */
 (function(global){
 'use strict';
-const D=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
+const D=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const WHITE='#eeebe2',RED='#9e2a2b',DARK='#2a3034',ALU='#b9c0c3',ALU_DARK='#8f989c',BLACK='#15191b',SEAT='#3b3f42',SKIN='#d9a98a',JACKET='#36506a';
 
 // A body lofted through stations along x: each a rounded section with half
@@ -24,6 +24,20 @@ function lofted(T,stations,{sides=20,caps=true}={}){
  for(let i=0;i<stations.length-1;i++)for(let j=0;j<sides;j++){const a=i*row+j,b=a+row;index.push(a,b,a+1,a+1,b,b+1);}
  if(caps)for(const [i,flip] of [[0,true],[stations.length-1,false]]){const c=pos.length/3,s=stations[i];pos.push(s.x,s.c,0);
   for(let j=0;j<sides;j++){const a=i*row+j;flip?index.push(c,a+1,a):index.push(c,a,a+1);}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(index);g.computeVertexNormals();return g;
+}
+// A float hull from stations {x, a (half beam), kz (keel), top (deck)}: keel,
+// chine and side and deck corner each side, the chine twice so it stays hard.
+const DEADRISE=Math.tan(18*Math.PI/180);
+function chineOf(s){return Math.min(s.top-.06,s.kz+s.a*DEADRISE);}
+function floatLoft(T,stations){
+ const pos=[],index=[],ring=[];
+ const sec=s=>{const ch=chineOf(s);return [[0,s.kz],[s.a,ch],[s.a,ch],[s.a*.98,s.top-.05],[s.a*.84,s.top-.004],[0,s.top+.02],[-s.a*.84,s.top-.004],[-s.a*.98,s.top-.05],[-s.a,ch],[-s.a,ch]];};
+ const m=sec(stations[0]).length;
+ for(const s of stations)for(const [z,y] of sec(s))pos.push(s.x,y,z);
+ for(let i=0;i<stations.length-1;i++)for(let j=0;j<m;j++){const a=i*m+j,b=i*m+(j+1)%m,c=a+m,d=b+m;index.push(a,c,b,b,c,d);}
+ for(const [i,flip] of [[0,false],[stations.length-1,true]]){const s=stations[i],c=pos.length/3;pos.push(s.x,(s.kz+s.top)/2,0);
+  for(let j=0;j<m;j++){const a=i*m+j,b=i*m+(j+1)%m;flip?index.push(c,b,a):index.push(c,a,b);}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(index);g.computeVertexNormals();return g;
 }
 // A wing or tail panel: an airfoil of chord c (leading edge at x0) swept along
@@ -104,16 +118,24 @@ function build(scene){
  paint.add(panel(T,{x0:-3.55,c:1.0,z0:.55,z1:1.75,y:0,t:.09,vertical:true,taper:.5,sweep:.5}),WHITE);
  paint.add(panel(T,{x0:-3.88,c:.68,z0:1.42,z1:1.76,y:0,t:.092,vertical:true,taper:.73,sweep:.18}),RED);
  for(const side of [1,-1])metal.rod([-4.0,.5,side*.12],[-4.2,.6,side*1.0],.012,ALU,5);
- // Floats: lofted along their keel line with a V bottom, chines and the step.
+ // Floats: a real float's section at every station: a V bottom to hard
+ // chines, near upright sides, a low crowned deck. The keel is the physics'
+ // own (P.keel) except at the bow, where the drawn keel sweeps up to the deck.
  for(const side of [1,-1]){
-  const st=[],n=22;
-  for(let i=0;i<=n;i++){const x=f.bow-i/n*f.length,k=P.keel(c,x),top=f.top+(x>f.bow-.5?(x-(f.bow-.5))*.12:0)-(x<f.bow-f.length+.4?((f.bow-f.length+.4)-x)*.25:0);
-   st.push({x,a:Math.max(.05,k.w/2),b:Math.max(.04,(top-k.z)/2),c:(top+k.z)/2,p:3.0});}
-  const g=lofted(T,st,{sides:18});g.translate(0,0,side*f.y);paint.add(g,ALU);
-  // A dark rubbing strip along the chine, a deck cleat and bow eye.
-  for(let i=0;i<n;i++){const a=st[i],b=st[i+1];paint.quad([a.x,a.c-a.b*.35,side*f.y+a.a+.003],[b.x,b.c-b.b*.35,side*f.y+b.a+.003],[b.x,b.c-b.b*.2,side*f.y+b.a+.003],[a.x,a.c-a.b*.2,side*f.y+a.a+.003],DARK);}
-  metal.place(new T.TorusGeometry(.04,.012,5,10),ALU_DARK,f.bow-.12,f.top+.03,side*f.y,0,Math.PI/2,0);
-  metal.box(-.2,f.top+.02,side*f.y,.16,.03,.05,ALU_DARK);
+  const st=[],n=26,stern=f.bow-f.length;
+  for(let i=0;i<=n;i++){const x=f.bow-i/n*f.length,k=P.keel(c,x);
+   const top=f.top+.05*smooth(f.bow-1.2,f.bow,x)-.16*smooth(stern+.6,stern,x);
+   const up=Math.pow(smooth(f.bow-1.5,f.bow,x),1.5),kz=mix(k.z,top-.07,up);
+   const a=Math.max(.03,k.w/2*(1-.75*Math.pow(smooth(f.bow-.7,f.bow,x),2))*(1-.5*smooth(stern+.5,stern,x)));
+   st.push({x,a,kz,top});}
+  const g=floatLoft(T,st);g.translate(0,0,side*f.y);paint.add(g,ALU);
+  // A dark rubbing strip along both chines, deck hatches, a bow bumper, the cleat and the eye.
+  for(const edge of [1,-1])for(let i=0;i<n;i++){const a=st[i],b=st[i+1],ca=chineOf(a),cb=chineOf(b),z0=side*f.y+edge*(a.a+.004),z1=side*f.y+edge*(b.a+.004);
+   paint.quad(edge>0?[a.x,ca+.01,z0]:[b.x,cb+.01,z1],edge>0?[b.x,cb+.01,z1]:[a.x,ca+.01,z0],edge>0?[b.x,cb+.06,z1]:[a.x,ca+.06,z0],edge>0?[a.x,ca+.06,z0]:[b.x,cb+.06,z1],DARK);}
+  for(const hx of [1.6,.7,-.4,-1.5])metal.place(new T.CylinderGeometry(.07,.07,.02,14),ALU_DARK,hx,f.top+.025,side*f.y);
+  paint.ball(f.bow-.02,f.top+.015,side*f.y,.05,.045,.05,DARK,8);
+  metal.place(new T.TorusGeometry(.04,.012,5,10),ALU_DARK,f.bow-.2,f.top+.06,side*f.y,0,Math.PI/2,0);
+  metal.box(-.2,f.top+.035,side*f.y,.16,.03,.05,ALU_DARK);
  }
  // Float struts (N-struts) and the two spreader bars between the floats.
  for(const side of [1,-1]){
@@ -134,7 +156,7 @@ function build(scene){
  const ailerons=[1,-1].map(side=>hinge(te,wy,0,k=>k.add(panel(T,{x0:te,c:flapC,z0:side*3.15,z1:side*(span-.02),y:wy,t:.1}),WHITE),WHITE));
  const elevator=hinge(-4.47,tl.at[2]+.02,0,k=>{for(const s of [1,-1])k.add(panel(T,{x0:-4.47,c:.42,z0:s*.08,z1:s*1.5,y:tl.at[2]+.02,t:.08,taper:.8}),WHITE);});
  const rudder=hinge(-4.55,0,0,k=>{k.add(panel(T,{x0:-4.55,c:.45,z0:.5,z1:1.85,y:0,t:.08,vertical:true,taper:.85}),WHITE);k.add(panel(T,{x0:-4.548,c:.454,z0:1.55,z1:1.852,y:0,t:.082,vertical:true}),RED);});
- const waterRudders=[1,-1].map(side=>hinge(f.rudder.x-.1,P.keel(c,f.rudder.x).z+.18,-side*f.y,k=>{k.box(f.rudder.x-.2,P.keel(c,f.rudder.x).z+.02,-side*f.y,.2,.2,.015,ALU_DARK);},ALU_DARK,{metalness:.5}));
+ const waterRudders=[1,-1].map(side=>hinge(f.rudder.x-.1,P.keel(c,f.rudder.x).z+.18,-side*f.y,k=>{const kz=P.keel(c,f.rudder.x).z;k.box(f.rudder.x-.13,kz-.06,-side*f.y,.22,.2,.012,ALU_DARK);k.rod([f.rudder.x-.02,kz+.04,-side*f.y],[f.rudder.x+.1,kz+.17,-side*f.y],.012,ALU_DARK,5);},ALU_DARK,{metalness:.5}));
  // Propeller: two blades, and a pale disc that shows when it is a blur.
  const prop=new T.Group();prop.position.set(c.engine.prop.at[0],c.engine.prop.at[2],0);
  const blades=new Kit(T);for(const s of [1,-1]){blades.place(new T.BoxGeometry(.05,.92,.13),DARK,0,s*.5,0,0,0,s*.14);blades.box(-.001,s*.92,0,.052,.08,.132,'#d8c64a');}
