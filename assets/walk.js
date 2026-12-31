@@ -310,8 +310,10 @@
     frame(scene,s,dt,active,now=performance.now()){
       this.others.draw(scene,global.FriVindLobby?.fleet,dt);
       if(scene!==this.scene){this.scene=scene;this.fig=null;this.group=null;}
-      // Told to the physics, and by way of the controls to other players.
-      if(this.on)s.ashore=true;else if(s?.ashore){delete s.ashore;delete s.foot;}
+      // Told to the physics, and by way of the controls to other players. `s` is
+      // the boat as drawn; the state itself may be replaced by the host's picture.
+      const boats=[s,this.state].filter(Boolean);
+      for(const boat of boats)if(this.on)boat.ashore=true;else if(boat.ashore){delete boat.ashore;delete boat.foot;}
       if(!this.on){
         // Whether one can get ashore is looked at a few times a second.
         if(now-this.checked<250)return;this.checked=now;
@@ -331,7 +333,7 @@
         const h=this.hop;h.k=Math.min(1,h.k+dt/(h.ashore?2.3:2));
         if(h.k>=1){this.hop=null;if(!h.ashore){this.reset();this.api.toast('Du er om bord igen',2.5);return;}}
         // He faces the quay on the way out, and keeps facing it on the way down.
-        this.face=this.climbing().face;
+        if(this.hop)this.face=this.climbing().face;
       }else{
         const down=name=>[...this.down].some(code=>MOVES[code]===name),run=this.running||[...this.down].some(code=>SHIFT.has(code)),speed=run?RUN:WALK;
         let on=down('on')-down('back'),left=down('left')-down('right');const length=Math.hypot(on,left)||1;on/=length;left/=length;
@@ -350,7 +352,8 @@
       this.pace+=(pace-this.pace)*(1-Math.exp(-dt*9));
       this.draw(scene,s,dt);this.show();
       // On the way over the side others only see the helm gone.
-      if(this.hop)delete s.foot;else s.foot=told(this.at,this.face,this.pace,this.step);
+      const foot=this.hop?null:told(this.at,this.face,this.pace,this.step);
+      for(const boat of boats)if(foot)boat.foot=foot;else delete boat.foot;
     }
     // Where he is this instant, also on the way over the side.
     place(){

@@ -116,3 +116,26 @@ test('the boat weighs less while the helm is ashore', () => {
     assert.equal(sim.profiles.get({ boatId: id }).mass, all.mass);
   }
 });
+
+test('every boat sails on without an invalid number while the helm is ashore', () => {
+  const sim = require('../assets/simulation/node.js').createSimulation();
+  const env = { speed: 8, direction: 200, gusts: .2, waveHeight: .4, shelter: false };
+  const bad = (v, at = '', d = 0) => typeof v === 'number' ? Number.isFinite(v) ? null : at
+    : v && typeof v === 'object' && d < 5 ? Object.keys(v).map(k => bad(v[k], at + '.' + k, d + 1)).find(Boolean) ?? null : null;
+  for (const { id } of sim.profiles.ALL) {
+    const all = sim.profiles.get(id), left = sim.profiles.get({ boatId: id, ashore: true });
+    assert.ok(left.mass > 0 && left.mass <= all.mass && left.crewMass > 0, id);
+    const s = sim.createBoat(id, { x: 0, y: -16000, theta: 0, vx: 0, vy: 0 }, env);
+    const sail = seconds => { for (let i = 0; i < seconds / sim.fixedDt; i++) sim.stepBoat(s, { steer: 0, trim: 0, motor: { throttle: 0 } }, env, sim.fixedDt); };
+    sail(1);
+    for (const ashore of [true, false]) {
+      s.ashore = ashore;
+      const heel = s.heel, rate = s.heelRate;
+      sail(sim.fixedDt);
+      // No jolt in the step where the weight leaves or comes back.
+      assert.ok(Math.abs(s.heel - heel) < .05 && Math.abs(s.heelRate - rate) < 2, `${id} jolts: ${s.heel - heel} ${s.heelRate - rate}`);
+      sail(2);
+      assert.equal(bad(s), null, id);
+    }
+  }
+});

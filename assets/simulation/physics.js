@@ -1494,7 +1494,10 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  // A sailor in the water or climbing the hull pushes on the sea, not on the
  // boat. Their weight still counts, but their movement gives it no speed.
  const own=configFor(s),adrift=own.sailboard||s.crewSwim>.02&&own.crewSlipAngle;
- const previous=adrift?null:s.massMotion,oldCg=adrift?cg:previous?.cg??s.hydro?.cg??cg;
+ // The helm gone ashore or back aboard moves the centre of mass at once. Nothing
+ // moved across the boat, so it is no movement and no momentum.
+ const switched=!s.massMotion?.ashore!==!s.ashore;
+ const previous=adrift||switched?null:s.massMotion,oldCg=adrift||switched?cg:previous?.cg??s.hydro?.cg??cg;
  const rate={x:(cg.x-oldCg.x)/dt,y:(cg.y-oldCg.y)/dt,z:(cg.z-oldCg.z)/dt};
  const axis=axes(s.theta),oldOffset=bodyOffset(s,oldCg),oldDrift=bodyOffset(s,previous?.rate??{x:0,y:0,z:0});
  const velocity=pointMotion(s,oldOffset,axis);
@@ -1566,7 +1569,7 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  s.vx=endVelocity.x-nextVelocity.x-nextDrift.f*nextAxis.fx-nextDrift.r*nextAxis.rx;
  s.vy=endVelocity.y-nextVelocity.y-nextDrift.f*nextAxis.fy-nextDrift.r*nextAxis.ry;
  s.heaveVelocity=endVelocity.z-nextVelocity.z-nextDrift.up;
- s.massMotion={cg,rate,inertia,internalMomentum:internal};
+ s.massMotion={cg,rate,inertia,internalMomentum:internal,...s.ashore&&{ashore:true}};
 }
 const hullCache=new Map();
 function hullSamples(model){

@@ -28,7 +28,7 @@ const point = (q, s, d) => ({ x: q.a.x + q.ux * s + q.nx * d, y: q.a.y + q.uy * 
 async function moorInFaaborg(page, url, boat, options = {}) {
   await page.goto(url);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await page.evaluate(id => { const pick = document.getElementById('introBoat'); pick.value = id; pick.onchange(); }, boat);
+  await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="' + id + '"]').click(); }, boat);
   await page.click('#startButton', { force: true });
   await page.waitForTimeout(800);
   const quays = await page.evaluate(findQuays, 34);
