@@ -182,7 +182,8 @@ function moles(){
   const built=[];
   for(const port of g.SeaChart?.ports||[]){
     const {cx=0,cy=0}=port;
-    for(const [,,path] of port.docks||[])for(let i=1;i<path.length;i++)built.push([...path[i-1],...path[i]]);
+    // A bathing jetty off the map stands among the groynes and takes none away.
+    for(const [,,path,,,,mapped] of port.docks||[])if(!mapped)for(let i=1;i<path.length;i++)built.push([...path[i-1],...path[i]]);
     for(const [x,y] of [...port.boats||[],...port.piles||[]])built.push([cx+x,cy+y,cx+x,cy+y]);
   }
   const own=(x,y)=>harbourAt(x,y)||built.some(([a,b,u,v])=>{

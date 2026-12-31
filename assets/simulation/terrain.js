@@ -363,6 +363,8 @@ for(const edge of g.SailingSlipway?.edges()||[])addEdge(...edge);
 // and the piles of the jetties, which stand a hand above the planks. The
 // harbours are drawn from the same list.
 const moorings=new Map(),mooringGrid=new Map();
+// The height of a jetty's planks: a floating one lies low on the water.
+const jettyDeck=floating=>floating?.55:1.04;
 for(const port of g.SeaChart?.ports||[]){
  const list=[],{cx,cy,deck=1.3}=port,found=ISLANDS.find(i=>i.id===sample(cx,cy).island),island=found?.whole||found,open=island?.open||[];
  let area=0,bollard=4;const edges=[],berths=[port.ferryBerth,port.carBerth].filter(b=>Number.isFinite(b?.quayX));
@@ -405,11 +407,11 @@ for(const port of g.SeaChart?.ports||[]){
   if(!own)list.push(own={x:best.x,y:best.y,height:apron?1.32:deck+.34,angle:best.angle,what:'bollard'});
   own[tag]=side;
  }
- for(const [,stone,path,width=.85,closed] of port.docks||[])if(!stone)for(let i=1;i<path.length;i++){
+ for(const [,stone,path,width=.85,closed,floating] of port.docks||[])if(!stone)for(let i=1;i<path.length;i++){
   const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len;
   if(len<.3)continue;
   // A platform has its piles along the rim, a jetty along both sides.
-  for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);list.push({x:a+(u-a)*k/n-q*s,y:b+(v-b)*k/n+q*c,height:1.20,angle:Math.atan2(v-b,u-a),what:'pile'});}
+  for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);list.push({x:a+(u-a)*k/n-q*s,y:b+(v-b)*k/n+q*c,height:jettyDeck(floating)+(floating?.08:.16),angle:Math.atan2(v-b,u-a),what:floating?'cleat':'pile'});}
  }
  const slip=g.SailingSlipway;
  if(slip&&Math.hypot(slip.x-cx,slip.y-cy)<port.radius)for(const [u,v] of slip.cleats)list.push({...slip.world(u,v),height:slip.jetty.deck+.10,angle:slip.bearing,what:'cleat'});
@@ -443,6 +445,6 @@ function docksNear(x,y){
 }
 // Every hull meets a quay with circles at least this wide.
 const dockRadius=c=>clamp(.19*c.beam,.26,.88);
-g.SailingWorld={surveyedDepth:(x,y)=>SURVEY?surveyedDepth(x,y):null,shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,reberth,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,floorAt,seabedDepth};
+g.SailingWorld={jettyDeck,surveyedDepth:(x,y)=>SURVEY?surveyedDepth(x,y):null,shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,reberth,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,floorAt,seabedDepth};
 
 });

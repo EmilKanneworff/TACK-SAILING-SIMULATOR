@@ -5,6 +5,7 @@
 // The fourth is the quarter-scale chart with seamarks and the small island
 // ports: git show 02b297b:assets/sea-chart.js > quarter-chart.js
 // Run extract-avernako.cjs afterwards: it redraws Avernakø Havn in the new chart.
+// Then extract-jetties.cjs, which adds the jetties these extracts do not reach.
 // Rewrites the shore inside the 1:1 zones of assets/archipelago.js and all
 // of assets/sea-chart.js. Running it twice gives the same files.
 const fs=require('node:fs'),path=require('node:path');

@@ -386,7 +386,7 @@
   };
   let lettered=0;
   for(const dock of port.docks||[]){
-   const [,stone,path,width=stone?1.45:.85,closed]=dock;
+   const [,stone,path,width=stone?1.45:.85,closed,floating]=dock;
    if(closed)continue;
    for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b);if(len<1)continue;
@@ -399,13 +399,14 @@
    }
    if(stone||path.length<2)continue;
    const total=path.reduce((sum,p,i)=>i?sum+Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1]):0,0);
-   if(total<15)continue;
+   if(total<15||floating&&total<25)continue;
    // Ladder and buoy at an end that stands free in the water: not one that
    // runs ashore, onto a mole or into another jetty. The deeper one is chosen.
    const ends=[[path[0],path[1]],[path[path.length-1],path[path.length-2]]].sort((p,q)=>W.heightAt(...p[0])-W.heightAt(...q[0]));
    const free=([[x,y],[u,v]])=>{const d=Math.hypot(x-u,y-v)||1,px=x+(x-u)/d*.5,py=y+(y-v)/d*.5;
     return W.heightAt(px,py)<-.3&&clear(px,py,false,dock)>.3&&clear(px,py,true)>1;};
-   const outer=ends.find(free);
+   // A floating deck is too low for a ladder, a buoy stand and a board.
+   const outer=floating?null:ends.find(free);
    if(outer){
     const [[ex,ey],[fx,fy]]=outer,back=Math.hypot(ex-fx,ey-fy),ox=(ex-fx)/back,oy=(ey-fy)/back,turn=Math.atan2(oy,ox);
     // p metres out from the end of the jetty, q metres to the side of its middle.
@@ -416,7 +417,7 @@
     for(const [h,q,w,hh] of [[1.98,0,.44,.11],[1.55,0,.44,.11],[1.55,-.17,.11,.54],[1.55,.17,.11,.54]])end(-.29,width/2-.3+q,h,.08,hh,w,'#d8461f');
    }
    // The board stands where the other end leaves the shore, if it does.
-   const root=ends.find(e=>e!==outer&&!free(e));
+   const root=floating?null:ends.find(e=>e!==outer&&!free(e));
    if(root){
     const [[rx,ry],[sx,sy]]=root,near=Math.hypot(sx-rx,sy-ry),ix=(sx-rx)/near,iy=(sy-ry)/near,x=rx+ix*1.2,y=ry+iy*1.2,turn=Math.atan2(iy,ix);
     if(W.shownHeight(x,y)<1&&clear(x,y,true)>0){
@@ -432,7 +433,8 @@
      const q=side*(width/2-.16),x=a+c*m-s*q,y=b+s*m+c*q;
      // None where the planks run ashore, over a mole or across another jetty.
      if(W.shownHeight(x,y)>.9||clear(x,y,true)<0||clear(x,y,false,dock)<0)continue;
-     box(x,y,1.04,.12,.08,.09,Math.atan2(v-b,u-a),'#2c3032');box(x,y,1.11,.34,.05,.07,Math.atan2(v-b,u-a),'#2c3032');
+     const top=W.jettyDeck(floating);
+     box(x,y,top,.12,.08,.09,Math.atan2(v-b,u-a),'#2c3032');box(x,y,top+.07,.34,.05,.07,Math.atan2(v-b,u-a),'#2c3032');
     }
    }
   }

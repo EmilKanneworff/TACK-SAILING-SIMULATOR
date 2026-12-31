@@ -38,7 +38,7 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
     const { cx = 0, cy = 0, deck } = port, one = port.scale === 1;
     // The bridges over the canal in Faaborg, the deck in short lengths.
     for (const [a, b, u, v, half, low, high] of canal.TackCanal?.bars[port.id] || []) span('bridge', [cx + a, cy + b], [cx + u, cy + v], half, low, high);
-    for (const [, stone, line, width = stone ? 1.45 : .85, closed] of port.docks) for (let i = 1; i < line.length; i++) {
+    for (const [, stone, line, width = stone ? 1.45 : .85, closed, floating] of port.docks) for (let i = 1; i < line.length; i++) {
       const [a, b] = line[i - 1], [u, v] = line[i], len = Math.hypot(u - a, v - b), c = (u - a) / len, s = (v - b) / len;
       if (len < (one ? .3 : .1)) continue;
       if (!one) {
@@ -53,6 +53,7 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
         continue;
       }
       if (stone) { span('mole', [a, b], [u, v], width / 2 + 1.8, -2, 1.35, { longer: 1.2, spread: 0, narrow: (width / 2 + 1.1) / 3.35, ends: 0 }); continue; }
+      if (floating) { span('pier', [a, b], [u, v], width / 2, -.2, .55); continue; }
       if (closed) { span('platform', [a, b], [u, v], .15, .72, 1.08, { longer: .3 }); }
       else span('pier', [a, b], [u, v], width / 2, .78, 1.04);
       const n = Math.max(1, Math.round(len / 4));

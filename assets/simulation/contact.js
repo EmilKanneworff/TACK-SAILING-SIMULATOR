@@ -99,7 +99,7 @@ function build(){
  const hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
  for(const port of chart.ports){
   const {cx=0,cy=0,deck=1}=port,whole=port.scale===1,town=port.radius>200;
-  for(const [id,stone,path,width=stone?1.45:.85,closed] of port.docks){
+  for(const [id,stone,path,width=stone?1.45:.85,closed,floating] of port.docks){
    for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b);if(len<(whole?.3:.1))continue;
     const c=(u-a)/len,s=(v-b)/len,open={openA:i>1&&straight(path[i-2],path[i-1],path[i]),openB:i+1<path.length&&straight(path[i-1],path[i],path[i+1])};
@@ -115,6 +115,8 @@ function build(){
     // A mound of stones: 1.8 m wider at two metres down than its waterline, and
     // .7 m to each side on top.
     if(stone){heap(1.35,(width/2+1.1)/3.35,(out,low,high)=>bar(id,'mole','stone',a,b,u,v,.7+out,low,high,{longer:1.2,rests:true,...open}));continue;}
+    // A floating jetty is one low body in the water, without posts.
+    if(floating){bar(id,'pier','timber',a,b,u,v,width/2,-.2,world().jettyDeck(true),open);continue;}
     // A deck that goes all the way round has a beam along its edge.
     if(closed)bar(id,'pier','timber',a,b,u,v,width/2,.72,1.08,{longer:width,...open});
     else bar(id,'pier','timber',a,b,u,v,width/2,.78,1.04,open);
