@@ -35,6 +35,7 @@ og `pad` (rund hynde eller sokkel med kantsnor, billigere end `soft`). Billigere
 Store slugere, man let overser: løse tovender i `deck-life.js` (brug 3 sider) og et skrog delt jævnt på tværs (færre trin, tættest ved kanten).
 Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens runde inspektionslem), `winch` og `raceCrew(scene,person,{seated})`: hjelm, redningsvest,
 handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
+Til både med forrude findes `wiper(kit,akse,bladEnde1,bladEnde2,farve)`: en vinduesvisker, der ligger på glasset.
 
 ## Sådan tilføjer du en båd
 
