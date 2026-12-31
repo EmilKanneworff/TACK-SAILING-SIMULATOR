@@ -35,6 +35,9 @@ function config(){
   shape:stations.map(x=>[x/length,Math.max(.02,LINES.side.z(x))/half]),
   // Hull, deck, cuddy and fuel; the V6 and its drive in the box under the aft
   // sofa; the screen, pods and upholstery; and the driver.
+  // An inboard V6 with its leg: her engine's weight follows the outboards'
+  // table too, as the closest figures there are.
+  engine:{hp:220,kg:390,x:-2.60,y:.10},
   hullMass:1150,hullCGX:-.10,hullCGY:.05,equipmentMass:440,equipmentCGX:-2.30,rigMass:130,mastX:.20,rigCGY:.90,crewMass:85,
   helmInitialFraction:.45,helmGrowthSeconds:.38,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.15,mastTop:1.8,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.4,boomLength:.3,sailLuff:.5,sailCPChord:.1,sailCPHeight:1.5,

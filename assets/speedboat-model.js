@@ -290,11 +290,11 @@
     k.place(new T.CylinderGeometry(.06,.065,.30,14),DRIVE,-.38,-.52,0,0,0,Math.PI/2);
     soft(k,-.36,-.66,0,.16,.16,.025,DRIVE,{r:.01});
     k.place(new T.ConeGeometry(.06,.10,14),DRIVE,-.56,-.52,0,0,0,Math.PI/2);
-    steer.add(k.build(paint));
+    const lower=k.build(paint);steer.add(lower);
     for(let i=0;i<3;i++){const a=i*Math.PI*2/3;pk.place(new T.BoxGeometry(.05,.17,.012),'#b8c0c2',0,Math.cos(a)*.10,Math.sin(a)*.10,a,0,.45);}
     propeller.add(pk.build(steel));propeller.position.set(-.53,-.52,0);steer.add(propeller);
     scene.hull.add(tilt);tilt.name='speedboat-drive';
-    return {tilt,steer,propeller,spin:0};
+    return {tilt,steer,propeller,spin:0,parts:{leg:[lower],propeller}};
   }
   function wheel(scene,paint){
     const T=scene.T,Kit=global.SailingBoatDetails.Kit,k=new Kit(T);
@@ -351,6 +351,7 @@
     const trim=m.trim||0;f.trim=dt?mix(f.trim??trim,trim,1-Math.exp(-dt/.18)):trim;
     const e=f.engine,own=m.engines?.[0]||{},rpm=Math.abs(own.rpm||0),way=(own.gear||0)<0?-1:1;
     global.TackShake.outboard('speedboat',s,e,0,f.trim,rpm);e.steer.rotation.y=s.rudder||0;
+    global.TackCraftKit.sizeEngine(scene.T,c,e,e.parts);
     const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37):turns*dt)*Math.PI*2*way)%(Math.PI*2);e.propeller.rotation.x=e.spin;
     f.wheel.lever.rotation.z=-global.TackShake.notch(own.order??m.order??0,own.gear||0)*.62+.12;
     for(const lamp of f.lamps)lamp.visible=!!m.lights;

@@ -25,6 +25,9 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
+En båd med påhængsmotor (eller drev) har `engine:{hp,kg,x,y}` på sit kort: Motorkraft bestemmer så motorens vægt
+(`engined` i boats.js, højst 20 % af bådens vægt ekstra, eller `carries` på kortet; tegnes højst som 600 hk). Modellen kalder `TackCraftKit.sizeEngine` i `update`, så den
+også ses (`head`, `leg`, `badge`, `propeller`).
 Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
 Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
 Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, højden i `wakes.js`, grøn flade og hvid kam i `hull-water.js`).

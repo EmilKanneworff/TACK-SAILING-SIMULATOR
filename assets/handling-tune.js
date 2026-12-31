@@ -12,7 +12,10 @@ const comma=x=>x.toFixed(2).replace('.',',');
 function show(id){
   for(const key in NAMES){const value=clean(saved[id]?.[key]??1,key);inputs[key].input.value=value;inputs[key].text.textContent=comma(value);inputs[key].input.disabled=online;inputs[key].row.hidden=!rows(id).includes(key);}
 }
-function apply(id){const tuning=global.SailingPowerboat.tuning;tuning[id]=online?undefined:saved[id];}
+// In a shared session no boat keeps a setting, so every engine there weighs and
+// looks as standard.
+function apply(id){const tuning=global.SailingPowerboat.tuning;if(!online)tuning[id]=saved[id];}
+function forget(){const tuning=global.SailingPowerboat.tuning;for(const key in tuning)delete tuning[key];}
 function build(panel){
   const doc=panel.ownerDocument,el=(tag,text)=>{const node=doc.createElement(tag);if(text)node.textContent=text;return node;};
   box=el('section');box.id='handlingTune';box.setAttribute('aria-label','Motor og styring');box.style.cssText='display:grid;gap:4px;margin:6px 0 10px;font-size:12px';
@@ -43,6 +46,8 @@ function frame(id,shared){
   const has=rows(id).length>0,panel=global.document.getElementById('telemetryPanel');
   if(id===shown&&!!shared===online)return;
   shown=id;online=!!shared;
+  // Also when the boat sailed now has no sliders: others' boats are drawn too.
+  if(online)forget();
   if(!box&&has&&panel)build(panel);
   if(box){box.hidden=!has;box.style.display=has?'grid':'none';if(has)show(id);}
   if(has)apply(id);

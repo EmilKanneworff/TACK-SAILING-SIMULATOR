@@ -155,6 +155,7 @@ function rib(load){
   shape:stations.map(x=>[x/length,x>4.45?Math.max(.02,Math.sqrt(Math.max(0,.0729-(x-4.45)**2)))/half:Math.min(half,RIB.tube.z(x)+RIB.tube.radius(x))/half]),
   // Two engines of about 270 kg hang on the transom. Full load is three
   // people, their gear and a filled tank.
+  engine:{hp:300,kg:270,x:-4.70,y:.42},
   hullMass:1105+(full?325:0),hullCGX:-.50,hullCGY:full?.06:-.02,equipmentMass:560,equipmentCGX:-4.62,rigMass:225,mastX:-1.25,rigCGY:.95,crewMass:85,
   helmInitialFraction:H.helmInitialFraction,helmGrowthSeconds:H.helmGrowthSeconds,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.2,mastTop:2.3,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.6,boomLength:.3,sailLuff:.6,sailCPChord:.1,sailCPHeight:1.8,
@@ -285,6 +286,7 @@ function gummi(){
   shape:stations.map(x=>[x/length,Math.max(.02,Math.min(half,GUMMI.tube.z(x)+GUMMI.tube.radius(x)))/half]),
   // 48 kg of boat and 22 kg of aluminium floor, a 45 kg engine with 12 kg of
   // fuel on the transom, and the one at the tiller.
+  engine:{hp:20,kg:45,x:-1.65,y:.30},
   hullMass:70,hullCGX:-.15,hullCGY:.04,equipmentMass:57,equipmentCGX:-1.55,rigMass:3,mastX:0,rigCGY:.3,crewMass:85,
   helmInitialFraction:.5,helmGrowthSeconds:.30,helmSpeedReference:6,helmMinimumFraction:.08,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.05,mastTop:1.1,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:.8,boomLength:.2,sailLuff:.3,sailCPChord:.05,sailCPHeight:.9,
