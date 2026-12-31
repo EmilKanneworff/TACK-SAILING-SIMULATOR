@@ -395,17 +395,19 @@ function hull(s,c,a,env,dt,hydro){
  // bow. It goes with the thrust, and only with the engine driven hard, over half
  // its revs: cruising it is not there, it is gone when the throttle is shut, and
  // there is none going astern. With the stern already deep it draws no further,
- // and leaning into a turn she gets little of it.
+ // and leaning or swinging into a turn she gets little of it: it is the start
+ // straight ahead, not a hard turn with the throttle open.
  // The strength is set by film of real boats, not measured on a hull.
  if(k.suck&&speed>=0){
   const revs=m.engines.reduce((n,e)=>n+e.rpm,0)/m.engines.length/c.propulsion.limit;
-  const pull=k.suck*Math.max(0,m.thrust||0)*smooth(.55,.8,revs)*hump(fn,k.suckTo??k.humpTo)*(1-smooth(13*D,20*D,s.pitch))*(1-smooth(.15,.45,Math.abs(s.heel)));
+  const pull=k.suck*Math.max(0,m.thrust||0)*smooth(.55,.8,revs)*hump(fn,k.suckTo??k.humpTo)*(1-smooth(13*D,20*D,s.pitch))*(1-smooth(.15,.45,Math.abs(s.heel)))*(1-smooth(4*D,12*D,Math.abs(s.omega||0)));
   out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
  }
  // Backing, a propeller throws its wash forward under the stern, where it runs
  // fast and the pressure drops: the stern digs in although the thrust, below the
  // centre of weight, would lift it. How hard is judged, not measured.
- if(k.dig&&m.thrust<0){
+ // Only when she is put astern: one engine backing in a hard turn is not that.
+ if(k.dig&&m.thrust<0&&(m.order??m.throttle??0)<0){
   const pull=-k.dig*m.thrust;
   out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
  }
