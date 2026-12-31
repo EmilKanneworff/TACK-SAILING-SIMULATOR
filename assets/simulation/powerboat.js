@@ -166,6 +166,7 @@ const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:1
 // Boats with sails of their own get a third slider: how hard the sails drive
 // her. Only the push ahead grows, not the heel, so she sails faster upright.
 const sailable=c=>c.kind==='dinghy'||c.kind==='keelboat',sailOf=c=>sailable(c)?tuned(c,'sail'):1;
+const powerOf=c=>tuned(c,'power');
 const pullOf=c=>(c.handling?.power??1)*tuned(c,'power');
 // A bigger engine is matched to its propeller: with k times the power the
 // propeller turns the cube root of k faster, as with a taller gear or more
@@ -431,5 +432,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={weightShifts,TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
+root.SailingPowerboat={weightShifts,TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,powerOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
 });

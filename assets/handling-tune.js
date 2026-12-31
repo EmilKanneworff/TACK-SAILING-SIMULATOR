@@ -12,7 +12,9 @@ const comma=x=>x.toFixed(2).replace('.',',');
 function show(id){
   for(const key in NAMES){const value=clean(saved[id]?.[key]??1,key);inputs[key].input.value=value;inputs[key].text.textContent=comma(value);inputs[key].input.disabled=online;inputs[key].row.hidden=!rows(id).includes(key);}
 }
-function apply(id){const tuning=global.SailingPowerboat.tuning;tuning[id]=online?undefined:saved[id];}
+// In a shared session no boat keeps a setting, so every engine there weighs and
+// looks as standard.
+function apply(id){const tuning=global.SailingPowerboat.tuning;if(online)for(const key in tuning)delete tuning[key];else tuning[id]=saved[id];}
 function build(panel){
   const doc=panel.ownerDocument,el=(tag,text)=>{const node=doc.createElement(tag);if(text)node.textContent=text;return node;};
   box=el('section');box.id='handlingTune';box.setAttribute('aria-label','Motor og styring');box.style.cssText='display:grid;gap:4px;margin:6px 0 10px;font-size:12px';

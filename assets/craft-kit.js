@@ -388,6 +388,35 @@
     const old=person.rig.mesh,rig=new global.SailingCrewRig(T,old.material,seated,limbs);
     rig.mesh.castShadow=rig.mesh.receiveShadow=true;old.parent.add(rig.mesh);old.parent.remove(old);person.rig=rig;
   };
+  /* An engine drawn to the size of the player's Motorkraft. `parts` of the
+     engine: head (cowl), leg (the lower unit), and what rides on each: badge and
+     outlets with the head, propeller with the leg. The head grows about its
+     fore lower corner, so that it keeps clear of the transom; the leg grows
+     about the pivot, and less downwards, as the shaft is made for the transom.
+     Twins never grow into each other: `apart` is how far they hang apart. */
+  global.TackCraftKit.sizeEngine=(T,model,engine,{head=[],badge=null,outlets=[],leg=[],propeller=null,apart=Infinity}={})=>{
+    const B=global.SailingBoats,k=global.SailingPowerboat.powerOf(model);
+    if(engine.sizedTo===k||!model.engine)return;
+    engine.sizedTo=k;
+    const size=B.engineSize(model,k),all=[...head,badge,...outlets,...leg,propeller].filter(Boolean);
+    for(const o of all)o.userData.drawn??={position:o.position.clone(),scale:o.scale.clone()};
+    const at={x:-Infinity,y:Infinity,wide:0};
+    for(const o of head){o.geometry.computeBoundingBox();const {min,max}=o.geometry.boundingBox,d=o.userData.drawn;
+      at.x=Math.max(at.x,max.x*d.scale.x+d.position.x);at.y=Math.min(at.y,min.y*d.scale.y+d.position.y);at.wide=Math.max(at.wide,(max.z-min.z)*d.scale.z);}
+    const room=at.wide?Math.max(1,.98*apart/at.wide):Infinity;
+    const grow=(o,x,y,sx,sy,sz)=>{const d=o.userData.drawn;
+      o.position.set(x+(d.position.x-x)*sx,y+(d.position.y-y)*sy,d.position.z*sz);o.scale.set(d.scale.x*sx,d.scale.y*sy,d.scale.z*sz);};
+    for(const o of [...head,badge,...outlets].filter(Boolean))grow(o,at.x,at.y,size,size,Math.min(size,room));
+    for(const o of [...leg,propeller].filter(Boolean))grow(o,0,0,size,1+(size-1)*.35,Math.min(size,room));
+    // The figures on the cowl say what hangs there.
+    if(badge){
+      const d=badge.userData.drawn;d.map??=badge.material.map;
+      if(badge.material.map!==d.map){badge.material.map.dispose();badge.material.map=d.map;}
+      if(Math.abs(k-1)>.005){const {width,height}=badge.geometry.parameters,fresh=global.SailingBoatDetails.badge(T,Math.round(model.engine.hp*k)+' hk',width,height);
+        badge.material.map=fresh.material.map;fresh.geometry.dispose();fresh.material.dispose();}
+      badge.material.needsUpdate=true;
+    }
+  };
   // A windscreen wiper lying on the glass: its pivot, the arm to the middle of
   // the blade, and the blade from one end to the other in front of a rubber.
   global.TackCraftKit.wiper=(kit,pivot,a,b,color,rubber='#14181a')=>{

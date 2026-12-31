@@ -285,7 +285,7 @@
     tilt.name='rib-engine-'+(side<0?'port':'starboard');
     // Where cooling water leaves her; exhaust-spray.js draws it while she runs.
     const jet=new T.Object3D();jet.position.set(X-.33,.16,side*.17);steer.add(jet);
-    return {tilt,steer,propeller,jet,side,spin:side*.7};
+    return {tilt,steer,propeller,jet,side,spin:side*.7,parts:{head:[parts[0]],leg:[parts[1]],badge,outlets:[jet],propeller}};
   }
 
   function build(scene){
@@ -348,6 +348,7 @@
     for(const [i,e] of f.engines.entries()){
       const own=m.engines?.[i]||{},rpm=Math.abs(own.rpm||0),way=(own.gear||0)<0?-1:1;
       e.steer.rotation.y=s.rudder||0;shake(s,e,i,f.trim,rpm);
+      global.TackCraftKit.sizeEngine(scene.T,c,e,{...e.parts,apart:2*ENGINE.z});
       // Fast blades are a blur: turn them by an odd share of a turn each picture.
       const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37+i):turns*dt)*Math.PI*2*way*(i?1:-1))%(Math.PI*2);e.propeller.rotation.x=e.spin;
       f.levers[i].rotation.z=-global.TackShake.notch(own.order??m.order??0,own.gear||0)*.62+.12;

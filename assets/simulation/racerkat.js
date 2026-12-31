@@ -36,6 +36,7 @@ function config(){
   shortName:'Racerkat 40',kind:'motor',hullType:'catamaran',ignition:'outboard',keyRocks:true,vee:true,length,referenceWaterline:11.2,beam,hullBeam:HULL_BEAM,hullOffsets:[-HULLS,HULLS],hullDepth:1.25,deckY:DECK,tunnelRoof:TUNNEL_ROOF,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,LINES.side.z(x))/(HULL_BEAM/2)]),
   // Hull, deck and a filled tank; two outboards of some 320 kg on the transoms.
+  engine:{hp:500,kg:320,x:-6.75,y:.60},
   hullMass:2900,hullCGX:-.90,hullCGY:.12,equipmentMass:680,equipmentCGX:-6.3,rigMass:100,mastX:-1.0,rigCGY:.9,crewMass:85,
   helmInitialFraction:.3,helmGrowthSeconds:.45,helmSpeedReference:14,helmMinimumFraction:.02,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.7,
   sailArea:.1,mastTop:1.4,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.2,boomLength:.3,sailLuff:.4,sailCPChord:.1,sailCPHeight:1.2,
