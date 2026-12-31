@@ -131,6 +131,7 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - `data/husfabrik/beskyttet.json` laves af scriptet: huse målt eller bygget i hånden røres ikke.
 - Aflæsning: nogle huse er sløret i skråfotos; spring dem over. Alt, en aflæsning må nævne (fx hver tagform), skal kunne bygges uden flere oplysninger; `tests/house-details.test.js` prøver det.
 - Nøglen til Dataforsyningen ligger uden for repoet og må aldrig skrives ud eller i git.
+- Ingen huse må svæve, være gravet ned eller dele grund: `node --test tests/houses-ground.test.js`. Ny by = en linje i `AREAS`. Kør `scripts/record-town.cjs` efter ændrede huse i Faaborg (træerne flytter med).
 - Test: `node --test tests/house-factory.test.js`. Mål billeder pr. sekund og tegnekald før og efter.
 - Fabrikken dækker kun første kort.
 
