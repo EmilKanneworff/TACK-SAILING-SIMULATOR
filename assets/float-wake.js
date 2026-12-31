@@ -60,7 +60,7 @@ function among(water,floats){
   if(!floats)return water;
   return {actors:new Map([...water.actors,['floats',floats.fx]]),pathAt:(path,time)=>water.pathAt(path,time)};
 }
-// Off until the owner says yes (31 Dec): "Fælles kølvand på pontonerne: ja, men ikke live før mit ja".
-// Set on to true to turn it on.
-root.TackFloatWake={show,among,on:false};
+// On since the owner's yes (31 Dec): "Fælles kølvand på pontonerne: må det gå live?: Ja, live".
+// Set on to false to turn it off.
+root.TackFloatWake={show,among,on:true};
 })(globalThis);
