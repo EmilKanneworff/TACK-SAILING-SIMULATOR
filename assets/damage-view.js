@@ -226,11 +226,34 @@ function tear(model,pick,throwAt,most=28){
 }
 
 // ---- People jumping clear ----------------------------------------------------
+// A person standing, 1.8 m, built as the guests aboard are (one merged mesh
+// with its colours in it), in a life vest. The arms are their own, hung from
+// the shoulder, so that they can be thrown out and swim.
+const CLOTHES={top:['#3d5873','#5b6b4a','#7d4a3c','#c8685a','#4f8f8c'],legs:['#2e343b','#31465a','#3a4046'],hair:['#4a3423','#a9672f','#33261c','#8a8378']};
 function person(T){
- const g=new T.Group(),mat=c=>new T.MeshLambertMaterial({color:c}),add=(geo,m,x,y,z)=>{const o=new T.Mesh(own(geo),m);o.position.set(x,y,z);g.add(o);return o;};
- const vest=mat('#e8641c'),skin=mat('#d8a582'),dark=mat('#1d2b3a');
- add(new T.CylinderGeometry(.2,.17,.55,8),vest,0,1.12,0);add(new T.SphereGeometry(.13,10,8),skin,0,1.55,0);
- for(const s of [-1,1]){add(new T.CylinderGeometry(.075,.06,.85,6),dark,0,.43,s*.11);const arm=add(new T.CylinderGeometry(.05,.04,.6,6),vest,0,1.15,s*.3);arm.rotation.x=-s*.5;g.userData['arm'+s]=arm;}
+ const Kit=global.SailingBoatDetails?.Kit,pick=a=>a[Math.random()*a.length|0],top=pick(CLOTHES.top),legs=pick(CLOTHES.legs),hair=pick(CLOTHES.hair);
+ const SKIN='#d7a27e',VEST='#e8642c',DARK='#20262c',g=new T.Group();
+ const paint=()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.85,envMapIntensity:.2});
+ const made=kit=>{const m=kit.build(paint());own(m.geometry);return m;};
+ if(!Kit){const m=new T.Mesh(own(new T.CylinderGeometry(.2,.17,1.7,8)),new T.MeshLambertMaterial({color:VEST}));m.position.y=.85;g.add(m);}
+ else{
+  const k=new Kit(T);
+  for(const z of [-.1,.1]){k.rod([0,.06,z],[.01,.5,z*1.05],.065,legs,7,.06);k.ball(.01,.5,z*1.05,.062,.062,.062,legs,7);k.rod([.01,.5,z*1.05],[0,.9,z*.9],.08,legs,7,.07);k.ball(.06,.03,z,.13,.05,.055,DARK,7);}
+  k.ball(0,.95,0,.13,.12,.17,legs,9);k.ball(0,1.13,0,.12,.17,.155,top,9);
+  // The vest over the chest and back, its collar behind the neck.
+  k.ball(.035,1.3,0,.15,.2,.2,VEST,10);k.ball(-.035,1.32,0,.13,.19,.19,VEST,10);k.ball(-.06,1.47,0,.06,.07,.12,VEST,8);
+  k.rod([.15,1.2,-.14],[.15,1.2,.14],.014,'#22282c');k.ball(.01,1.44,-.2,.07,.07,.06,top,7);k.ball(.01,1.44,.2,.07,.07,.06,top,7);
+  k.rod([.01,1.48,0],[.02,1.58,0],.045,SKIN);
+  k.ball(.02,1.66,0,.09,.115,.08,SKIN,12);k.ball(.11,1.655,0,.018,.022,.014,SKIN,6);
+  for(const z of [-.03,.03])k.ball(.102,1.68,z,.008,.01,.01,DARK,5);
+  k.ball(-.002,1.705,0,.095,.094,.09,hair,12);
+  g.add(made(k));
+ }
+ for(const s of [-1,1]){
+  const arm=new T.Group();arm.position.set(.01,1.44,s*.21);
+  if(Kit){const k=new Kit(T);k.rod([0,0,0],[0,-.29,s*.03],.05,top,7,.043);k.ball(0,-.29,s*.03,.043,.043,.043,top,6);k.rod([0,-.29,s*.03],[.04,-.55,s*.03],.041,top,7,.031);k.ball(.04,-.58,s*.03,.038,.035,.03,SKIN,6);arm.add(made(k));}
+  arm.rotation.x=-s*.5;g.add(arm);g.userData['arm'+s]=arm;
+ }
  return g;
 }
 // They go the way she was going, about 0.8 of her speed in metres (2-12 m),
