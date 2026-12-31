@@ -79,7 +79,8 @@ Bygget efter en typisk tosædet højvinget skoleflyver på pontoner: 750 kg, 110
 - **Marsvin** (porpoising) vokser, når næsens vinkel er uden for planingsbåndet 2-8°. Svingningen er 1,4 Hz.
 - **Vandror** går selv op over 7 m/s; G løfter og sænker dem.
 - **Vejrhane:** halen og sidefladen drejer næsen op i vinden ved lav fart. På Let holder flyet kursen, når man ikke styrer.
-- **Blankt vand** (bølger under 5 cm og vind under 1,5 m/s) holder bedre fast på pontonerne og giver længere startløb.
+- **Blankt vand** (bølger under 5 cm og vind under 1,5 m/s) holder bedre fast på pontonerne og giver længere startløb. Instrumenterne advarer under 60 m, for på blankt vand er højden svær at se. Sender spillet ikke vejret med, aflæser flyet selv bølgerne omkring sig og vinden.
+- **Sprøjt:** slør og dråber fra pontonerne, mest over puklen, mens flyet pløjer, og propellen blæser det bagud ved fuld gas og lav fart.
 - **Landing** bedømmes ud fra synkehastigheden ved første berøring: blød, fast, hård eller havari. Næsen for lavt ved fart graver pontonerne ned, og flyet havarerer.
 - **Havari:** kæntring, kolbøtte, vingespids eller propel i vandet, for hård landing, land eller kaj ramt med mere end 6 m/s, og næsen ind i land.
 - **Start i spillet:** `create(world, {place:true})` sætter flyet på åbent vand, mindst et vingespænd fra land, med 500 m fri bane så tæt op mod vinden som muligt.
