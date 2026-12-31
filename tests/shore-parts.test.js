@@ -61,3 +61,16 @@ test('a keelboat stops before a flat boat, and neither gets through',()=>{
   }
   assert.ok(nearest.yacht>nearest.rib);
 });
+
+test('a beach and a promenade follow the water\'s edge wherever they are drawn',()=>{
+  const [bank]=contact.banks(port).filter(q=>q.len>40),from=[bank.ax,bank.ay],to=[bank.bx,bank.by];
+  const edge=parts.edge(from,to,5);
+  assert.ok(edge.length>5);
+  for(const p of edge){assert.ok(W.heightAt(p.x,p.y)>0,'dry');assert.ok(W.heightAt(p.x+p.nx*.6,p.y+p.ny*.6)<=.02,'water just outside');}
+  const made=parts.layout({id:'new',docks:[],shore:{beaches:[{from,to,boats:4,huts:20,flags:[.5]}],promenades:[{from,to}]}});
+  for(const kind of ['round','stone','boat','part'])assert.ok(made[kind].length,kind);
+  for(const p of made.boat)assert.ok(W.heightAt(p.x,p.y)>0,'boats lie ashore');
+  const [x,y]=from;
+  assert.ok(parts.near({id:'new',shore:{beaches:[{from,to}]}},x,y));
+  assert.ok(!parts.near({id:'new',shore:{beaches:[{from,to}]}},x+2000,y));
+});
