@@ -280,6 +280,7 @@ const CARDS={
   gear:['anchor','engine','berth'],
   // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
   anchor:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24,windlass:'hands'},
+  line:[6e4,900],
   mark:250
  },
  hobie16:{

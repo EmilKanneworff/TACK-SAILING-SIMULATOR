@@ -326,7 +326,15 @@
     if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
    }
   }
-  return {update,landmarks,villages,cylinders,tops,near};
+  // A moored boat has changed places: her harbour's boats are made again.
+  function refresh(port){
+   for(const {group,parts,port:at} of landmarks){
+    const built=at===port&&parts[0];if(!built?.middleMesh)continue;
+    group.remove(built.middleMesh);built.middleMesh.geometry.dispose();built.middleMesh=undefined;
+   }
+   lastX=Infinity;
+  }
+  return {update,refresh,landmarks,villages,cylinders,tops,near};
  }
  g.TackHarbours={draw,makeScene};
 })(globalThis);

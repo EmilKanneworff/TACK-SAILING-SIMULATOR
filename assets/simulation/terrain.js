@@ -335,15 +335,22 @@ function addEdge(id,x,y,u,v,half,what=id){
     dockGrid.get(k).push(edge);
    }
 }
+function mooredEdge({cx,cy},[x,y,bearing,length,kind]){
+  // Ships are slimmer for their length than yachts.
+  const a=bearing*Math.PI/180,half=length*(kind===2||kind>3?.11:.15),reach=length/2-half,c=Math.cos(a)*reach,d=Math.sin(a)*reach;
+  return ['moored',cx+x-c,cy+y-d,cx+x+c,cy+y+d,half];
+}
+// One moored boat is gone and another lies somewhere else (sleepers.js).
+function reberth(port,was,now){
+  const [,x,y]=mooredEdge(port,was);
+  for(const list of dockGrid.values()){const i=list.findIndex(e=>e.id==='moored'&&e.x===x&&e.y===y);if(i>=0)list.splice(i,1);}
+  addEdge(...mooredEdge(port,now));
+}
 for(const harbour of g.SeaChart?.ports||[]){
  for(const [id,stone,path,width=stone?1.45:.85] of harbour.docks)for(let i=1;i<path.length;i++)
   addEdge(id,...path[i-1],...path[i],width/2,stone?'mole':'pier');
+ for(const row of harbour.boats||[])addEdge(...mooredEdge(harbour,row));
  const {cx,cy}=harbour;
- for(const [x,y,bearing,length,kind] of harbour.boats||[]){
-  // Ships are slimmer for their length than yachts.
-  const a=bearing*Math.PI/180,half=length*(kind===2||kind>3?.11:.15),reach=length/2-half,c=Math.cos(a)*reach,d=Math.sin(a)*reach;
-  addEdge('moored',cx+x-c,cy+y-d,cx+x+c,cy+y+d,half);
- }
  for(const [x,y] of harbour.piles||[])addEdge('pile',cx+x-.06,cy+y,cx+x+.06,cy+y,.12);
 }
 // The timber on a quay stands .21 m out from the wall.
@@ -436,6 +443,6 @@ function docksNear(x,y){
 }
 // Every hull meets a quay with circles at least this wide.
 const dockRadius=c=>clamp(.19*c.beam,.26,.88);
-g.SailingWorld={surveyedDepth:(x,y)=>SURVEY?surveyedDepth(x,y):null,shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,floorAt,seabedDepth};
+g.SailingWorld={surveyedDepth:(x,y)=>SURVEY?surveyedDepth(x,y):null,shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,reberth,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,floorAt,seabedDepth};
 
 });

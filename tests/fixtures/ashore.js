@@ -69,4 +69,35 @@ async function walkTo(page, to, near = .9, run = false) {
   throw new Error('Never got there: ' + JSON.stringify({ to, at: await place(page) }));
 }
 
-module.exports = { moorInFaaborg, walkTo, place, findQuays };
+// Runs in the page. The way on foot from where he stands to the nearest boat
+// asleep that he can reach: points to walk through, and the boat.
+function findWay(wanted) {
+  const town = SailingTown, walk = SAILING_GAME.walker.walk, at = SAILING_GAME.walker.at, STEP = .25;
+  const boats = TackWalk.asleep(TackSleepers, town.port, SailingBoats).filter(b => !wanted || b.id === wanted), key = (i, j) => i + ',' + j;
+  const toGo = (x, y) => Math.min(...boats.map(b => Math.hypot(b.x - x, b.y - y)));
+  // A star, its open points in buckets of a metre.
+  const from = new Map([[key(0, 0), null]]), open = [], push = (i, j, gone) => {
+    const f = Math.floor(gone + 1.5 * toGo(at.x + i * STEP, at.y + j * STEP));
+    (open[f] ||= []).push([i, j, gone]);
+    return f;
+  };
+  push(0, 0, 0);
+  for (let f = 0, n = 0; f < open.length && n < 3e6;) {
+    if (!open[f]?.length) { f++; continue; }
+    const [i, j, gone] = open[f].pop(), x = at.x + i * STEP, y = at.y + j * STEP; n++;
+    const boat = boats.find(b => TackWalk.hullGap(b, x, y) < TackWalk.REACH - .5);
+    if (boat) {
+      const way = [];
+      for (let k = key(i, j); k; k = from.get(k)) { const [a, b] = k.split(',').map(Number); way.unshift({ x: at.x + a * STEP, y: at.y + b * STEP }); }
+      return { id: boat.id, name: SailingBoats.get(boat.id).name, x: boat.x, y: boat.y, theta: boat.theta, far: gone, way: way.filter((_, k) => k % 6 === 5 || k === way.length - 1) };
+    }
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = key(i + a, j + b);
+      if (from.has(k) || walk.stand(at.x + (i + a) * STEP, at.y + (j + b) * STEP) === null) continue;
+      from.set(k, key(i, j)); f = Math.min(f, push(i + a, j + b, gone + STEP));
+    }
+  }
+  return null;
+}
+
+module.exports = { moorInFaaborg, walkTo, place, findQuays, findWay };

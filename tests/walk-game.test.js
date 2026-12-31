@@ -2,7 +2,7 @@
 // metres along the quay and back, aboard again, cast off and away.
 const { test, expect } = require('@playwright/test');
 const { spawn } = require('node:child_process');
-const { moorInFaaborg, walkTo, place } = require('./fixtures/ashore');
+const { moorInFaaborg, walkTo, place, findWay } = require('./fixtures/ashore');
 const { introOption } = require('../scripts/browser-setup.cjs');
 test.use({ viewport: { width: 1280, height: 720 }, launchOptions: { executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-unsafe-swiftshader', '--use-angle=metal'] } });
 
@@ -87,6 +87,55 @@ for (const boat of ['rib', 'dinghy']) test(boat + ': ashore, along the quay, bac
   } else await page.evaluate(() => { const s = SAILING_GAME.state; TackGear.order('berth', false); });
   await page.waitForFunction(() => !SAILING_GAME.state.gear.berth, null, { timeout: 30000 });
   await page.waitForFunction(([x, y]) => Math.hypot(SAILING_GAME.state.x - x, SAILING_GAME.state.y - y) > 1, [moored.x, moored.y], { timeout: 45000 });
+  expect(errors).toEqual([]);
+});
+
+// Into another boat: from his own to one asleep, which becomes his.
+test('aboard a sleeping boat: she is his, his own is left, and he casts off and away', async ({ page }) => {
+  test.setTimeout(900000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.stack || e.message));
+  await moorInFaaborg(page, 'http://127.0.0.1:' + PORT, 'rib');
+  const old = await page.evaluate(() => ({ x: SAILING_GAME.state.x, y: SAILING_GAME.state.y }));
+  await page.keyboard.press('KeyH');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('body')).toHaveClass(/on-foot/);
+  await page.waitForTimeout(2800);
+  // A sailing boat at the far jetty, some hundred metres round the harbour. The
+  // most of the way is walked by the walker's own steps, the last by the keys.
+  const found = await page.evaluate(findWay, 'folkboat');
+  expect(found).toBeTruthy();
+  const rest = await page.evaluate(way => {
+    const w = SAILING_GAME.walker;
+    for (const to of way.slice(0, -6)) for (let i = 0; i < 100 && Math.hypot(to.x - w.at.x, to.y - w.at.y) > .3; i++) {
+      const far = Math.hypot(to.x - w.at.x, to.y - w.at.y), step = Math.min(.1, far);
+      w.at = w.walk.move(w.at, (to.x - w.at.x) / far * step, (to.y - w.at.y) / far * step, SAILING_GAME.state.tow);
+    }
+    const end = way.at(-7);
+    return { off: Math.hypot(end.x - w.at.x, end.y - w.at.y), way: way.slice(-6) };
+  }, found.way);
+  expect(rest.off).toBeLessThan(.7);
+  for (const to of rest.way) await walkTo(page, to, .7);
+  await expect(page.locator('#walkPanel .walk-act')).toContainText('Gå om bord i ' + found.name);
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('body')).not.toHaveClass(/on-foot/, { timeout: 60000 });
+  await page.waitForFunction(id => SAILING_GAME.state.boatId === id, found.id);
+  await page.waitForTimeout(3000);
+  const now = await page.evaluate(([old, found]) => {
+    const s = SAILING_GAME.state, list = TackSleepers.of(SailingTown.port);
+    return { moved: Math.hypot(s.x - found.x, s.y - found.y), turned: Math.abs(Math.atan2(Math.sin(s.theta - found.theta), Math.cos(s.theta - found.theta))),
+      phase: s.gear.berth.phase, left: list.filter(b => b.id === 'rib' && Math.hypot(b.x - old.x, b.y - old.y) < .5).length,
+      double: list.filter(b => Math.hypot(b.x - s.x, b.y - s.y) < 1.5).length };
+  }, [old, found]);
+  expect(now.moved).toBeLessThan(1);
+  expect(now.turned).toBeLessThan(.25);
+  expect(now).toMatchObject({ phase: 'fast', left: 1, double: 0 });
+  await page.evaluate(() => TackGear.order('berth', false));
+  await page.waitForFunction(() => !SAILING_GAME.state.gear.berth, null, { timeout: 60000 });
+  // Under way: by the engine if she has one, else by her sails.
+  // Under way by her sails: the sheet is hauled in.
+  await page.evaluate(() => { const i = document.getElementById('sheetControl'); i.value = '70'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(([x, y]) => Math.hypot(SAILING_GAME.state.x - x, SAILING_GAME.state.y - y) > 2, [found.x, found.y], { timeout: 120000 });
   expect(errors).toEqual([]);
 });
 

@@ -240,6 +240,8 @@ const onRevetment=(x,y)=>{const [a,b,u,v]=[-171,-26,-105,-80.5],d=Math.hypot(u-a
 // The upright sides of the quays, end to end. A heap of stones is none.
 function walls(){if(!shapes)build();return shapes.filter(q=>q.form===2&&q.id==='quay');}
 function shapesNear(x,y){if(!shapes)build();return cells.get(key(cell(x),cell(y)))||NONE;}
+// After a moored boat has changed places everything is laid out afresh.
+function rebuild(){shapes=null;cells.clear();}
 
 // ---- The car by the ramp -----------------------------------------------------
 // Her own pickup, as upright pieces that go with it: the tray, the cab and the
@@ -1537,7 +1539,7 @@ function overSide(s,side,spots){
 }
 // How far a place is inside something that stands still, or nothing.
 const solidAt=(x,y,z)=>{const hit=nearestSolid({near:shapesNear(x,y)},{x,y,z},0,0);return hit&&{...hit};};
-root.SailingContact={sense,aside,wade,overSide,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,walls,recordOf,formOf,barsOf,MATTER,SKIN,BED,
+root.SailingContact={sense,aside,wade,overSide,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,rebuild,walls,recordOf,formOf,barsOf,MATTER,SKIN,BED,
  // For the picture of the shapes: everything the next steps push with.
  trace(on){traced=on?[]:null;return traced;},load:(s,c)=>{const b=load(makeBody(),s,c,{x:s.x,y:s.y,heave:s.heave||0,theta:s.theta,heel:s.heel||0,pitch:s.pitch||0});b.bars=barsOf(s,c,recordOf(s)).slice();extents(b);return b;},slice};
 if(root.SailingWorld)root.SailingWorld.contact=sense;

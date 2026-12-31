@@ -695,6 +695,26 @@ function berthOrder(s,c,g,env,order,dt){
   if(target&&gapTo(s,point,target)<reach)b.lines.push({from:point,...(cleat?{cleat:{x,y:c.deckY+cleat.rise+.05,z:b.side*(rail-.17)}}:{}),to:{x:target.x,y:target.y,height:target.height},rest:gapTo(s,point,target),breast:next<2,tension:0});
  }
 }
+// A boat that someone else made fast, taken over as she lies (walk.js): a line
+// from each corner, to the quay or jetty where one is at hand, else to the water,
+// where her piles or chain are. The crew leaves her where she is until cast off.
+// False for a boat that carries no lines: she just lies there.
+function holdFast(s){
+ const c=config(s),P=root.SailPhysics,lines=[];let side=1;
+ if(!has(c,'berth'))return false;
+ for(const [k,[end,out]] of [[0,[.42,1]],[1,[-.42,-1]],[2,[.42,-1]],[3,[-.42,1]]]){
+  const cleat=c.cleats?.[k%2],x=cleat?.x??end*c.length,rail=(c.hullOffsets?.at(-1)??0)+root.SailingBoats.sideBeamAt(c,x);
+  const from={x,y:c.deckY+(cleat?.rise??0)+.04,z:out*rail},p=P.bodyPoint(s,from),q=P.bodyPoint(s,{x:x+Math.sign(end)*1.4,y:from.y,z:out*(rail+1.4)});
+  let to={x:q.x,y:q.y,height:.1},near=2;
+  for(const e of world().docksNear?.(q.x,q.y)||[]){
+   const t=clamp(((q.x-e.x)*e.dx+(q.y-e.y)*e.dy)/e.len2,0,1),u=e.x+e.dx*t,v=e.y+e.dy*t,d=Math.hypot(u-q.x,v-q.y)-e.half;
+   if(d<near&&(u-p.x)*(q.x-p.x)+(v-p.y)*(q.y-p.y)>0){near=d;to={x:u,y:v,height:e.what==='mole'?1.35:1.05};side=out;}
+  }
+  lines.push({from,...(cleat?{cleat:{x,y:c.deckY+cleat.rise+.05,z:out*(rail-.17)}}:{}),to,rest:gapTo(s,from,to)+PLAY*c.length,tension:0});
+ }
+ (s.gear||={}).berth={phase:'fast',held:true,name:portName(s.x,s.y),side,time:BERTH_SECONDS,made:LINE_ORDER.length,lines};
+ return true;
+}
 // How far from her middle the quay is when she lies along it: against fenders
 // that give a little, or against the hull itself.
 function berthOff(c,g){
@@ -726,6 +746,8 @@ function berthLoad(s,c,g,env,frame,dt,pull){
  const b=g.berth;if(!b)return;
  const dock=b.off==null?nearestDock(s,c):null;
  if(b.lines.some(l=>gapTo(s,l.from,l.to)>l.rest+c.length+15)){delete g.berth;return;}
+ // Lines that were made fast for her are left as they are.
+ if(b.held){for(const l of b.lines)l.tension=tether(s,c,frame,l.from,l.to,l.rest,pull);return;}
  // Where along the quay she stops is settled with the last line.
  if(b.phase==='taking'&&dock?.edge&&!(b.place&&b.made===LINE_ORDER.length))b.place=berthPlace(s,c,g,dock,b.place);
  // Alongside is a hand from the place where the quay or the fenders keep her, or
@@ -1018,6 +1040,6 @@ function read(s,env){
   ballast:g.ballast??0,surf:g.surf??0,wedge:g.wedge??0
  };
 }
-root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
+root.SailingGear={holdFast,list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
  boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledBag,furledShape,fend,fendOff,fenderForce,fenderPlaces,knock,FENDER,MARK,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
 });

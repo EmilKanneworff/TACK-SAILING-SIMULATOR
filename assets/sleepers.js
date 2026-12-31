@@ -97,7 +97,17 @@ install_();
 // The sleeping boats of a harbour in world measure, for drawing and boarding.
 function of(port){
  const [ox,oy]=origin(port);
- return (port.boats||[]).filter(b=>b[5]).map(([x,y,bearing,length,,id])=>({id,x:ox+x,y:oy+y,theta:bearing*PI/180,length,beam:boats.get(id).beam}));
+ return (port.boats||[]).filter(b=>b[5]).map(row=>{const [x,y,bearing,length,,id]=row;return {id,row,x:ox+x,y:oy+y,theta:bearing*PI/180,length,beam:boats.get(id).beam};});
+}
+// One sleeper is taken away, and the boat left behind lies asleep where she is.
+// The new row takes the old one's place in the list, so that no other boat in the
+// harbour changes its paint. What runs into moored boats is told of it.
+function swap(port,row,left){
+ const i=(port.boats||[]).indexOf(row);if(i<0||!row[5])return false;
+ const [ox,oy]=origin(port),next=[left.x-ox,left.y-oy,left.theta*180/PI,...rowFor(boats.get(left.id))];
+ port.boats[i]=next;
+ g.SailingWorld?.reberth?.(port,row,next);g.SailingContact?.rebuild?.();
+ return true;
 }
 // Her simple likeness, from her own measures. `out` is the harbour's writer,
 // `at(u,v,h)` a point of hers in the scene.
@@ -157,5 +167,5 @@ function draw(out,at,id,seed){
   out.face([at(L*.08,B*.16,deck+up),at(L*.08,-B*.16,deck+up),at(L*.04,-B*.14,deck+up*1.45),at(L*.04,B*.14,deck+up*1.45)],'#35464e');
  }
 }
-g.TackSleepers={of,draw};
+g.TackSleepers={of,swap,draw};
 });
