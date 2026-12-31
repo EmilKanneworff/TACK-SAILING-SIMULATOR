@@ -142,8 +142,8 @@ function build(scene){
  const disc=new T.Mesh(new T.CircleGeometry(c.engine.prop.radius,40),new T.MeshBasicMaterial({color:'#c9cdcf',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}));
  disc.rotation.y=Math.PI/2;prop.add(disc);group.add(prop);
  group.traverse(o=>{if(o.isMesh&&o!==disc&&o!==glassMesh)o.castShadow=o.receiveShadow=true;});
- const wake=makeWake(scene);
- return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,wake,spray:makeSpray(scene),shell:shellMesh,inside:insideMesh,glass:glassMesh};
+ const wake=makeWake(scene),sheets=makeSheets(T,group,f);
+ return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,wake,spray:makeSpray(scene),shell:shellMesh,inside:insideMesh,glass:glassMesh,sheets};
 }
 
 function update(model,s,dt,mode){
@@ -163,15 +163,40 @@ function update(model,s,dt,mode){
 
 // White water: a short-lived cloud of drops thrown from the floats.
 function makeSpray(scene){
- const T=scene.T,n=360,pos=new Float32Array(n*3),vel=new Float32Array(n*3),life=new Float32Array(n);
+ const T=scene.T,n=640,pos=new Float32Array(n*3),vel=new Float32Array(n*3),life=new Float32Array(n);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));
  // Round, soft drops: a small radial texture, not the square points WebGL draws by itself.
  let map=null;const doc=global.document;if(doc){const c=doc.createElement('canvas');c.width=c.height=32;const g2=c.getContext('2d'),gr=g2.createRadialGradient(16,16,0,16,16,16);
   gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.45,'rgba(255,255,255,.75)');gr.addColorStop(1,'rgba(255,255,255,0)');g2.fillStyle=gr;g2.fillRect(0,0,32,32);map=new T.CanvasTexture(c);}
- const m=new T.PointsMaterial({color:'#f4f8fa',size:.22,map,transparent:true,opacity:.8,depthWrite:false,sizeAttenuation:true});
+ const m=new T.PointsMaterial({color:'#f4f8fa',size:.5,map,transparent:true,opacity:.85,depthWrite:false,sizeAttenuation:true});
  const points=new T.Points(g,m);points.frustumCulled=false;scene.scene.add(points);
  return {points,pos,vel,life,next:0,n,acc:0};
 }
+// The sheets of water the floats throw aside: a curved veil out and up from
+// each side of each float, from the bows while she plows and from the step
+// once she planes, as high and as white as the spray is heavy.
+function makeSheets(T,group,f){
+ const nu=9,nv=4,pos=[],uv=[],idx=[];
+ for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){pos.push(0,0,0);uv.push(i/(nu-1),j/(nv-1));}
+ for(let i=0;i<nu-1;i++)for(let j=0;j<nv-1;j++){const a=i*nv+j;idx.push(a,a+nv,a+1,a+1,a+nv,a+nv+1);}
+ const out=[];
+ for(const float of [1,-1])for(const side of [1,-1]){
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos.slice(),3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);
+  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{strength:{value:0},seed:{value:Math.random()*10}},
+   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'uniform float strength;uniform float seed;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){float body=sin(3.14159*vUv.x)*(1.-vUv.y)*(.55+.45*vUv.y);float n=h(floor(vUv*vec2(26.,9.))+seed);float a=strength*body*(.55+.45*n);if(a<.01)discard;gl_FragColor=vec4(.96,.98,1.,a*.85);}'});
+  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=3;mesh.visible=false;group.add(mesh);
+  out.push({mesh,float,side,mat:m});
+ }
+ return out;
+}
+function laySheet(sheet,f,{x0,length,width,height,waterY,strength,t}){
+ const p=sheet.mesh.geometry.attributes.position,zc=sheet.float*f.y+sheet.side*f.width*.5;
+ for(let i=0;i<9;i++)for(let j=0;j<4;j++){const u=i/8,v=j/3,k=(i*4+j)*3,wob=.06*Math.sin(t*9+i*1.7+j);
+  p.array[k]=x0-u*length;p.array[k+1]=waterY+v*height*(.35+.65*Math.sin(Math.PI*Math.min(1,u*1.3)))+wob;p.array[k+2]=zc+sheet.side*(u*width+v*height*.35);}
+ p.needsUpdate=true;sheet.mat.uniforms.strength.value=strength;sheet.mesh.visible=strength>.02;
+}
+
 // The floats' wake: two foam strips laid on the water behind them.
 function makeWake(scene){
  const T=scene.T,n=80,pos=new Float32Array(n*2*2*3),alpha=new Float32Array(n*2*2),idx=[];
@@ -194,12 +219,26 @@ function spray(scene,s,world,env,model){
  if(!s.crashed)sp.burst=false;
  // New drops where the floats meet the water, more with speed.
  const speed=Math.hypot(s.vx,s.vy);
- sp.acc+=s.spray*(speed>3?140:30)*dt;
- while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,x=mix(f.step-.2,f.bow-.6,Math.random()**1.5),p=A.pointWorld(s,[x,side*f.y,f.keel+.1]);
-  const fw=[Math.cos(A.angles(s.q).theta),Math.sin(A.angles(s.q).theta)],out=[-fw[1]*side,fw[0]*side],k=sp.next;
-  sp.pos[k*3]=p[0];sp.pos[k*3+1]=world.water(p[0],p[1],s.time)+.05;sp.pos[k*3+2]=-p[1];
-  const v=speed*(.12+Math.random()*.22),up=1.2+speed*.12*Math.random();
-  sp.vel[k*3]=s.vx*.4+out[0]*v;sp.vel[k*3+1]=up;sp.vel[k*3+2]=-(s.vy*.4+out[1]*v);sp.life[k]=.6+Math.random()*.6;sp.next=(k+1)%sp.n;}
+ const th=A.angles(s.q).theta,fw=[Math.cos(th),Math.sin(th)];
+ const drop=(x,y,vx,vy,up,life)=>{const k=sp.next;sp.pos[k*3]=x;sp.pos[k*3+1]=world.water(x,y,s.time)+.05;sp.pos[k*3+2]=-y;
+  sp.vel[k*3]=vx;sp.vel[k*3+1]=up;sp.vel[k*3+2]=-vy;sp.life[k]=life;sp.next=(k+1)%sp.n;};
+ // Sheets thrown out and up where the floats push the water aside: the bows
+ // while she plows, the step once she planes.
+ sp.acc+=s.spray*260*dt;
+ while(sp.acc>=1){sp.acc--;const side=Math.random()<.5?1:-1,bow=s.sprayFrom!=='trin';
+  const x=bow?mix(f.bow-1.6,f.bow-.5,Math.random()):mix(f.step-.4,f.step+.5,Math.random()),p=A.pointWorld(s,[x,side*(f.y+f.width*.45),f.keel+.15]);
+  const out=[-fw[1]*side,fw[0]*side],v=(bow?2.5+speed*.45:1.2+speed*.22)*(.6+Math.random()*.6),up=(bow?2.2+speed*.45:1+speed*.16)*(.5+Math.random()*.7);
+  drop(p[0],p[1],s.vx*.55+out[0]*v,s.vy*.55+out[1]*v,up,.5+Math.random()*.7);}
+ // The veils, in the model's own frame: x forward, y up; the water's height
+ // there from the sea under the bows.
+ if(model.sheets){const bow=s.sprayFrom!=='trin',xr=bow?f.bow-.9:f.step+.35,wp=A.pointWorld(s,[xr,0,f.keel]),wy=world.water(wp[0],wp[1],s.time)-s.z;
+  const k=s.spray||0,st=Math.min(1,k*1.3);
+  for(const sh of model.sheets)laySheet(sh,f,{x0:xr,length:bow?2+speed*.2:2.4+speed*.12,width:bow?.7+speed*.16:.4+speed*.07,height:bow?.4+speed*.17:.2+speed*.06,waterY:wy,strength:st*(bow?1:.7),t:s.time});}
+ // The propeller's blast tears spray off the water and blows it aft.
+ sp.pacc=(sp.pacc||0)+(s.propSpray||0)*120*dt;
+ while(sp.pacc>=1){sp.pacc--;const pr=c.engine.prop,a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*pr.radius*.9;
+  const p=A.pointWorld(s,[pr.at[0]-.3-Math.random()*1.5,Math.cos(a)*r,0]),w=8+Math.random()*7;
+  drop(p[0],p[1],s.vx-fw[0]*w+(Math.random()-.5)*2,s.vy-fw[1]*w+(Math.random()-.5)*2,.6+Math.random()*1.6,.35+Math.random()*.45);}
  for(let i=0;i<sp.n;i++){if(sp.life[i]<=0){sp.pos[i*3+1]=-999;continue;}sp.life[i]-=dt;sp.vel[i*3+1]-=9.81*dt;
   for(let k=0;k<3;k++)sp.pos[i*3+k]+=sp.vel[i*3+k]*dt;}
  sp.points.geometry.attributes.position.needsUpdate=true;

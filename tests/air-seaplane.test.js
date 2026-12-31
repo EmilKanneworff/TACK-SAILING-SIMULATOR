@@ -49,14 +49,16 @@ test('at idle she taxis slowly, below the handbook\'s 6-7 knots', () => {
 
 test('full power: she plows, gets over the hump onto the step and lifts off', () => {
   const w = calm(), s = started(w); s.notch = 1;
-  const seen = new Set(); let lift = null, x0 = s.x, maxPitchPlow = 0;
+  const seen = new Set(); let lift = null, x0 = s.x, maxPitchPlow = 0, plowSpray = 0, stepSpray = 0;
   run(s, w, 40, (h, _, t) => {
     seen.add(h.phase);
+    if (h.phase === 'pløjer') plowSpray = Math.max(plowSpray, s.spray); if (h.phase === 'på trinet') stepSpray = Math.max(stepSpray, s.spray);
     if (h.phase === 'pløjer') maxPitchPlow = Math.max(maxPitchPlow, h.pitch);
     if (!lift && h.height > 1) lift = { t, d: s.x - x0, v: h.airspeed };
     return { throttle: 1, pitch: h.airspeed > 21 && h.height < .5 ? -.6 : 0 };
   });
   for (const p of ['pløjer', 'på trinet', 'i luften']) assert.ok(seen.has(p), `went through ${p}: ${[...seen]}`);
+  assert.ok(plowSpray > .5 && stepSpray > .2, `spray plowing ${plowSpray.toFixed(2)}, on the step ${stepSpray.toFixed(2)}`);
   assert.ok(maxPitchPlow > 3.5 * D, `nose up while plowing ${(maxPitchPlow / D).toFixed(1)}°`);
   assert.ok(lift && lift.t > 7 && lift.t < 25, `lift-off after ${lift?.t?.toFixed(1)} s`);
   assert.ok(lift.d > 120 && lift.d < 420, `take-off run ${lift.d.toFixed(0)} m (handbook-type figure 237-358 m)`);
@@ -138,7 +140,7 @@ test('rough water and wild controls never break the numbers', () => {
     const s = started(w); let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 2 - 1;
     run(s, w, 60, () => ({ throttle: (rnd() + 1) / 2, pitch: rnd(), roll: rnd(), yaw: rnd() }), { difficulty: mode, waveHeight: .9 });
-    for (const v of [s.x, s.y, s.z, s.vx, s.vy, s.vz, ...s.q, ...s.w]) assert.ok(Number.isFinite(v), `${mode}: ${v}`);
+    for (const v of [s.x, s.y, s.z, s.vx, s.vy, s.vz, ...s.q, ...s.w, s.spray, s.propSpray, s.rpm, s.thrust, s.airspeed]) assert.ok(Number.isFinite(v), `${mode}: ${v}`);
     const h = P.hud(s, w);
     for (const k of ['speed', 'height', 'climb', 'pitch', 'roll', 'rpm']) assert.ok(Number.isFinite(h[k]), `${mode} hud ${k}`);
   }
