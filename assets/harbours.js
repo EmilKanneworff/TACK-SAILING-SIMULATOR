@@ -200,7 +200,7 @@
    const group=new T.Group();group.name=town.id;group.visible=false;scene.coast.add(group);
    const spots=town.houses.map(h=>[h[5],h[6]]),xs=spots.map(p=>p[0]),ys=spots.map(p=>p[1]);
    const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
-   return {town,group,x,y,radius:Math.max(...spots.map(p=>Math.hypot(p[0]-x,p[1]-y))),built:null,plain:town.houses.some(h=>g.HouseFactory?.[h[0]])};
+   return {town,group,x,y,radius:Math.max(...spots.map(p=>Math.hypot(p[0]-x,p[1]-y))),built:null,plain:town.houses.some(h=>g.HouseFactory?.[h[0]]||g.HouseDetails?.[h[0]])};
   });
   // Beacons ashore stand still: black posts with their topmarks.
   if(shoreMarks.length){
