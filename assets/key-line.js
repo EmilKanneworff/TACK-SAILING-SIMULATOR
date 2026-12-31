@@ -69,7 +69,7 @@
         return keys.length?{title:fold.querySelector('.gear-fold-top b')?.textContent||'',keys,back}:null;
       }
       // Under engine the sailing boat's keys are the engine's own.
-      if(c.model.kind!=='motor'&&c.command.engine!=null)return {title:c.model.oars?'Årer':'Motor',keys:[['Q E',c.model.oars?'Drej':'Bov'],...(this.groups?.letters()||[]).filter(([key])=>key!=='F'&&key!=='G')],back:['M, så 4','tilbage til sejl']};
+      if(c.model.kind!=='motor'&&c.command.engine!=null)return {title:c.model.oars?'Årer':'Motor',keys:[...(c.model.oars||global.SailingGear?.ENGINE?.[c.model.id]?.bow?[['Q E',c.model.oars?'Drej':'Bov']]:[]),...(this.groups?.letters()||[]).filter(([key])=>key!=='F'&&key!=='G')],back:['M, så 4','tilbage til sejl']};
       return null;
     }
     // The line is only written again when a key or a word has changed.

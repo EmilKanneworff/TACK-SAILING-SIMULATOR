@@ -160,6 +160,15 @@ test('keys give the same orders as the buttons', async ({ page }) => {
 });
 
 // Fenders, lines and anchor are wanted at once when one comes in under engine.
+// The 12 Metre has an engine but no bow thruster: no Bov dials, and Q and E stay the crew's.
+test('under engine the 12 Metre shows no bow thruster, as her engine has none', async ({ page }) => {
+  await sail(page, '12metre'); await openWater(page, { vx: 0 });
+  await engine(page); await page.clock.runFor(4000);
+  await expect(page.locator('#gearDials [data-dial=anchor]')).toBeVisible();
+  await expect(page.locator('#gearDials [data-dial=bowPort], #gearDials [data-dial=bowStarboard]')).toHaveCount(0);
+  expect(await page.evaluate(() => SAILING_GAME.state.gear.engine.order)).toBeGreaterThanOrEqual(0);
+});
+
 for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has the harbour at hand, and Q and E drive her bow thruster', async ({ page }) => {
   await sail(page, boat); await openWater(page, { vx: 0 });
   const dial = id => page.locator(`#gearDials [data-dial=${id}]`), heading = () => page.evaluate(() => SAILING_GAME.state.theta);
