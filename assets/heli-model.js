@@ -42,7 +42,7 @@ function build(scene){
  const py=-.27,torso=add(body,new T.CapsuleGeometry(.17,.36,4,8),suit,-.12,py,.02);torso.rotation.z=.18;
  const head=new T.Group();body.add(head);const addH=(g,m,x,y,z)=>add(head,g,m,x,y,z);
  addH(new T.SphereGeometry(.12,12,10),skin,-.08,py,.42);
- const hat=addH(body,new T.SphereGeometry(.135,12,8,0,Math.PI*2,0,Math.PI*.6),helmet,-.09,py,.45);
+ const hat=addH(new T.SphereGeometry(.135,12,8,0,Math.PI*2,0,Math.PI*.6),helmet,-.09,py,.45);
  for(const y of [py+.13,py-.13])addH(new T.SphereGeometry(.05,8,6),mat(DARK),-.08,y,.42);
  for(const y of [py+.17,py-.17]){const arm=add(body,new T.CapsuleGeometry(.05,.34,3,6),suit,.12,y,.05);arm.rotation.z=1.15;}
  const thigh=add(body,new T.CapsuleGeometry(.075,.34,3,6),suit,.2,py,-.28);thigh.rotation.z=Math.PI/2-.12;
