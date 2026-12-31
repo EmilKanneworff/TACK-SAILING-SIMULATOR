@@ -166,11 +166,16 @@ const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:1
 // Boats with sails of their own get a third slider: how hard the sails drive
 // her. Only the push ahead grows, not the heel, so she sails faster upright.
 const sailable=c=>c.kind==='dinghy'||c.kind==='keelboat',sailOf=c=>sailable(c)?tuned(c,'sail'):1;
-const pullOf=c=>(c.handling?.power??1)*tuned(c,'power');
+// The game takes a speed over 90 m/s for a broken number and puts her back, so
+// the player's extra power runs out well below that. Her own standard is not
+// touched at any speed.
+const FADE_FROM=60,FADE_TO=75;
+const powerOf=(c,way)=>{const k=tuned(c,'power');return k>1?mix(k,1,smooth(FADE_FROM,FADE_TO,Math.abs(way))):k;};
+const pullOf=(c,way=0)=>(c.handling?.power??1)*powerOf(c,way);
 // A bigger engine is matched to its propeller: with k times the power the
 // propeller turns the cube root of k faster, as with a taller gear or more
 // pitch, so it both pushes harder and screws itself on faster.
-const revsOf=c=>Math.cbrt(tuned(c,'power'));
+const revsOf=(c,way=0)=>Math.cbrt(powerOf(c,way));
 // Her own standard pushes harder with the same propeller, as set for her handling.
 const boostOf=c=>c.handling?.power??1;
 // More steering counts in full up to half speed and not at all at top speed,
@@ -232,7 +237,7 @@ function forces(s,c,a,wind,P,env,dt){
   // Near the surface, or tilted far out at speed, the propeller draws air.
   e.wet=smooth(-.12,.16,hit.depth)*(1-p.air*smooth(p.airFrom,p.airTo,m.trim/D-34*(hit.depth-.42))*smooth(9,18,u)*smooth(.1,.5,Math.abs(e.order)));
   if(s.ground?.depth<c.length)e.wet*=smooth(.04,.35,hit.depth+root.SailingContact.overBed(s,point));
-  const strength=pullOf(c),rev=revsOf(c),boost=boostOf(c),load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear*rev,u,e.wet,rev*rev);
+  const strength=pullOf(c,speed),rev=revsOf(c,speed),boost=boostOf(c),load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear*rev,u,e.wet,rev*rev);
   if(boost!==1){load.thrust*=boost;load.torque*=boost;
    load.wash=load.thrust>0?Math.sqrt(Math.max(0,u)**2+8*load.thrust/(c.waterDensity*PI*p.diameter**2))-Math.max(0,u):0;}
   // What the eye would say: the share of the disc below the surface, tilted as
