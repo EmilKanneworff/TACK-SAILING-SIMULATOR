@@ -122,6 +122,9 @@ Det, som kun ét sted har, står som data i `SHORE` i `assets/harbour-close.js`
 (to punkter: ral, tang, joller, skure, flag) og `promenades` (to punkter: pæle
 og gule pullerter). Strand og promenade finder selv vandkanten.
 
+Ringe og numre males kun på kajer: aldrig på en mole (stendæk) og aldrig nede i
+jorden (tests/quay-marks.test.js).
+
 ## Sådan får et område veje
 
 `assets/roads.js` lægger alle byers veje, fortov, kantsten og parkeringspladser i husenes mesh

@@ -437,14 +437,29 @@
    }
   }
   // On the quays, from the same list the boats moor to: an iron ring hanging
-  // on the face by each ring, and a number painted under each bollard.
+  // on the face by each ring, and a number painted under each bollard. Quays
+  // only: none on a mole (a stone dock) and none buried in the ground.
+  const moles=(port.docks||[]).filter(d=>d[1]);
+  const mole=(x,y)=>moles.some(([,,path,width=1.45,closed])=>{
+   let inside=false;
+   if(closed)for(let i=0,j=path.length-1;i<path.length;j=i++){const [a,b]=path[i],[u,v]=path[j];if((b>y)!==(v>y)&&x<(u-a)*(y-b)/(v-b)+a)inside=!inside;}
+   return inside||path.some(([u,v],i)=>{
+    if(!i)return false;
+    const [a,b]=path[i-1],dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+    return Math.hypot(x-a-dx*t,y-b-dy*t)<width/2+.8;
+   });
+  });
   let number=0;
   for(const m of W.mooringsOf?.(port.id)||[]){
    if(m.what!=='ring'&&m.what!=='bollard'||m.ferry||m.carFerry)continue;
    const nx=Math.sin(m.angle),ny=-Math.cos(m.angle),edge=m.what==='ring'?.16:.75;
    if(W.heightAt(m.x+nx*(edge+.7),m.y+ny*(edge+.7))>-.3)continue;
-   if(m.what==='ring')out.ring.push({x:m.x+nx*(edge+.06),y:m.y+ny*(edge+.06),h:m.height-.42,turn:Math.atan2(nx,-ny)});
-   else if(W.shownHeight(m.x+nx*(edge+.2)-ny*1.15,m.y+ny*(edge+.2)+nx*1.15)<m.height-1.1)write(String(++number),m.x+nx*(edge+.2)-ny*1.15,m.y+ny*(edge+.2)+nx*1.15,m.height-1.1,nx,ny,.07,'#f2efe4',45);
+   const ring=m.what==='ring',off=edge+(ring?.06:.2),along=ring?0:1.15,h=m.height-(ring?.42:1.1);
+   const x=m.x+nx*off-ny*along,y=m.y+ny*off+nx*along;
+   // Both ends of the ring or the number.
+   if([-.45,0,.45].some(u=>mole(x-ny*u,y+nx*u)||W.shownHeight(x-ny*u,y+nx*u)>h))continue;
+   if(ring)out.ring.push({x,y,h,turn:Math.atan2(nx,-ny)});
+   else write(String(++number),x,y,h,nx,ny,.07,'#f2efe4',45);
   }
   for(const [x,y,a,color,over] of own.boats||[]){
    const h=W.shownHeight(x,y);
