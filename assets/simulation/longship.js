@@ -47,7 +47,7 @@ function flood(s,c,env,dt){
 }
 
 const config=()=>({
- kind:'keelboat',shortName:'Langskibet',length:29.3,referenceWaterline:28.0,beam:3.8,hullDepth:1.65,deckY:.95,rocker:.55,chinePower:3.2,courseScale:6,
+ kind:'keelboat',shortName:'Langskibet',length:29.3,referenceWaterline:28.0,beam:3.8,hullDepth:1.65,hullLift:.121,deckY:.95,rocker:.55,chinePower:3.2,courseScale:6,
  // Long and lean, full only for a third of her length, with high fine ends.
  shape:[[-.50,.03],[-.46,.30],[-.38,.62],[-.24,.90],[-.08,1],[.08,1],[.24,.90],[.38,.62],[.46,.30],[.50,.03]],
  // Shell 8.5 t of oak, 6 t of stone ballast low down, oars, chests and gear,

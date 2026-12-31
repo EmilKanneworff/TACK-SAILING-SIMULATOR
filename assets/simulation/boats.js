@@ -75,6 +75,10 @@
  }
  function make(id,name,description,v){
   const p={...COMMON,id,name,label:name,description,...v};p.hullRigMass=p.hullMass+p.rigMass+p.equipmentMass+(p.ballastMass||0)+2*(p.armMass||0);p.mass=p.hullRigMass+p.crewMass;
+  // A lifted underside takes what sits in the shell with it: the weights, the
+  // ballast and the keel keep their places against the bottom, so only her
+  // height on the water changes and not her stability or her draught.
+  if(p.hullLift)for(const key of ['hullCGY','rigCGY','ballastY','keelTopY','keelBottomY'])if(p[key]!=null)p[key]+=p.hullLift;
   if(v.lines){
    // Every column of the table is faired by itself, at the same places.
    const fair=[1,2,3,4,5].map(k=>fairLine(v.lines.map(row=>[row[0],row[k]]),80));
@@ -210,7 +214,7 @@
    crewPoseRate:2.75,crewPoseAcceleration:16,crewPoseResponse:.10,
    crewPoseReturnRate:2.3,crewPoseReturnAcceleration:9,crewPoseReturnResponse:.13,
    crewSideRate:1.60,crewSideAcceleration:5.5,crewSideResponse:.18,
-   length:9.75,referenceWaterline:8.93,beam:3.10,hullDepth:1.05,deckY:.68,rocker:.18,chinePower:3.0,
+   length:9.75,referenceWaterline:8.93,beam:3.10,hullDepth:1.05,hullLift:.140,deckY:.68,rocker:.18,chinePower:3.0,
    planing:true,planingAreaFraction:.13,planingLiftSlope:1.1,planingMaxWeightFraction:.52,
    planingStrips:[[-.65,.28],[0,.44],[.65,.28]],
    shape:[[-.48,.88],[-.36,.98],[-.17,1],[.04,.95],[.24,.77],[.4,.41],[.515,.012]],
@@ -248,7 +252,7 @@
    crewPoseRate:1.95,crewPoseAcceleration:6.2,crewPoseResponse:.16,
    crewPoseReturnRate:1.95,crewPoseReturnAcceleration:6.2,crewPoseReturnResponse:.16,
    drawnCloth:true,
-   kind:'keelboat',length:13.1,referenceWaterline:12.5,beam:4.05,hullDepth:1.75,deckY:1.08,rocker:.32,chinePower:2.4,
+   kind:'keelboat',length:13.1,referenceWaterline:12.5,beam:4.05,hullDepth:1.75,hullLift:.083,deckY:1.08,rocker:.32,chinePower:2.4,
    shape:[[-.48,.69],[-.37,.91],[-.18,1],[.04,.985],[.22,.86],[.38,.53],[.51,.014]],
    // Shell at the centroid of its plan, engine and tanks under the cockpit:
    // she floats on her lines.
@@ -515,7 +519,8 @@ CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
  function sideBeamAt(model,x){const p=get(model),a=p.strake;if(!a)return halfBeamAt(p,x);const i=Math.max(1,a.findIndex(q=>q[0]>=x));return x>a[a.length-1][0]?0:mix(a[i-1][1],a[i][1],clamp((x-a[i-1][0])/(a[i][0]-a[i-1][0]),0,1));}
  function hullBottom(model,x,z){const p=get(model),w=halfBeamAt(p,x);if(w<=0)return p.deckY;if(p.vee)return root.PowerboatLines.bottom(p,x,z);const r=clamp(Math.abs(z)/w,0,1);
   if(p.lines){const keel=lineAt(p,x,3),rise=lineAt(p,x,5);return keel+(lineAt(p,x,2)-keel)*((1-rise)*Math.pow(r,lineAt(p,x,4))+rise*r);}
-  const u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));return p.deckY-depth*(1-Math.pow(r,p.chinePower));}
+  const u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));// hullLift raises the underside to where she floats on her painted waterline.
+  return Math.min(p.deckY,p.deckY-depth*(1-Math.pow(r,p.chinePower))+(p.hullLift||0));}
  // Top of the deck. A moulded deck has a sheer and is crowned to one radius;
  // the other decks are flat. Without z it is the edge outside the gunwale.
  function deckAt(model,x,z){
@@ -534,6 +539,13 @@ CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
    rudderRoot=hullBottom(p,p.hullSections[0][0],0);
   }
   if(p.id==='yacht'||p.id==='ferry')rudderRoot=hullBottom(p,p.rudderX,0);
+  // A rudder hung from the hull's own bottom follows a lifted underside by
+  // itself. Any other one is raised by as much, with its span as it was.
+  if(p.hullLift&&!(p.family==='laser'||p.id==='yacht'||p.id==='ferry')){
+   rudderRoot+=p.hullLift;p.rudderDepth-=p.hullLift;
+   if(p.rudderRootY!=null)p.rudderRootY=rudderRoot;
+   if(p.rudderY!=null)p.rudderY+=p.hullLift;
+  }
   if(p.family==='laser'||p.id==='yacht'||p.id==='ferry')p.rudderDepth=p.deckY-rudderRoot+p.rudderArea/(p.rudderChord*(1+taper)*.5);
   p.waterBlades={
    board:{x:p.daggerX,root:p.keelTopY??hullBottom(p,p.daggerX,0),tip:p.keelBottomY??-p.daggerDepth,chord:p.daggerChord,area:p.daggerArea,taper:.78},
