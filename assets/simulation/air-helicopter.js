@@ -161,7 +161,8 @@ function controls(s,input,ang,easy,dt,c){
  if(!easy){
   // The collective lever stays where it is put; the cyclic and pedals spring back.
   if(input.collective!=null)s.collective=clamp(input.collective,0,1);
-  else s.collective=clamp(s.collective+(input.collectiveUp||0)*.45*dt,0,1);
+  // From the keys the lever moves slowly enough to be set by a few per cent.
+  else s.collective=clamp(s.collective+(input.collectiveUp||0)*.22*dt,0,1);
   s.cyclic[0]=ramp(s.cyclic[0],clamp(input.pitch||0,-1,1),3);s.cyclic[1]=ramp(s.cyclic[1],clamp(input.roll||0,-1,1),3);
   // Right pedal (yaw +1) takes pitch off the tail rotor, and the torque turns her right.
   s.pedal=ramp(s.pedal,.2-clamp(input.yaw||0,-1,1)*.8,3);
@@ -177,13 +178,13 @@ function controls(s,input,ang,easy,dt,c){
  // climb asked eases off, so the lever is not pulled until the revolutions sag.
  const spare=1-smooth(.8,.97,s.load||0),hover=hoverCollective(s,c);
  let wantVz=up>0?up*e.climb*Math.max(.15,spare):up*sink;
- // Over water Easy stops a metre above it and warns: skids are no floats. Held
- // down on past the warning she is let settle in, and then she is lost.
+ // Over water Easy stops a metre above it and warns: skids are no floats. On
+ // Easy she never settles in (owner, 31 Dec: Easy is to be easy).
  const floor=e.waterFloor??1;
  if(s.overWater&&!s.onGround&&up<0&&!s.dunk){
   if(s.agl<floor+.6){if(!s.warned){s.warned=true;s.events.push('vandvarsel');}s.dunkHeld=(s.dunkHeld||0)+dt;}
   wantVz=Math.max(wantVz,clamp((floor-s.agl)*1.2,-sink,1));
-  if(s.dunkHeld>(e.dunkAfter??2.5))s.dunk=true;}
+  if(e.dunkAfter!=null&&s.dunkHeld>e.dunkAfter)s.dunk=true;}
  if(up>=0){s.dunkHeld=0;if(!s.overWater||s.agl>floor+3){s.warned=false;s.dunk=false;}}
  // Engine stopped in the air: Easy flies the autorotation. The lever keeps the
  // rotor at its revolutions, the nose holds the gliding speed, and near the

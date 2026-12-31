@@ -85,17 +85,13 @@ test('sinking straight down into her own downwash she gets into a vortex ring', 
   assert.ok(easy < .1, `Easy: ${easy.toFixed(2)}`);
 });
 
-test('settling onto the sea or flown into it, she crashes', () => {
-  // On Easy she stops a metre over the water and warns first; only S held on
-  // past the warning lets her down into it.
+test('on Easy she never goes into the sea, on Hard flown into it she crashes', () => {
+  // On Easy she stops a metre over the water and warns, however long S is held
+  // (owner, 31 Dec: Easy is to be easy).
   const s = H.create(sea, { z: 20, flying: true });
-  let warned = null, crashedAt = null;
-  fly(s, sea, [[0, { climb: -1 }]], 40, 'easy', (st, t) => {
-    if (warned == null && st.events.includes('vandvarsel')) warned = t;
-    if (crashedAt == null && st.crashed) crashedAt = t;
-  });
-  assert.match(s.crashed || '', /vand/);
-  assert.ok(warned != null && crashedAt - warned > 2, `warned at ${warned}, crashed at ${crashedAt}`);
+  let warned = null;
+  fly(s, sea, [[0, { climb: -1 }]], 40, 'easy', (st, t) => { if (warned == null && st.events.includes('vandvarsel')) warned = t; });
+  assert.ok(warned != null && !s.crashed && s.agl > .6, `warned at ${warned}, ${s.agl.toFixed(2)} m over the water, crashed: ${s.crashed}`);
   const tapped = H.create(sea, { z: 20, flying: true });
   for (let i = 0; i < 60 * 40; i++) H.step(tapped, { climb: i % 120 < 100 ? -1 : 0 }, sea, dt, { difficulty: 'easy' });
   assert.ok(!tapped.crashed && tapped.agl > .6, `S in short taps holds her over the water: ${tapped.agl}`);
