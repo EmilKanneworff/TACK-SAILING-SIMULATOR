@@ -8408,7 +8408,7 @@ const WHOLE=['x','y','vx','vy','theta','omega','heel','heelRate','heave','heaveV
 let lastGood=null,lastGoodAt=-Infinity,rescues=[];
 function brokenNumber(s){
   for(const k of WHOLE)if(k in s&&!Number.isFinite(s[k]))return k+'='+s[k];
-  if(Math.hypot(s.vx,s.vy)>90)return 'fart='+Math.hypot(s.vx,s.vy).toFixed(0)+' m/s';
+  if(Math.hypot(s.vx,s.vy)>(globalThis.TackSimulation?.saneSpeed||150))return 'fart='+Math.hypot(s.vx,s.vy).toFixed(0)+' m/s';
   if(Math.abs(s.heave||0)>60)return 'hiv='+(s.heave||0).toFixed(0)+' m';
   if(Math.abs(s.x)>2e5||Math.abs(s.y)>2e5)return 'sted='+Math.round(s.x)+','+Math.round(s.y);
   return '';
