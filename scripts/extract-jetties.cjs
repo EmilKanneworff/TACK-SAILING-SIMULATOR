@@ -21,6 +21,9 @@ const ways=new Map(elements.filter(e=>e.type==='way'&&e.geometry&&e.tags?.man_ma
 // How far from a harbour's middle, beyond its own radius, a jetty still counts
 // as that harbour's.
 const BEYOND=200,SHORTEST=4;
+// Outside a harbour's own circle the map is squeezed: jetties that were far
+// apart would stand in a comb. There each needs this much water to the next.
+const ROOM=8;
 
 const segment=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);};
 const along=(line,step=.4)=>line.slice(1).flatMap((b,i)=>{const a=line[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(len/step));return Array.from({length:n+1},(_,k)=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);});
@@ -60,17 +63,21 @@ for(const port of chart.ports){
  for(const d of port.docks){const afloat=ways.get(d[0])?.tags.floating==='yes';d.length=Math.min(d.length,5);if(afloat){while(d.length<5)d.push(0);d[5]=1;floating++;}}
 }
 const have=new Set(chart.ports.flatMap(p=>p.docks.map(d=>d[0])));
-for(const e of [...ways.values()].sort((a,b)=>a.id-b.id)){
+// The longest first, so that where there is no room the biggest stays.
+for(const e of [...ways.values()].map(e=>({...e,size:length(e.geometry.map(game))})).sort((a,b)=>b.size-a.size||a.id-b.id)){
  if(have.has(e.id))continue;
  const line=e.geometry.map(game),closed=e.nodes?.[0]===e.nodes?.at(-1);
  const [port,far]=chart.ports.map(p=>{const [x,y]=centre(p);return [p,Math.hypot(line[0][0]-x,line[0][1]-y)-(p.radius||0)];}).sort((a,b)=>a[1]-b[1])[0];
  if(far>BEYOND)continue;
  // The quarter-scale harbours draw their jetties at the map's scale.
- // A short jetty that starts on another one is a finger: a metre wide.
- const finger=port.scale===1&&length(line)<16&&[line[0],line.at(-1)].some(([x,y])=>[...ways.values()].some(o=>o.id!==e.id&&o.geometry.map(game).slice(1).some((b,i,all)=>segment(x,y,i?all[i-1]:game(o.geometry[0]),b)<1.5)));
- const width=closed?.3:Math.max(1,Math.min(4,parseFloat(e.tags.width)||(finger?1:port.scale===1?2:1.2)));
+ // A short jetty that starts on another one is a finger, a metre wide. A short
+ // one of its own from the shore is a bathing jetty, narrower than a harbour's.
+ const joined=[line[0],line.at(-1)].some(([x,y])=>[...ways.values()].some(o=>{if(o.id===e.id)return false;const q=o.geometry.map(game);return q.slice(1).some((b,i)=>segment(x,y,q[i],b)<1.5);}));
+ const usual=port.scale!==1?1.2:length(line)>=(joined?16:40)?2:joined?1:1.4;
+ const width=closed?.3:Math.max(1,Math.min(4,parseFloat(e.tags.width)||usual));
  if(length(line)<SHORTEST)continue;
- const why=blocked(port,line,width);
+ const squeezed=port.scale===1&&far>0&&!joined&&port.docks.some(d=>!d[1]&&along(line,1).some(([x,y])=>d[2].slice(1).some((b,i)=>segment(x,y,d[2][i],b)<ROOM)));
+ const why=squeezed?'no room on the squeezed shore':blocked(port,line,width);
  if(why){left.push([port.id,e.id,why,Math.round(length(line))]);continue;}
  const afloat=e.tags.floating==='yes'?1:0;
  port.docks.push([e.id,0,line,width,closed?1:0,afloat,1]);added++;floating+=afloat;

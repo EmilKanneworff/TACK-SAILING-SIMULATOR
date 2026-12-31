@@ -176,10 +176,11 @@
    rows.forEach((row,i)=>row.forEach((p,j)=>{positions.push(...p);normals.push(...light[i][j].map(a=>Math.round(127*a)),0);colors.push(...q,255);uvs.push(u,v);}));
    for(let i=1;i<rows.length;i++)for(let j=1;j<n;j++){const a=first+(i-1)*n+j-1,b=a+n;indices.push(a,b,b+1,a,b+1,a+1);}
   }
-  function box(x,y,z,w,h,d,angle,color,cell=0,bottom=false){
+  // `hidden`: a side nobody can see (0 to 3, round from the -d side), left out.
+  function box(x,y,z,w,h,d,angle,color,cell=0,bottom=false,hidden=-1){
    const c=Math.cos(angle),s=Math.sin(angle),at=(i,j,k)=>[x+i*w/2*c-j*d/2*s,y+k*h,z-i*w/2*s-j*d/2*c];
    const p=(i,j)=>[at(i,j,0),at(i,j,1)],[a,b,e,f]=[p(-1,-1),p(1,-1),p(1,1),p(-1,1)];
-   for(const [u,v] of [[a,b],[b,e],[e,f],[f,a]])face([u[0],v[0],v[1],u[1]],color,cell);
+   for(const [n,[u,v]] of [[a,b],[b,e],[e,f],[f,a]].entries())if(n!==hidden)face([u[0],v[0],v[1],u[1]],color,cell);
    face([a[1],b[1],e[1],f[1]],color,cell);
    if(bottom)face([f[0],e[0],b[0],a[0]],color,cell);
   }
@@ -1071,7 +1072,7 @@
    let kept=0;
    for(const {at,len,angle,skip,gone,bank,i,n,notch,pts} of quays){
     if(notch&&i===notch[0]+1)kept=lamp;
-    if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1),q=at(k/n,0,-.05);out.box(...p,.24,3+(landing?.within(q[0],-q[2])?landing.floor(q[0],-q[2])-.12:deck-(town?.25:.1)),.22,angle,wood);}
+    if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1),q=at(k/n,0,-.05);out.box(...p,.24,3+(landing?.within(q[0],-q[2])?landing.floor(q[0],-q[2])-.12:deck-(town?.25:.1)),.22,angle,wood,0,false,detail?-1:2);}
     // Along the narrow canal they stand at the edge, out of the street.
     if(bank)continue;
     if(!gone)for(let run=lamp;run<len;run+=32){
@@ -1086,7 +1087,7 @@
    for(const [,stone,path,width,closed,floating] of port.docks)if(!stone&&!floating)for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len,angle=Math.atan2(v-b,u-a);
     if(len<.3)continue;
-    for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);out.box(a+(u-a)*k/n-q*s,-3,-(b+(v-b)*k/n+q*c),.2,4.30,.2,angle,wood);}
+    for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);out.box(a+(u-a)*k/n-q*s,-3,-(b+(v-b)*k/n+q*c),.2,4.30,.2,angle,wood,0,false,detail?-1:side>0?0:2);}
    }
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
    for(const [i,b] of port.boats.entries()){

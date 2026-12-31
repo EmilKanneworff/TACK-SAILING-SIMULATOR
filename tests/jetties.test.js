@@ -14,8 +14,8 @@ const along=(line,step=.3)=>line.slice(1).flatMap((b,i)=>{const a=line[i],n=Math
 const inside=(x,y,p)=>{let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [a,b]=p[i],[u,v]=p[j];if((b>y)!==(v>y)&&x<(u-a)*(y-b)/(v-b)+a)hit=!hit;}return hit;};
 
 test('the harbours have the jetties of the map',()=>{
- assert.ok(added.length>=30,`${added.length} added`);
- assert.ok(added.filter(d=>d.port.id==='faaborg-havn').length>=25,'Faaborg');
+ assert.ok(added.length>=25,`${added.length} added`);
+ assert.ok(added.filter(d=>d.port.id==='faaborg-havn').length>=20,'Faaborg');
 });
 
 test('no jetty from the map goes through a moored boat, a house or the ferry lane',()=>{
@@ -61,4 +61,14 @@ test('a floating jetty lies low and has no piles; a fixed one has them',()=>{
    if(W.heightAt(x,y)<-1&&!port.docks.some(d=>d[0]!==id&&distance(x,y,d[2])<3))assert.equal(C.solidAt(x,y,.9),null,`${id} has nothing high above it`);
   }else if(Math.hypot(line[1][0]-line[0][0],line[1][1]-line[0][1])>8)assert.ok(moorings.some(q=>q.what==='pile'),`${id} has piles`);
  }
+});
+
+test('the jetties off the map take no groyne away',()=>{
+ const groynes=docks=>{
+  const g={SailingWorld:W,ArchipelagoData:sim.map,SeaChart:{ports:ports.map(p=>({...p,docks:docks(p)}))}};
+  require('../assets/coast-data.js')(g);require('../assets/coast.js')(g);return g.SailingCoast.moles();
+ };
+ const without=groynes(p=>p.docks.filter(d=>!d[6]));
+ assert.ok(without.length>10,`${without.length} groynes`);
+ assert.deepEqual(groynes(p=>p.docks),without);
 });
