@@ -130,6 +130,10 @@
     {id:'wedge',name:'Wedge',group:'leg',part:null,on:has('wedge'),
       view:c=>{const o=c.command.wedge??0;return {state:!o?'Oppe':o<1?'Halvt nede':'Nede',full:!o?'Pladen under hækken er oppe':'Pladen presser hækken ned',value:o,lit:!!o,off:c.reason('wedge')};},
       press:(c,p)=>{const o=c.command.wedge??0;p.order('wedge',!o?.5:o<1?1:null);}},
+    // In the harbour group, the same as the short press on E. Only there when she
+    // lies made fast where one can step ashore.
+    {id:'ashore',name:'Gå i land',group:'harbour',part:null,hint:'',on:()=>!!global.SAILING_GAME?.walker?.spot,
+      view:()=>({state:'Til fods',full:'Gå op på kajen',off:''}),press:()=>global.SAILING_GAME.walker.act()},
     {id:'land',name:'Fra land',group:'harbour',part:null,on:c=>!!global.TackLaunch?.has(c.model.id),
       view:()=>({state:'Bil og trailer',full:'Start på land med pickup og trailer. Bak ned ad rampen, og slæk spillet',off:global.FriVindLobby?.fleet?.session?'Kun når du sejler alene':''}),press:()=>global.TackLaunch.now.fromLand()}
   ];
@@ -150,6 +154,7 @@
   // What each tool does, for the help panel.
   const OARS_DOES='M og så 4 tager sejlet ned og lægger årerne ud. ↑ og ↓ sætter takten frem og bak, mellemrum lader roerne hvile, og X bremser. Q drejer stævnen mod styrbord og E mod bagbord: den ene side ror, den anden bakker. Spurter de længe, bliver de trætte. M igen tager årerne ind og sætter sejlet.';
   const DOES={
+    ashore:'Gå fra båden op på kajen, når hun er fortøjet. Kort tryk på E, eller H og så E (eller tallet ud for Gå i land). E igen ved båden går om bord.',
     wave:'Ét tryk fylder tankene helt, mest agter, sænker wedgen og vælger surf-side, så bølgen bliver stor. Tryk igen for at tømme.',ballast:'Pumperne fylder eller tømmer tankene i bunden. Fuld ballast gør båden 1700 kg tungere og sætter den dybere.',surf:'Vælg i hvilken side bølgen til surf skal dannes: fra, bagbord eller styrbord.',wedge:'En plade under hækken presser hækken ned: oppe, halvt eller helt nede.',
     furl:'Forsejlet rulles ind i trin. Skift+F ruller det ud.',release:'Sejlene blafrer, og farten går af båden.',heaveTo:'Båden ligger næsten stille, mens fokken står bak.',
     vang:'Stram kickeren, så bommen holdes nede. Skift+K slækker.',traveller:'Flyt skødevognen mod styrbord. Skift+T flytter den mod bagbord.',preventer:'Sæt bomsikring på læns, så bommen ikke slår over.',
