@@ -339,6 +339,12 @@ function settleWreck(s,world,dt){
  const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),dry=g!=null&&g>water,floor=dry?g+.3:water-(s.wreck?.sink??.85);
  if(!dry){const wk=s.wreck||{pitch:-18*D,roll:14*D},want=wk.q||A.Q.fromEuler(A.angles(s.q).theta,wk.pitch,wk.roll),k=Math.min(1,dt*(wk.rate||.6));let q=s.q;
   if(q[0]*want[0]+q[1]*want[1]+q[2]*want[2]+q[3]*want[3]<0)q=q.map(v=>-v);s.q=A.Q.norm(q.map((v,i)=>v+(want[i]-v)*k));}
+ // Come down on a boat, a quay or a pier, she slides off it into the nearest open
+ // water, found once: the wreck never lies inside a hull.
+ const wk=s.wreck;if(!dry&&wk&&world.obstacles){const r=(s.card?.span||CARD.span)/2,z=water+.3;
+  if(wk.free===undefined){wk.free=null;if(world.obstacles(s.x,s.y,z,r))find:for(let d=2;d<=40;d+=2)for(let k=0;k<16;k++){const a=k*Math.PI/8,x=s.x+Math.cos(a)*d,y=s.y+Math.sin(a)*d;
+   if(world.ground?.(x,y)==null&&!world.obstacles(x,y,z,r)){wk.free=[x,y];break find;}}}
+  if(wk.free){const dx=wk.free[0]-s.x,dy=wk.free[1]-s.y,l=Math.hypot(dx,dy),m=Math.min(l,2*dt);s.x+=dx/(l||1)*m;s.y+=dy/(l||1)*m;if(l<.02)wk.free=null;}}
  s.vx*=.95;s.vy*=.95;s.vz=0;s.w=[0,0,0];s.rpm*=.9;s.airspeed=0;s.alpha=0;s.stall=false;s.spray=0;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
 }
 
