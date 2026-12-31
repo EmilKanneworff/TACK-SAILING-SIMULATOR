@@ -26,8 +26,9 @@ function worldFor(env,boat){
  const world=A.world({
   water:(x,y,t)=>P.waveHeightAt(x,y,t,sea()),
   sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea());return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
-  // Land, quays and roofs. Below the water line nothing is ground: there it is water.
-  ground:(x,y)=>{const h=W?.heightAt?.(x,y);const roof=T?.roof?.(x,y);const top=Math.max(h??-99,roof??-99);return top>.05?top:null;},
+  // Land, the town's quays and streets (its own ground, the one the pickup drives
+  // on) and roofs. Below the water line nothing is ground: there it is water.
+  ground:(x,y)=>{const h=W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null,roof=T?.roof?.(x,y);const top=Math.max(h??-99,town??-99,roof??-99);return top>.05?top:null;},
   obstacles:null,
   wind:(x,y,t)=>{const w=P.windAt(x,y,t,now.env,10);return [w.vx,w.vy];},
   edge:bounds?(x,y)=>{const m=60;if(x<bounds.minX+m)return {nx:1,ny:0};if(x>bounds.maxX-m)return {nx:-1,ny:0};if(y<bounds.minY+m)return {nx:0,ny:1};if(y>bounds.maxY-m)return {nx:0,ny:-1};return null;}:null,
@@ -188,7 +189,7 @@ function draw(scene,env,dt){
  craft.update(mode.model,s,dt,mode);
  // The camera.
  const cam=CAMERAS[mode.camera];mode.cockpit=!!cam.cockpit;const pos=g.position,f=new T.Vector3(Math.cos(ang.theta),0,-Math.sin(ang.theta)),c=scene.camera;
- if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(s,eye),ahead=A.pointWorld(s,[eye[0]+10,eye[1],eye[2]-.4]);
+ if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(s,eye),ahead=A.pointWorld(s,[eye[0]+10,eye[1],eye[2]-(craft.look??.4)]);
   c.position.set(p[0],p[2],-p[1]);c.up.set(...(()=>{const u=A.angles(s.q).up;return [u[0],u[2],-u[1]];})());c.lookAt(ahead[0],ahead[2],-ahead[1]);c.fov=70;}
  else{
   let want;if(cam.side){const l=new T.Vector3(-f.z,0,f.x);want=pos.clone().addScaledVector(l,-cam.side).add(new T.Vector3(0,cam.up,0));}

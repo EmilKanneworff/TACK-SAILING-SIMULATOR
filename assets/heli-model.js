@@ -36,6 +36,17 @@ function build(scene){
  for(const y of [.27,-.27]){add(body,new T.BoxGeometry(.12,.42,.46),dark,-.28,y,-.1);add(body,new T.BoxGeometry(.5,.1,.44),dark,-.05,y,-.36);}
  add(body,new T.BoxGeometry(.25,.22,.7),dark,1.0,0,-.38).rotation.z=-.5;
  add(body,new T.CylinderGeometry(.015,.015,.5,5),metal,.45,0,-.3).rotation.z=.25;
+ // The pilot in the right seat, as in a two-seater flown from the right: torso,
+ // head with a helmet and headset, arms forward to the stick and the lever.
+ const suit=mat('#3d4a3f'),skin=mat('#d9a68a'),helmet=mat('#e8e6df',{roughness:.3});
+ const py=-.27,torso=add(body,new T.CapsuleGeometry(.17,.36,4,8),suit,-.12,py,.02);torso.rotation.z=.18;
+ const head=new T.Group();body.add(head);const addH=(g,m,x,y,z)=>add(head,g,m,x,y,z);
+ addH(new T.SphereGeometry(.12,12,10),skin,-.08,py,.42);
+ const hat=addH(body,new T.SphereGeometry(.135,12,8,0,Math.PI*2,0,Math.PI*.6),helmet,-.09,py,.45);
+ for(const y of [py+.13,py-.13])addH(new T.SphereGeometry(.05,8,6),mat(DARK),-.08,y,.42);
+ for(const y of [py+.17,py-.17]){const arm=add(body,new T.CapsuleGeometry(.05,.34,3,6),suit,.12,y,.05);arm.rotation.z=1.15;}
+ const thigh=add(body,new T.CapsuleGeometry(.075,.34,3,6),suit,.2,py,-.28);thigh.rotation.z=Math.PI/2-.12;
+ const thigh2=add(body,new T.CapsuleGeometry(.075,.34,3,6),suit,.2,py-.12,-.28);thigh2.rotation.z=Math.PI/2-.12;
  // Behind the seats: the white cowl over the gearbox, the mast, and the engine below it in the open frame.
  const cowl=add(body,new T.SphereGeometry(1,18,10),white,-.75,0,.45);cowl.scale.set(.78,.34,.3);
  add(body,new T.CylinderGeometry(.06,.1,.9,10),white,-.38,0,1.05);
@@ -77,10 +88,11 @@ function build(scene){
  const tailDisc=new T.Mesh(new T.CircleGeometry(tr.radius,24),disc.material.clone());tailHub.add(tailDisc);
  // Navigation light and the red beacon on top.
  const beacon=add(body,new T.SphereGeometry(.05,8,6),new T.MeshBasicMaterial({color:'#ff2a1a'}),-.35,0,.82);
- return {group:root,body,tilt,spin,blades,disc,tailSpin,tailDisc,beacon};
+ return {group:root,body,head,tilt,spin,blades,disc,tailSpin,tailDisc,beacon};
 }
 
-function update(m,s,dt){
+function update(m,s,dt,mode){
+ m.head.visible=!mode?.cockpit;
  const c=H.CARD,omega0=c.rotor.rpm*2*Math.PI/60,run=Math.min(1.2,s.rotorSpeed/omega0);
  // The disc leans with the cyclic. Craft pitch about y is the group's -z, roll about x is the group's x.
  m.tilt.rotation.set(-(s.tilt?.[1]||0),0,-(s.tilt?.[0]||0),'XZY');
@@ -122,7 +134,7 @@ function sound(voice,s,scene,mode){
   const c=H.CARD;voice=global.TackRotorVoice.create(audio,{blades:c.rotor.blades,rpm:c.rotor.rpm,tailBlades:2,tailRpm:c.tail.rpm,engineRpm:c.engine.rpm||2652,cylinders:c.engine.cylinders||4});}
  voice?.update(s,mode?.cockpit?1.6:1);return voice;
 }
-global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,eye:[.85,.32,.25],
+global.TackAirCraft.libel={physics:H,build,update,readings,sound,spray,eye:[.02,-.27,.46],look:1.8,
  about:'Tosædet helikopter',
  help:'I starter motoren, W stiger, S synker, pilene flytter den og A/D drejer halen.',
  keys:'I motor · W/S op og ned · pile fly · A/D drej'};
