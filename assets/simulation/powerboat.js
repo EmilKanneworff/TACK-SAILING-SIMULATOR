@@ -269,6 +269,10 @@ function forces(s,c,a,wind,P,env,dt){
   e.shown=m.key?e.rpm:counter(e.rpm,p.limit,s.time,i);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/(curve(p.torque,e.rpm)*strength)||0,0,1);
   out.add(point,load.thrust*w.f,load.thrust*w.r,load.thrust*w.up);
+  // Prop walk: a fixed screw going astern also shoves the stern to one side.
+  // As gear.js has it for a sailing boat's screw: above nought to port, below
+  // to starboard. Twin screws turning against each other have none.
+  if(p.walkAstern&&load.thrust<0)out.add(point,0,p.walkAstern*load.thrust,0);
   // The gearcase below the hull meets the water at the trim she runs at. Set
   // in, it lifts the stern. Set out, it holds the stern down and the bow comes up.
   const ny=P.bodyOffset(s,{x:Math.sin(m.trim)*Math.cos(angle),y:Math.cos(m.trim),z:-Math.sin(m.trim)*Math.sin(angle)}),vn=ny.f*f+ny.r*r+ny.up*hit.relativeZ;
@@ -374,7 +378,11 @@ function hull(s,c,a,env,dt,hydro){
  const calm=1-c.propulsion.bounce*smooth(8,12,(s.motor?.trim||0)/D);
  const steadyPitch=-slowed(k.pitchDamping*calm*data.hulls*rho*PI/2*data[0].half**2*Math.abs(speed)*data[0].x**2*deep,c.pitchInertia,dt)*s.pitchRate;
  const steadyRoll=-slowed(k.rollDamping*data.hulls*rho*data[0].half**4*Math.abs(speed)*deep,c.rollInertia,dt)*s.heelRate;
- out.yaw-=k.yawHold/steerFactor(c,speed)*Math.abs(speed)*deep*smooth(5,13,Math.abs(speed))*s.omega;
+ // Water in the tanks can also make her slow to turn: ballast.hold is the grip
+ // against turning that full tanks add (N m s a radian per m/s). Under power ahead
+ // it counts at least as at 12 m/s; gliding, only her own way.
+ const tanks=c.ballast?.hold?c.ballast.hold*(s.wakeBallast||0)/c.ballast.max:0;
+ out.yaw-=(k.yawHold/steerFactor(c,speed)*smooth(5,13,Math.abs(speed))*Math.abs(speed)+tanks*Math.max(Math.abs(speed),12*smooth(.1,.3,s.motor?.shaft||0)))*deep*s.omega;
  // What a steady turn does to her, as it is seen on film: the bow stays up and
  // she leans well in. A blow from a wave is too short to have this effect.
  // A light craft is thrown about too much to tell the two apart by the time they

@@ -38,6 +38,12 @@ Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens 
 handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
 Til både med forrude findes `wiper(kit,akse,bladEnde1,bladEnde2,farve)`: en vinduesvisker, der ligger på glasset.
 
+Drejer en motorbåd for stift, så skru på kortet/konfigurationen i den rækkefølge: `rudderArea` (mest virkning,
+men kræng følger med), `hand` (udslag ved fart), finner (`daggerArea`) og `yawHold`, og `heldHelm` (hvor hurtigt
+en holdt tast lægger roret over). Mål med en halv omgang som i `tests/motor-turning.test.js`.
+Enkelt fast skrue: `propulsion.walkAstern` (prop walk i bak; over nul til bagbord, under til styrbord, som i `gear.js`).
+Båd med tanke: `ballast.hold` gør hende træg i svinget, når de er fulde (`powerboat.js`).
+
 ## Skader og havari
 
 Reglerne står i `assets/simulation/damage.js`, det man ser og hører i `assets/damage-view.js`.
