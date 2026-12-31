@@ -100,13 +100,12 @@ test('the working jib has its own camber and disappears from the rig when furled
 test('only one headsail flies, and the other sail keeps to leeward of the main',async({page})=>{
  await page.clock.install();
  await page.goto(pathToFileURL(path.resolve('index.html')).href);
- await (await introOption(page,'#introBoat')).selectOption('yacht');
- await page.selectOption('#introDifficulty','easy');
+ await chooseBoat(page,'yacht');
  await page.click('#startButton');
  for(const heading of [101,259]){
   await page.evaluate(heading=>{
    const {state,env}=SAILING_GAME,P=SailPhysics,a=(90-heading)*P.DEG;
-   Object.assign(env,{speed:6,direction:0,gusts:0,waveHeight:0,shelter:false,helmHold:true});
+   Object.assign(env,{speed:6,direction:0,gusts:0,waveHeight:0,shelter:false,helmHold:true,difficulty:'easy'});
    Object.assign(state,P.createState({boatId:'yacht',x:0,y:-5000,time:state.time,theta:a,vx:2*Math.cos(a),vy:2*Math.sin(a),sheet:.52},env));
    SailingWeather.initialize(state,env);
   },heading);
