@@ -586,3 +586,62 @@ test('the small things on the crew and the ferry are drawn on High and left off 
   expect(seen.ferry.map(v => v.ferry)).toEqual([1, 0, 1]);
   expect(errors).toEqual([]);
 });
+
+test('roughly read houses add no triangles on Low, also after a finer level', async ({ page }) => {
+  await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  await page.click('#startButton');
+  const counted = await page.evaluate(() => {
+    const {scene} = SAILING_GAME, triangles = mesh => mesh.geometry.index.count / 3;
+    return IslandTowns.filter(t => t.houses.some(h => HouseDetails[h[0]]?.k)).map(town => {
+      const build = () => [false, true].map(far => triangles(TackHarbourModel.village(scene.T, town, far, true).solid));
+      const read = build(), kept = {};
+      for (const [id] of town.houses) if (HouseDetails[id]?.k) { kept[id] = HouseDetails[id]; delete HouseDetails[id]; }
+      const unread = build();
+      Object.assign(HouseDetails, kept);
+      return {town: town.id, read, unread};
+    });
+  });
+  expect(counted.length).toBeGreaterThan(2);
+  for (const {town, read, unread} of counted) read.forEach((n, i) => expect(n, town).toBeLessThanOrEqual(unread[i]));
+
+  // In a harbour the plain house stays in the solid at every level: what was
+  // built on High costs nothing more on Low.
+  const harbour = await page.evaluate(() => {
+    const port = SeaChart.ports.find(p => p.id === 'faaborg-havn'), T = SAILING_GAME.scene.T;
+    const build = detail => TackHarbourModel.build(T, port, detail).solid.geometry.index.count / 3;
+    const read = [build(0), build(2)], kept = {};
+    for (const [id] of [...port.buildings, ...port.town]) if (HouseDetails[id]?.k) { kept[id] = HouseDetails[id]; delete HouseDetails[id]; }
+    const unread = [build(0), build(2)];
+    Object.assign(HouseDetails, kept);
+    return {houses: Object.keys(kept).length, read, unread};
+  });
+  expect(harbour.houses).toBeGreaterThan(20);
+  harbour.read.forEach((n, i) => expect(n).toBeLessThanOrEqual(harbour.unread[i]));
+
+  // Sail to a village on High, then turn down: it is built again, plain.
+  const id = counted[0].town;
+  const town = () => page.evaluate(id => {
+    const group = SAILING_GAME.scene.coast.getObjectByName(id);
+    const mesh = group.children.find(m => m.name === 'Huse i ' + id && m.visible);
+    return {mesh: mesh.uuid, triangles: mesh.geometry.index.count / 3};
+  }, id);
+  const set = value => page.locator('#quality').evaluate((s, v) => {
+    s.value = v;
+    s.dispatchEvent(new Event('change', {bubbles: true}));
+  }, value);
+  await set('3');
+  await page.evaluate(id => {
+    const t = IslandTowns.find(t => t.id === id), h = t.houses[0];
+    setInterval(() => Object.assign(SAILING_GAME.state, {x: h[5] + 40, y: h[6] + 40, vx: 0, vy: 0}), 50);
+  }, id);
+  await page.waitForFunction(id => SAILING_GAME.scene.coast.getObjectByName('Huse i ' + id), id);
+  const fine = await town();
+  await set('1');
+  const plain = await page.evaluate(id => {
+    const t = IslandTowns.find(t => t.id === id);
+    return TackHarbourModel.village(SAILING_GAME.scene.T, t, false, true).solid.geometry.index.count / 3;
+  }, id);
+  await expect.poll(async () => (await town()).mesh).not.toBe(fine.mesh);
+  expect((await town()).triangles).toBe(plain);
+});
