@@ -161,7 +161,7 @@ test('keys give the same orders as the buttons', async ({ page }) => {
 
 // Fenders, lines and anchor are wanted at once when one comes in under engine.
 for (const boat of ['yacht', 'dinghy']) test('under engine the ' + boat + ' has the harbour at hand, and Q and E drive her bow thruster', async ({ page }) => {
-  await sail(page, boat); await openWater(page, { vx: 0 });
+  await sail(page, boat); await openWater(page, { vx: 0, speed: 0 }); // Calm: a boat with way on answers her thruster less.
   const dial = id => page.locator(`#gearDials [data-dial=${id}]`), heading = () => page.evaluate(() => SAILING_GAME.state.theta);
   // Under sail the harbour is one dial, and E sends the crew to starboard.
   await expect(dial('harbour')).toBeVisible(); await expect(dial('fenders')).toHaveCount(0);
