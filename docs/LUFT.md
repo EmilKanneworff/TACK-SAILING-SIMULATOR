@@ -95,7 +95,10 @@ Bygget efter en typisk tosædet højvinget skoleflyver på pontoner: 750 kg, 110
   - På trinet holder flyet selv 5° planingsvinkel.
   - Nær stall sænker det selv næsen.
   - Krængerorene laver en banket drejning med koordineret sideror.
-- **Svær:** alle ror virker direkte.
+  - Flyet flader selv ud over vandet, medmindre man skubber pinden frem.
+  - Flyet letter ikke af sig selv på gas alene. Man trækker pinden ved letfart.
+- **Jordeffekt** regnes fra vingen, ikke fra pontonerne, efter Wieselsberger-kurven: 23,5 % mindre induceret modstand ved b/4 og 47,6 % ved b/10 (FAA-håndbogen). Kun vandflyveren bruger `groundFactor`, for helikopteren har sin egen (Cheeseman).
+- **Svær:** alle ror virker direkte. Ingen hjælp.
 - **Lyd:** tændingstonen er omdrejninger/60 × cylindre/2, og propelslagene er omdrejninger/60 × blade. Til det kommer propelspidsernes sus efter belastning, fartvind efter lufthastighed og vand efter sprøjt. Fra cockpittet tager kabinen toppen af. Lyden er regnet ud, så der er ingen lydfiler.
 - **Lyd i cockpittet:** her falder overtonerne stejlere, og kabinen dæmper alt over ca. 300 Hz. Det er sammenlignet med en CC0-optagelse inde i en Cessna 172E (Freesound 322321 af JLWSound), som kun er brugt til sammenligning og ikke ligger i projektet. Under stigning er tonerne i optagelsen 82, 163 og 245 Hz, 89 % af energien ligger under 200 Hz, og tyngdepunktet er 127 Hz. Terne giver 82, 164 og 246 Hz, 86 % og 111 Hz.
 
