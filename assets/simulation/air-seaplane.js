@@ -44,7 +44,12 @@ const CARD={
  // Parasite drag of fuselage, struts and floats as areas (m²): forward, side, down.
  // munk: the yawing moment per radian of sideslip that body and floats give.
  drag:{front:.78,side:5.5,down:9,munk:.05},
- engine:{power:110000,rpm:2700,idle:.07,prop:{at:[2.25,0,.35],radius:1.0,statik:3200,eta:.8}},
+ engine:{power:110000,rpm:2700,idle:.07,prop:{at:[2.25,0,.35],radius:1.0,statik:3200,eta:.8},
+  // Fuel in US gallons, as a Cessna's gauges show it: 38 usable, about 8 an
+  // hour at 75 % power leaned (the floatplane supplement's cruise table) and
+  // 1.5 at idle. Oil pressure (psi) with the revolutions, its temperature (°F)
+  // following the power over minutes, as a light engine's does.
+  fuel:{usable:38,start:30,idle:1.5,full:10.5},oil:{idle:25,cruise:75,cold:60,hot:205,minutes:4}},
  // The step stands aft of the centre of gravity, so that at rest she floats
  // nearly level (1-2 degrees nose up, as filmed) and on the step at 4.
  floats:{count:2,y:1.0,length:5.36,width:.74,height:.58,bow:2.15,step:-.6,stepHeight:.10,
@@ -114,7 +119,7 @@ function create(world,{x=0,y=0,z,theta=0,card=CARD,place=false}={}){
  if(place&&z==null&&world.ground){const w=openWater(world,x,y,card);if(w){x=w.x;y=w.y;theta=w.theta;}}
  const g=world.ground?.(x,y),water=world.water(x,y,0);
  const s=A.createBody(card,{x,y,z:z??(g!=null&&g>water?g:water)+1.2,theta});
- Object.assign(s,{kind:'seaplane',points:floatPoints(card),throttle:0,engineOn:false,engineStart:0,rpm:0,propAngle:0,
+ Object.assign(s,{kind:'seaplane',points:floatPoints(card),throttle:0,engineOn:false,engineStart:0,rpm:0,propAngle:0,fuel:card.engine.fuel?.start??30,oilTemp:card.engine.oil?.cold??60,
   flaps:0,notch:0,surfaces:{elevator:0,aileron:0,rudder:0},waterRudder:true,
   onWater:true,airborne:false,stall:false,alpha:0,airspeed:0,thrust:0,load:0,wet:0,support:1,
   phase:'tomgang',porpoise:0,porpoisePhase:0,trim:0,landing:null,touch:null,glassy:false,rough:0,spray:0,
@@ -143,6 +148,10 @@ function substep(s,input,world,dt,env){
  const e=c.engine,power=s.engineOn?mix(e.idle,1,s.throttle)*e.power*s.engineStart:0;
  const thrust=power>0?A.propThrust(power,s.airspeed,{statik:e.prop.statik*Math.cbrt(power/e.power)**2,eta:e.prop.eta}):0;
  s.thrust=thrust;s.load=power/e.power;
+ // Fuel burns with the power; when the tank is dry the engine stops.
+ if(e.fuel&&s.engineOn){s.fuelFlow=mix(e.fuel.idle,e.fuel.full,clamp((s.load-e.idle)/(1-e.idle),0,1));s.fuel=Math.max(0,s.fuel-s.fuelFlow/3600*dt);if(s.fuel<=0){s.engineOn=false;s.events.push('tom tank');}}else s.fuelFlow=0;
+ if(e.oil){const o=e.oil,hot=s.engineOn?mix(o.cold+80,o.hot,s.load):o.cold;s.oilTemp+=(hot-s.oilTemp)*dt/(o.minutes*60);
+  s.oilPressure=s.engineOn?mix(o.idle,o.cruise,smooth(650,2300,s.rpm))*(1+.25*clamp((150-s.oilTemp)/90,0,1)):0;}
  acc.body([thrust,0,0],e.prop.at);
  const disc=Math.PI*e.prop.radius**2,wash=thrust>0?(Math.sqrt(s.airspeed**2+2*thrust/(RHO_AIR*disc))-s.airspeed)*.7:0;
  const omega=Math.max(20,s.rpm*2*Math.PI/60),torque=power/omega;
@@ -415,7 +424,11 @@ function hud(s,world){
  return {speed:Math.hypot(s.vx,s.vy),airspeed:s.airspeed,height:Math.max(0,heightAbove(s,world,s.time)),climb:s.vz,heading:ang.theta,
   pitch:ang.pitch,roll:ang.roll,rpm:s.rpm,throttle:s.throttle,load:s.load,engine:s.engineOn,flaps:['op','25°','50°'][s.notch],
   stall:s.stall,phase:s.phase,waterRudder:s.waterRudder,porpoise:s.porpoise,landing:s.landing,crashed:s.crashed,
-  surface:g!=null&&g>w?'land':'vand',glassy:s.glassy,rough:s.rough,liftoff:liftoff(s)};
+  surface:g!=null&&g>w?'land':'vand',glassy:s.glassy,rough:s.rough,liftoff:liftoff(s),
+  // For the panel: the height of the floats above the sea's mean level (the
+  // altimeter), the speed over the ground, the flaps in degrees, fuel and oil.
+  altitude:s.z+s.card.floats.keel,groundSpeed:Math.hypot(s.vx,s.vy),flapDeg:s.flaps*50,
+  fuel:s.fuel,fuelFlow:s.fuelFlow||0,oilPressure:s.oilPressure||0,oilTemp:s.oilTemp,thrust:s.thrust||0};
 }
 // The speed she flies off at with the flaps she has out: a tenth over the
 // stall in level flight, as a pilot lifts off on the step.
