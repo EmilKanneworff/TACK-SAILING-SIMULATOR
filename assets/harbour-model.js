@@ -364,13 +364,14 @@
  // A house with a description of its own (house-details.js). From afar it is
  // the same walls, roof and openings without the small things, so that little
  // changes when the close one takes its place; `list` notes how. On Low, which
- // never shows the close one, it stays the cheap simple house (`lean`).
+ // never shows the close one, it stays the cheap simple house (`lean`), and so
+ // do the slight ones until the player is near.
  function described(T,solid,extra,house,heightAt,cx,cy,town,list,lean){
   const [id,,,eaves,angle,...parts]=house,record=g.HouseDetails?.[id];
   if(!record||!g.TackHouseParts){building(solid,extra,house,heightAt,cx,cy,town);return;}
   const own=g.TackHouseParts.unpack(record),from=solid.mark(),boxes=Array.from({length:parts.length/4},(_,k)=>[cx+parts[k*4],cy+parts[k*4+1],parts[k*4+2],parts[k*4+3]]);
   const draw=(out,far)=>g.TackHouseParts.house(out,CELL,own,boxes,angle,{eaves:eaves/10,ridge:g.HouseFactory?.[id]?.ridge,level:(x,y,w,d)=>level(heightAt,0,0,x,y,w,d,angle),far});
-  if(lean){
+  if(lean||g.TackHouseParts.slight(record,parts)){
    const openings=notes?.openings.length,roofs=notes?.roofs.length;
    building(solid,{face(){},spar(){},box(){},moor(){}},house,heightAt,cx,cy,town);
    // The close detail along the quays must not frame windows that are replaced.
