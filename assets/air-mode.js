@@ -78,15 +78,32 @@ function obstacles(ground){
  };
 }
 
+// Buoys and beacons ashore from the chart, in 50 m cells: [x, y, radius, top over
+// the water or the ground, ashore]. A buoy floats, so its top is over the water.
+let markGrid=null;
+function marks(){
+ if(markGrid)return markGrid;markGrid=new Map();const C=global.SeaChart;if(!C)return markGrid;
+ const put=m=>{const key=Math.floor(m[0]/50)+':'+Math.floor(m[1]/50);(markGrid.get(key)||markGrid.set(key,[]).get(key)).push(m);};
+ for(const [,x,y] of C.marks||[])put([x,y,.45,3.2,false]);
+ for(const [,x,y,look] of C.shoreMarks||[]){const p=global.ArchipelagoData?.grown?.(x,y)||{x,y};put([p.x,p.y,.3,look==='lead-rear'?8:look?.startsWith?.('lead')?6.2:4.3,true]);}
+ return markGrid;
+}
+function markAt(x,y,z,ground,spare=0){
+ for(const [mx,my,r,top,ashore] of marks().get(Math.floor(x/50)+':'+Math.floor(y/50))||[]){
+  if(Math.hypot(mx-x,my-y)>r+spare)continue;const base=ashore?(ground(mx,my)??0):0;if(z<base+top)return ashore?'en båke':'en bøje';}
+ return null;
+}
 // What stands at one point, for a rotor's blade tips: a mast or a pile (also on
 // the moored and sleeping boats), a house, a quay or a bridge, and trees and the
 // rest of what is drawn, from the cameras' own map of heights (camera-clear.js),
 // which is filled about the craft while she flies.
 function solid(ground){
  const C=global.SailingContact;
- return (x,y,z)=>{
-  if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&z>q.low-.1&&z<q.high+.1&&Math.hypot(q.x-x,q.y-y)<(q.r||.15)+.12)return q.high-Math.max(0,q.low)>6?'en mast':'en pæl';
+ // spare: room to keep from thin things, when a place to stand her is sought.
+ return (x,y,z,spare=0)=>{
+  if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&z>q.low-.1&&z<q.high+.1&&Math.hypot(q.x-x,q.y-y)<(q.r||.15)+.12+spare)return q.high-Math.max(0,q.low)>6?'en mast':'en pæl';
   if(houseAt(x,y,z,ground))return 'et hus';
+  const mark=markAt(x,y,z,ground,spare);if(mark)return mark;
   const hit=C?.solidAt?.(x,y,z);if(hit)return hit.id==='bridge'||hit.kind==='bridge'?'broen':'en kaj';
   const top=mode.clear?.built(x,-y)??-Infinity;if(top>z&&top>(ground(x,y)??0)+1.5)return 'et træ eller et tag';
   return null;
@@ -102,6 +119,9 @@ function padNear(world,x,y){
   if(!flat)continue;
   // Room for the rotor, and a heading with nothing between her and the camera behind.
   if(world.obstacles(px,py,h+1.2,6)||world.obstacles(px,py,h+2.6,6))continue;
+  // Nothing standing under the disc or by the cabin: pumps, sheds, cars, trees.
+  // Out past the tail rotor, with a metre to spare for posts and buoys.
+  if(world.solid){let free=true;for(const r of [0,1.5,3,4.6,5.6])for(let k=0;k<16&&free;k++){const a=k*Math.PI/8;for(const z of [.4,1.6,2.8])if(world.solid(px+Math.cos(a)*r,py+Math.sin(a)*r,h+z,1)){free=false;break;}}if(!free)continue;}
   for(let q=0;q<8;q++){const th=q*Math.PI/4;let clear=true;
    for(const d of [5,9,13,17]){const cx=px-Math.cos(th)*d,cy=py-Math.sin(th)*d,g=world.ground(cx,cy)??-1;if(g>h+2.5||world.obstacles(cx,cy,h+2+d*.25,1)){clear=false;break;}}
    if(clear)return {x:px,y:py,h,theta:th};}
@@ -109,6 +129,14 @@ function padNear(world,x,y){
  return null;
 }
 
+// The aircraft have their own difficulty, Easy until Hard is chosen with L
+// (owner, 31 Dec: keep Hard as the real thing, and make Easy good).
+function airDifficulty(){
+ if(!mode.difficulty){try{mode.difficulty=localStorage.getItem('tack.airDifficulty')==='hard'?'hard':'easy';}catch{mode.difficulty='easy';}}
+ return mode.difficulty;
+}
+function setDifficulty(d){mode.difficulty=d;try{localStorage.setItem('tack.airDifficulty',d);}catch{}
+ message(d==='hard'?'Svær: som i virkeligheden. Håndtaget bliver, hvor du sætter det. L skifter til Let.':'Let: hun holder selv højden, svæver stille og retter op. L skifter til Svær.');}
 function enter(id,game){
  const craft=CRAFT[id];if(!craft)return false;
  if(global.FriVindLobby?.fleet?.inWorld){message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return false;}
@@ -116,13 +144,16 @@ function enter(id,game){
  if(mode.active)exit();
  const st=game.state,world=worldFor(game.env(),st);
  let at={x:st.x,y:st.y,theta:st.theta||0};
+ // The map of what stands about her is filled first, so she is not put down in a pump or a shed.
+ const scene=mode.scene||global.SAILING_GAME?.scene;
+ if(scene&&global.TackCameraClear){try{mode.clear??=new global.TackCameraClear();mode.clear.learn(scene,st.x,-st.y,0,true);for(let i=0;i<600&&mode.clear.queue.length;i++)mode.clear.learn(scene,st.x,-st.y,0);}catch{}}
  if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06,theta:pad.theta};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
  const s=craft.physics.create(world,{...at});s.time=st.time||0;
  const saved={};for(const k of ['x','y','theta','vx','vy','omega','heave','airborne'])saved[k]=st[k];
  Object.assign(mode,{active:true,id,s,camera:0,world,game,saved,camPos:null});
  document.body.classList.add('air-on');
  hud(true);
- message(craft.physics.CARD.name+': '+(craft.help||'I starter motoren.')+(game.env().difficulty==='hard'?' Svær er uden hjælp, som i virkeligheden. Let er lettere at begynde med.':''));
+ message(craft.physics.CARD.name+': '+(craft.help||'I starter motoren.')+(airDifficulty()==='hard'?' Svær er uden hjælp, som i virkeligheden. L skifter til Let.':' Let. L skifter til Svær.'));
  return true;
 }
 function exit(){
@@ -137,7 +168,7 @@ function exit(){
 }
 
 // Flying keys: caught only while a craft is chosen.
-const KEYS={KeyW:1,KeyS:1,KeyA:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,KeyI:1,KeyC:1,KeyF:1,KeyG:1,KeyR:1,KeyQ:1,KeyE:1,KeyH:1,KeyP:1};
+const KEYS={KeyL:1,KeyW:1,KeyS:1,KeyA:1,KeyD:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1,KeyI:1,KeyC:1,KeyF:1,KeyG:1,KeyR:1,KeyQ:1,KeyE:1,KeyH:1,KeyP:1};
 addEventListener('keydown',e=>{
  if(!mode.active||!KEYS[e.code]||e.target?.closest?.('input,textarea,select'))return;
  e.stopImmediatePropagation();e.preventDefault();
@@ -147,6 +178,7 @@ addEventListener('keyup',e=>{if(!mode.active||!KEYS[e.code])return;e.stopImmedia
 addEventListener('blur',()=>mode.keys.clear());
 function tap(code){
  const s=mode.s,craft=CRAFT[mode.id];
+ if(code==='KeyL'){setDifficulty(airDifficulty()==='hard'?'easy':'hard');return;}
  if(code==='KeyI'){mode.pending={engine:s.engineOn?'stop':'start'};message(s.engineOn?'Motoren stopper.':'Motoren starter.');}
  if(code==='KeyC'){mode.camera=(mode.camera+1)%CAMERAS.length;message('Kamera: '+CAMERAS[mode.camera].name);}
  if(code==='KeyR'&&s.crashed){restart();}
@@ -188,12 +220,12 @@ function wheelInput(input,s,dt,hard){
 // One fixed step of the physics. The boat's state carries where the craft is,
 // so that the sea, the sky and the shadows are drawn around her.
 function fixed(state,env,dt,game){
- mode.game=game;mode.hard=env.difficulty==='hard';
+ mode.game=game;mode.hard=airDifficulty()==='hard';
  // Multiplayer has no craft that fly yet: joining a game ends the flight.
  if(global.FriVindLobby?.fleet?.inWorld){exit();message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return;}
  const craft=CRAFT[mode.id],s=mode.s,world=mode.world;world.now.env=env;world.now.boat=state;
- const input={...inputFrom(mode.keys,mode.stick),...(mode.pending||{})};mode.pending=null;wheelInput(input,s,dt,env.difficulty==='hard');
- craft.physics.step(s,input,world,dt,{difficulty:env.difficulty,waveHeight:env.waveHeight,wind:env.speed});
+ const input={...inputFrom(mode.keys,mode.stick),...(mode.pending||{})};mode.pending=null;wheelInput(input,s,dt,mode.hard);
+ craft.physics.step(s,input,world,dt,{difficulty:airDifficulty(),waveHeight:env.waveHeight,wind:env.speed});
  const ang=A.angles(s.q);
  state.time=(state.time||0)+dt;s.time=state.time;
  wash(craft,s,world,ang);
@@ -318,7 +350,7 @@ body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-o
  el.querySelector('.line').innerHTML=`<span class="fig"><small>Fart</small> <b>${n(h.speed*KNOT)}</b> kn</span><span class="fig"><small>Højde</small> <b>${n(Math.max(0,h.height))}</b> m</span><span class="fig"><small>Stig</small> <b>${n(h.climb,1)}</b> m/s</span>`
   +said.map(([k,v,cls])=>`<span class="say ${cls||''}"><small>${k}</small> ${v}</span>`).join('')
   +(h.crashed?`<span class="bad">Havari: ${h.crashed}. R starter igen.</span>`:'')
-  +`<span class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · H hjælp · P panel · B bådvalg</span>`
+  +`<span class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · L ${airDifficulty()==='hard'?'Svær':'Let'} · H hjælp · P panel · B bådvalg</span>`
   +`<button class="hide" type="button">${mode.panelHidden?'Vis panel':'Skjul panel'}</button>`;
  el.querySelector('.line .hide').onclick=()=>hidePanel(!mode.panelHidden);
 }
