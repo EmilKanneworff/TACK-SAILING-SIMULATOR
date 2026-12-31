@@ -129,7 +129,7 @@ class Fleet {
   // the tiller a little in every step. Sixty messages a second of that queue up
   // at a busy server, and the helm then arrives there seconds late.
   const changed=!old||old.crewInput?.order!==control.crewInput?.order||old.crewInput?.epoch!==control.crewInput?.epoch||
-   ['steerDigital','trimKey','crewPose','crew','spinnaker','downwindType','guests','ashore'].some(key=>old[key]!==control[key])||
+   ['steerDigital','trimKey','crewPose','crew','spinnaker','downwindType','guests','ashore'].some(key=>old[key]!==control[key])||!old.air!==!control.air||
    ['steer','sheetTarget'].some(key=>old[key]!==control[key]&&!(Math.abs(old[key]-control[key])<.2&&old[key]*control[key]>0));
   if(changed||now-this.lastInput>=50){
    this.lastInput=now;
@@ -202,7 +202,10 @@ class Fleet {
    this.serial=packet.serial;this.boatId=my.boatId;
    this.pending=newStart?[]:this.pending.filter(p=>p.seq>ack);
    const started=performance.now();
-   if(newStart||!this.keepPrediction(my,started)){
+   // Flying, the boat waits where she was left and the craft is the player's
+   // own: the host's word on the boat is not laid over it (air-mode.js).
+   const flying=!!globalThis.TackAirMode?.active&&!newStart;
+   if(!flying&&(newStart||!this.keepPrediction(my,started))){
     this.history=[];
     if(newStart)this.sails.clear();else this.sails.dress(my);
     const steps=this.replayable();
@@ -286,6 +289,8 @@ class Fleet {
   for(const [id] of byDistance){
    const s=this.boats.get(id);
    let actor=this.actors.get(id),silhouette=this.silhouettes.get(id);
+   // One who flies has left the boat: the craft is drawn instead, below.
+   if(s.air){if(actor)actor.boatRoot.visible=actor.hull.visible=false;if(silhouette)silhouette.root.visible=false;continue;}
    if(actor&&(actor.boatId!==s.boatId||actor.look!==lookOf(id))){actor.disposeBoat();this.actors.delete(id);actor=null;}
    if(silhouette&&(silhouette.boatId!==s.boatId||silhouette.root.parent!==scene.scene)){
     this.dropSilhouette(id);silhouette=null;
@@ -347,6 +352,8 @@ class Fleet {
    actor.boatRoot.visible=actor.hull.visible=true;
    const shown=this.silhouettes.get(id);if(shown)shown.root.visible=false;
   }
+  // The others who fly, drawn where they say they are.
+  globalThis.TackAirMode?.others?.(scene,this,dt);
  }
  // A boat that has just been built needs drawing programs that the graphics
  // card may spend seconds on. Say no until they are there. Only one boat in
@@ -369,6 +376,7 @@ class Fleet {
   const scene=this.inWorld&&this.bridge.scene();if(scene)scene.look=null;
   this.actors.clear();
   for(const id of this.silhouettes.keys())this.dropSilhouette(id);
+  globalThis.TackAirMode?.others?.(null,null,0);
   this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;this.waiting=null;
   this.inWorld=false;this.synced=false;this.lastInput=-Infinity;this.serial=null;this.serverTime=0;this.sails.clear();this.bridge.lee?.(null);
  }

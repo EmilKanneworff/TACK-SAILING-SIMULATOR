@@ -222,6 +222,13 @@ function readControl(m,boat) {
     // Where he stands: x, y, height, heading, speed and stride. Others draw him there.
     if(Array.isArray(m.foot)&&m.foot.length===6&&m.foot.every(Number.isFinite))control.foot=m.foot.slice();
   }
+  // The helm flies one of the aircraft: which, where (x, y, height), the way it
+  // lies (a quaternion, w first) and how fast its engine or rotor turns. The
+  // boat waits where she was. Anything else is left out, and the input stands.
+  const air=m.air;
+  if(air&&typeof air==='object'&&typeof air.id==='string'&&/^[a-z][a-z0-9]{1,15}$/.test(air.id)&&Array.isArray(air.p)&&air.p.length===8&&
+    air.p.every(Number.isFinite)&&air.p.slice(0,3).every(v=>Math.abs(v)<1e6)&&Math.abs(Math.hypot(air.p[3],air.p[4],air.p[5],air.p[6])-1)<.5&&air.p[7]>=0&&air.p[7]<1e4)
+    control.air={id:air.id,p:air.p.slice()};
   if(m.crewInput!==undefined){
     const input=m.crewInput;
     if(input!==null&&(!input||typeof input!=='object'||Array.isArray(input)||
@@ -395,5 +402,5 @@ function watchHosts() {
   }
 }
 
-return { rooms,handle,disconnect,closeRoom,roster,snapshot,fail,sweep,watchHosts };
+return { rooms,handle,disconnect,closeRoom,roster,snapshot,fail,sweep,watchHosts,readControl };
 });

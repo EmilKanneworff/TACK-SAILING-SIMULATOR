@@ -139,7 +139,6 @@ function setDifficulty(d){mode.difficulty=d;try{localStorage.setItem('tack.airDi
  message(d==='hard'?'Svær: som i virkeligheden. Håndtaget bliver, hvor du sætter det. L skifter til Let.':'Let: hun holder selv højden, svæver stille og retter op. L skifter til Svær.');}
 function enter(id,game){
  const craft=CRAFT[id];if(!craft)return false;
- if(global.FriVindLobby?.fleet?.inWorld){message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return false;}
  // From one craft straight to another: the first is put away and the boat given back first.
  if(mode.active)exit();
  const st=game.state,world=worldFor(game.env(),st);
@@ -221,8 +220,6 @@ function wheelInput(input,s,dt,hard){
 // so that the sea, the sky and the shadows are drawn around her.
 function fixed(state,env,dt,game){
  mode.game=game;mode.hard=airDifficulty()==='hard';
- // Multiplayer has no craft that fly yet: joining a game ends the flight.
- if(global.FriVindLobby?.fleet?.inWorld){exit();message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return;}
  const craft=CRAFT[mode.id],s=mode.s,world=mode.world;world.now.env=env;world.now.boat=state;
  const input={...inputFrom(mode.keys,mode.stick),...(mode.pending||{})};mode.pending=null;wheelInput(input,s,dt,mode.hard);
  craft.physics.step(s,input,world,dt,{difficulty:airDifficulty(),waveHeight:env.waveHeight,wind:env.speed});
@@ -370,5 +367,68 @@ function picker(choose){
  }
 }
 
-global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,fixed,draw,picker,worldFor,padNear,inputFrom,mode};
+// ---- With other players ------------------------------------------------------
+// The one who flies tells the others where: the craft, its place, the way it
+// lies (a quaternion, w first) and how fast its engine or rotor turns. The host
+// keeps the boat where she was left and passes this on (live-room.js); the
+// others hide the boat and draw the craft there (fleet.js). Every craft in
+// TackAirCraft goes the same way, the helicopter as the seaplane.
+const r2=v=>Math.round(v*100)/100,r4=v=>Math.round(v*1e4)/1e4;
+function pose(){
+ if(!mode.active||!mode.s)return null;
+ const s=mode.s,c=CRAFT[mode.id]?.physics?.CARD,spin=c?.rotor?s.rotorSpeed:s.rpm,p=[s.x,s.y,s.z,...(s.q||[]),spin||0];
+ if(p.length!==8||!p.every(Number.isFinite))return null;
+ return {id:mode.id,p:p.map((v,i)=>i>=3&&i<7?r4(v):r2(v))};
+}
+// What can be drawn: a craft by its name, eight finite numbers and a turn near unit length.
+function readable(a){
+ if(!a||typeof a!=='object'||typeof a.id!=='string'||!Array.isArray(a.p)||a.p.length!==8||!a.p.every(Number.isFinite))return false;
+ const n=Math.hypot(a.p[3],a.p[4],a.p[5],a.p[6]);return n>.5&&n<1.5;
+}
+const flown=new Map();
+// Another's rotor blows on the water and the boats as one's own does (rotor-wash.js).
+function blow(key,c,s,speed){
+ const R=global.TackRotorWash,time=global.SAILING_GAME?.state?.time;if(!R||!Number.isFinite(time))return;
+ if(!(s.thrust>0)){R.clear(key);return;}
+ const hub=A.pointWorld(s,c.rotor.hub),g=global.SailingWorld?.heightAt?.(hub[0],hub[1]),water=g==null||g<0;
+ R.set(key,{x:hub[0],y:hub[1],agl:hub[2]-(water?0:g),thrust:s.thrust,collective:.5,mass:c.mass,speed,heading:A.angles(s.q).theta,radius:c.rotor.radius,time,water});
+}
+function forget(f){f.model.group.removeFromParent();if(f.plate){f.plate.removeFromParent();f.plate.material.map?.dispose();f.plate.material.dispose();}}
+// A craft seen from outside, from no more than its place and its engine: the
+// surfaces stand still and the blades turn at the speed told.
+function seen(at){
+ const s={x:at[0],y:at[1],z:at[2],q:at.slice(3,7),vx:0,vy:0,time:0,surfaces:{aileron:0,elevator:0,rudder:0},flaps:0,waterRudder:false,throttle:.6,
+  rpm:0,propAngle:0,rotorSpeed:0,rotorAngle:0,tailAngle:0,tilt:[0,0],thrust:0,engineOn:false,broken:false,etl:0,vrs:0};
+ return s;
+}
+function others(scene,fleet,dt){
+ const near=new Set();
+ for(const [id,b] of fleet?.inWorld?fleet.boats:[]){
+  if(id===fleet.id||!readable(b.air)||!CRAFT[b.air.id])continue;
+  const craft=CRAFT[b.air.id],c=craft.physics?.CARD||{},at=b.air.p;
+  let f=flown.get(id);
+  if(f&&(f.scene!==scene||f.craft!==b.air.id)){forget(f);flown.delete(id);f=null;}
+  if(!f){const model=craft.build(scene);if(model.pit)model.pit.visible=false;scene.scene.add(model.group);f={scene,craft:b.air.id,model,s:seen(at)};flown.set(id,f);
+   // The name above her, as above the boats, kept upright whichever way she lies.
+   if(fleet.makeNameplate){try{f.plate=fleet.makeNameplate(scene,id,b.boatId);scene.scene.add(f.plate);}catch{f.plate=null;}}}
+  // Twenty words a second arrive: the craft is let glide between them.
+  const s=f.s,k=1-Math.exp(-dt*12),far=Math.hypot(at[0]-s.x,at[1]-s.y,at[2]-s.z)>60;
+  for(const [i,key] of ['x','y','z'].entries())s[key]=far?at[i]:s[key]+(at[i]-s[key])*k;
+  const sign=s.q[0]*at[3]+s.q[1]*at[4]+s.q[2]*at[5]+s.q[3]*at[6]<0?-1:1;
+  for(let i=0;i<4;i++)s.q[i]=far?at[3+i]:s.q[i]+(sign*at[3+i]-s.q[i])*k;
+  const n=Math.hypot(...s.q)||1;for(let i=0;i<4;i++)s.q[i]/=n;
+  const spin=Math.max(0,at[7]);s.time+=dt;s.engineOn=spin>0;
+  if(c.rotor){s.rotorSpeed=spin;s.rotorAngle=(s.rotorAngle+spin*dt)%(2*Math.PI);s.tailAngle=(s.tailAngle+spin*5.6*dt)%(2*Math.PI);
+   const omega0=c.rotor.rpm*2*Math.PI/60;s.thrust=spin>.8*omega0?c.mass*9.81:0;}
+  else{s.rpm=spin;s.propAngle=(s.propAngle+spin/60*2*Math.PI*dt)%(2*Math.PI);}
+  const moved=Math.hypot(s.x-(f.was?.[0]??s.x),s.y-(f.was?.[1]??s.y));f.was=[s.x,s.y];f.speed=(f.speed||0)+(Math.min(90,moved/Math.max(dt,1e-3))-(f.speed||0))*Math.min(1,dt*4);if(far)f.speed=0;
+  if(c.rotor)blow('mp:'+id,c,s,f.speed);
+  const g=f.model.group;g.position.set(s.x,s.z,-s.y);g.quaternion.set(s.q[1],s.q[3],-s.q[2],s.q[0]);
+  if(f.plate){f.plate.position.set(s.x,s.z+4,-s.y);const eye=scene.camera.position;fleet.updateNameplate?.(f.plate,Math.hypot(s.x-eye.x,s.y+eye.z));}
+  try{craft.update(f.model,s,dt,{cockpit:false,camera:0});}catch(e){if(!f.failed){f.failed=true;global.TackCrashLog?.record('contained',e,{part:'luft, andres fly'});}}
+  near.add(id);
+ }
+ for(const [id,f] of flown)if(!near.has(id)){forget(f);global.TackRotorWash?.clear('mp:'+id);flown.delete(id);}
+}
+global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,fixed,draw,picker,worldFor,padNear,inputFrom,mode,pose,readable,others};
 })(globalThis);
