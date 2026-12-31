@@ -172,7 +172,7 @@
     [['KeyA','◀','Træd til venstre'],['KeyW','▲','Gå frem'],['KeyS','▼','Gå tilbage'],['KeyD','▶','Træd til højre']].map(([code,face,name])=>`<button type="button" data-walk="${code}" aria-label="${name}">${face}</button>`).join('')+
     '<button type="button" class="walk-run" aria-pressed="false">Løb</button></div><button type="button" class="walk-act"><span></span> <kbd>E</kbd></button>';
   const CSS='#walkPanel{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:14px;pointer-events:auto;white-space:nowrap;z-index:4}'+
-    '#walkPanel[hidden],#walkPanel .walk-keys[hidden],#walkPanel .walk-tip:empty{display:none}#walkPanel p{margin:0;font-size:13px}#walkPanel button{min-height:40px;min-width:40px;touch-action:none}#walkPanel .walk-run[aria-pressed=true]{background:#e77948;color:#fff}'+
+    '#walkPanel[hidden],#walkPanel .walk-keys[hidden],#walkPanel .walk-tip:empty{display:none}#walkPanel p{margin:0;font-size:13px}#walkPanel kbd{margin-left:4px;padding:0 6px;border:1px solid #ffffff55;border-radius:5px;font:inherit;font-size:12px}#walkPanel button{background:#ffffff14;color:inherit;border:1px solid #ffffff33;border-radius:9px;padding:0 12px;font:inherit;cursor:pointer;min-height:40px;min-width:40px;touch-action:none}#walkPanel .walk-run[aria-pressed=true]{background:#e77948;color:#fff}'+
     'body.on-foot #hud>:not(#walkPanel):not(#toast):not(#pauseBadge):not(.topbar){display:none!important}'+
     // Above the dock while he is still aboard.
     'body:not(.on-foot) #walkPanel{bottom:auto;top:96px}@media(max-width:600px){#walkPanel{flex-wrap:wrap;justify-content:center;white-space:normal;width:92vw}}';
