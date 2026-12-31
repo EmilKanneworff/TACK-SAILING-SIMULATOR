@@ -26,7 +26,7 @@ root.PowerboatLines.LINES.minijet=LINES;
 function config(){
  const length=3.05,beam=1.42;
  return {
-  shortName:'Minijet 22',kind:'motor',vee:true,jet:true,length,referenceWaterline:2.7,beam,hullDepth:.71,deckY:.50,rocker:0,chinePower:1,
+  shortName:'Minijet 22',kind:'motor',ignition:'jet',vee:true,jet:true,length,referenceWaterline:2.7,beam,hullDepth:.71,deckY:.50,rocker:0,chinePower:1,
   shape:[[-1.469,.86],[-.554,1],[.278,.98],[.832,.84],[1.178,.62],[1.415,.36],[1.581,.04]].map(([x,w])=>[x/length,w]),
   // 150 kg of aluminium hull, decks and fittings, and 75 kg of engine, pump
   // and fuel under the hatch aft. One driver of 85 kg.

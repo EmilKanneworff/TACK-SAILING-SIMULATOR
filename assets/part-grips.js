@@ -41,7 +41,7 @@
       if(laser&&spread(parts,'main')<.5)add('main',[m.mastX,deck+.4,0],[m.mastX,m.boomY+2.4,0],.1);
     }
     if(m.jibArea&&spread(parts,'jib')<.5){
-      const at=t=>[m.jibTackX+(m.jibHeadX-m.jibTackX)*t,m.jibTackY+(m.jibHeadY-m.jibTackY)*t,0];
+      const at=t=>[m.jibTackX+(m.jibHeadX-m.jibTackX)*t,m.jibTackY+((m.drawnRig?.jibHeadY??m.jibHeadY)-m.jibTackY)*t,0];
       add('jib',at(.03),at(.6),thin*1.3);
     }
     if(m.extraSails)if(m.gennakerTackX)add('bag',[bow+.35,deck+.09,0],[m.gennakerTackX-.1,deck+.12,0],.15);
@@ -77,7 +77,7 @@
 
   // Everything that can be pressed besides what gear-view.js has found itself.
   function grips(parts){
-    const {scene}=parts,list=scene.craft?scene.craft.grips():scene.ferry?ferry(scene):sailing(parts);
+    const {scene}=parts,list=scene.craft?scene.craft.grips():scene.ferry?scene.ferry.grips?.()||ferry(scene):sailing(parts);
     // Hung out, a fender covers its own length of the side. Stowed, the place
     // on the rail where it belongs is what one takes hold of.
     if(parts.fender)for(const {x,side} of parts.fender.places){

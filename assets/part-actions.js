@@ -16,7 +16,7 @@
 (function(global){
   'use strict';
   const $=id=>document.getElementById(id),percent=x=>Math.round(100*x)+' %',DEG=Math.PI/180;
-  const DO={anchor:['Kast ankeret','Hæv ankeret'],berth:['Fortøj ved broen','Kast los'],mooring:['Gør fast ved bøjen','Slip bøjen'],
+  const DO={berth:['Fortøj ved broen','Kast los'],mooring:['Gør fast ved bøjen','Slip bøjen'],
     fenders:['Sæt fendere ud','Tag fendere ind'],rudder:['Løft roret op','Sænk roret'],preventer:['Sæt bomsikring','Slip bomsikring']};
   const STEPS={furl:['Rul ud','Rul ind'],vang:['Slæk','Stram'],traveller:['Mod bagbord','Mod styrbord']};
   const NAMES={rudder:'Ror',bag:'Store forsejl',crew:'Besætning',foils:'Foiler',thruster:'Bovpropel',ramp:'Agterrampe',moor:'Trosser',lights:'Lanterner',searchlight:'Projektør',horn:'Horn',motor:'Motor',bridge:'Styrehus',pilot:'Rat og autopilot',reef:'Reb'};
@@ -32,15 +32,17 @@
     tool(c,id,as){
       const {panel}=this,t=panel.tool(id);if(!t||!t.on(c))return null;
       const v=t.view(c),on=!!v.pressed,again=()=>t.view(panel.context()).pressed?panel.turnOff(t):panel.press(t);
-      return {id,as,tool:t,label:DO[id]?.[id==='rudder'?+!!c.command.rudderUp:+on]||t.name,name:t.name,state:v.full||v.state,on:!!(on||v.lit),flip:!!DO[id],reason:on?'':v.off||'',key:t.hint,
-        run:t.press?again:undefined,children:this.steps(c,t)};
+      // The anchor has three presses: let go, stop and haul in.
+      const own=id==='anchor'?global.TackAnchor.LABEL[global.TackAnchor.next(c.g.anchor,c.command)]:null;
+      return {id,as,tool:t,label:own||DO[id]?.[id==='rudder'?+!!c.command.rudderUp:+on]||t.name,name:t.name,state:v.full||v.state,on:!!(on||v.lit),flip:!!(own||DO[id]),reason:on?'':v.off||'',key:t.hint,
+        run:t.press?own?()=>v.off&&!on&&c.g.anchor.phase==='stowed'?panel.press(t):panel.turnOff(t):again:undefined,children:this.steps(c,t)};
     }
     steps(c,t){
       const {panel}=this,p=c.command.pilot,small=(id,label,run,reason='',on,key)=>({id:t.id+'-'+id,label,run,reason,on,key});
       if(t.step)return [small('less',STEPS[t.id][0],()=>panel.step(t,-1),t.view(c).off,undefined,t.hint&&'⇧'+t.hint),small('more',STEPS[t.id][1],()=>panel.step(t,1),t.view(c).off,undefined,t.hint)];
       if(t.id==='board'){const now=c.command.board??1,set=v=>()=>panel.order('board',v),off=c.reason('board');
         return [small('down','Nede',set(null),off,now>.75),small('half','Halvt',set(.5),off,now<=.75&&now>.25),small('up','Oppe',set(0),off,now<=.25)];}
-      if(t.id==='anchor'){const out=c.g.anchor.phase==='down'?'':'Ankeret skal ligge på bunden først';return [small('in','Hal 5 m ind',()=>panel.stepRode(-5),out,undefined,'8'),small('out','Giv 5 m line',()=>panel.stepRode(5),out,undefined,'9')];}
+      if(t.id==='anchor'){const out=c.g.anchor.phase==='down'?'':'Ankeret skal ligge på bunden først';return [small('in','Hal 5 m ind',()=>panel.stepRode(-5),out,undefined,'8'),small('out','Slip 5 m mere',()=>panel.stepRode(5),out,undefined,'9')];}
       if(t.id==='pilot'){const none=p?'':'Autopiloten er slået fra',off=c.reason('pilot');
         return [small('course','Hold kurs',()=>panel.pilotHold('course'),off,p?.mode==='course'),small('wind','Hold vindvinkel',()=>panel.pilotHold('wind'),off,p?.mode==='wind'),
           ...[[-10,'10° mod bagbord'],[-1,'1° mod bagbord'],[1,'1° mod styrbord'],[10,'10° mod styrbord']].map(([d,label])=>small('turn'+d,label,()=>panel.pilotTurn(d),none))];}

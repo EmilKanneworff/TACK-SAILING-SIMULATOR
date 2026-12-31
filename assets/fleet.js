@@ -3,6 +3,14 @@
 'use strict';
 const Sim=globalThis.TackSimulation,P=Sim.physics,Cloth=Sim.cloth;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+// With many others on the water, only the nearest are posed and wetted as often
+// as alone. The rest wait some pictures and some time, keep their sailors shown
+// only closer by and turn into their simple shape sooner. They move every picture.
+const CROWD={others:3,full:2,near:15,pictures:3,water:100,stale:.25,detail:.6,crew:.6};
+// The name over another sailor, in one place. width and height are today's
+// plate in metres. Within `full` metres the plate shrinks on the screen, evenly
+// with the distance, to nearShare of its size there at `near`.
+const NAMEPLATE={width:5,height:2.2,full:60,near:8,nearShare:.45};
 function blendFields(from,to,fraction,keys){
  if(!to)return to;
  const result={...to};
@@ -68,6 +76,8 @@ class SailMemory {
  }
  clear(){this.kept.length=0;}
 }
+// What taking in one picture from the host may cost, and the fewest steps replayed.
+const SLOW_MS=12,LEAST_STEPS=4;
 class Fleet {
  constructor(bridge,send){
   this.bridge=bridge;this.send=send;this.players=[];this.boats=new Map();this.actors=new Map();
@@ -100,7 +110,13 @@ class Fleet {
  onMessage(m){
   if(m.session!==this.session||m.type!=='snapshot'||m.seq<=this.lastSnapshot||!m.state?.boats)return;
   this.lastSnapshot=m.seq;
-  this.receive(m.state);
+  // A slow machine cannot take in every picture. It takes the newest one, once a
+  // frame: the older ones say nothing that the newest does not.
+  const frame=globalThis.requestAnimationFrame;
+  if(!this.waiting&&!(this.replayMs>SLOW_MS&&frame)){this.receive(m.state);return;}
+  const scheduled=!!this.waiting;
+  this.waiting=m.state;
+  if(!scheduled)frame(()=>{const state=this.waiting;this.waiting=null;if(state)this.receive(state);});
  }
  step(control,now,dt){
   if(!this.inWorld||!this.synced)return;
@@ -113,7 +129,7 @@ class Fleet {
   // the tiller a little in every step. Sixty messages a second of that queue up
   // at a busy server, and the helm then arrives there seconds late.
   const changed=!old||old.crewInput?.order!==control.crewInput?.order||old.crewInput?.epoch!==control.crewInput?.epoch||
-   ['steerDigital','trimKey','crewPose','crew','spinnaker','downwindType','guests'].some(key=>old[key]!==control[key])||
+   ['steerDigital','trimKey','crewPose','crew','spinnaker','downwindType','guests','ashore'].some(key=>old[key]!==control[key])||
    ['steer','sheetTarget'].some(key=>old[key]!==control[key]&&!(Math.abs(old[key]-control[key])<.2&&old[key]*control[key]>0));
   if(changed||now-this.lastInput>=50){
    this.lastInput=now;
@@ -152,10 +168,15 @@ class Fleet {
  // Replaying every unacknowledged step is the dearest work a client does.
  // Leave the prediction alone while the authority agrees with it, and cap
  // the share of a slow processor that small corrections may take.
+ // As many of the newest steps as a slow machine can replay in SLOW_MS. A fast one
+ // replays them all.
+ replayable(){
+  return this.stepCost?this.pending.slice(-Math.max(LEAST_STEPS,Math.floor(SLOW_MS/this.stepCost))):this.pending;
+ }
  keepPrediction(my,now){
   const local=this.bridge.state(),server=poseOf(my),step=this.pending[0]?.dt||1/60;
   if(my.recovering||local.recovering||!this.history.length)return false;
-  if(Math.abs(local.time-(my.time+this.pending.length*step))>step*4.5)return false;
+  if(Math.abs(local.time-(my.time+this.replayable().length*step))>step*4.5)return false;
   let own=null;
   for(let i=this.history.length-1;i>=0&&!own;i--)if(Math.abs(this.history[i].time-my.time)<=step*.51)own=this.history[i];
   if(!own||own.flags!==server.flags)return false;
@@ -184,8 +205,11 @@ class Fleet {
    if(newStart||!this.keepPrediction(my,started)){
     this.history=[];
     if(newStart)this.sails.clear();else this.sails.dress(my);
-    this.bridge.correct(my,this.pending,newStart,rejoined);
+    const steps=this.replayable();
+    this.bridge.correct(my,steps,newStart,rejoined);
     this.replayedAt=performance.now();this.replayMs=this.replayedAt-started;
+    // Too short a replay says little about the price of a step.
+    if(steps.length>=LEAST_STEPS)this.stepCost=this.replayMs/steps.length;
    }
    this.synced=true;
    this.bridge.wait(false);
@@ -213,11 +237,18 @@ class Fleet {
    map:scene.makeLabel(info?.name||'Sejler',false,info?.color||'#ffffff'),transparent:true,depthWrite:false
   }));
   label.position.set(0,scene.modelFor(boatId).mastHeight*.5+2,0);
-  label.scale.set(5,2.2,1);
+  label.scale.set(NAMEPLATE.width,NAMEPLATE.height,1);
   return label;
  }
+ // The plate is as large as before far off, so the others can be found. Inside
+ // NAMEPLATE.full it shrinks on the screen in step with the distance, down to
+ // nearShare at NAMEPLATE.near, so it never covers her sails.
  updateNameplate(label,distance){
+  const look=NAMEPLATE,d=Math.max(distance,1),near=clamp((look.full-d)/(look.full-look.near),0,1);
+  // size is the plate's world size as a part of the old one.
+  const size=d>=look.full?1:d/look.full*(1-(1-look.nearShare)*near);
   label.visible=distance<460;label.material.opacity=clamp((460-distance)/150,0,1);
+  label.scale.set(look.width*size,look.height*size,1);
  }
  dropSilhouette(id){
   const silhouette=this.silhouettes.get(id);
@@ -227,14 +258,34 @@ class Fleet {
   }
   this.silhouettes.delete(id);
  }
+ drawSilhouette(scene,id,s,view,bodyPose,fraction,distance){
+  let silhouette=this.silhouettes.get(id);
+  if(!silhouette){silhouette=scene.createBoatSilhouette(s.boatId);this.silhouettes.set(id,silhouette);}
+  silhouette.root.visible=true;
+  silhouette.root.position.set(bodyPose.x,bodyPose.heave,-bodyPose.y);
+  silhouette.root.rotation.y=view?view.from.theta+P.wrap(view.to.theta-view.from.theta)*fraction:s.theta;
+  silhouette.body.rotation.set(bodyPose.heel,0,bodyPose.pitch||0,'ZXY');
+  silhouette.boom.rotation.y=bodyPose.boom||0;
+  if(distance<460&&!silhouette.nameplate){
+   silhouette.nameplate=this.makeNameplate(scene,id,s.boatId);silhouette.body.add(silhouette.nameplate);
+  }
+  if(silhouette.nameplate)this.updateNameplate(silhouette.nameplate,distance);
+ }
  render(dt){
   if(!this.inWorld||!this.session)return;
   const scene=this.bridge.scene(),env=this.bridge.env(),world=this.bridge.state(),now=performance.now();
   const {remoteDistance}=scene.graphicsProfile,eye=scene.camera.position;scene.others=this.boats;
+  const View=globalThis.TackCharacterView,lookOf=id=>View.look(this.players.find(p=>p.id===id));
+  scene.look=lookOf(this.id);
+  const byDistance=[...this.boats].filter(([id])=>id!==this.id)
+   .map(([id,s])=>[id,Math.hypot(s.x-eye.x,s.y+eye.z)]).sort((a,b)=>a[1]-b[1]);
+  const crowded=byDistance.length>=CROWD.others;
+  this.asked=false;
+  const nearest=new Set(byDistance.filter(([,d],i)=>i<CROWD.full||d<CROWD.near).map(([id])=>id));
   for(const [id,s] of this.boats){
    if(id===this.id)continue;
    let actor=this.actors.get(id),silhouette=this.silhouettes.get(id);
-   if(actor&&actor.boatId!==s.boatId){actor.disposeBoat();this.actors.delete(id);actor=null;}
+   if(actor&&(actor.boatId!==s.boatId||actor.look!==lookOf(id))){actor.disposeBoat();this.actors.delete(id);actor=null;}
    if(silhouette&&(silhouette.boatId!==s.boatId||silhouette.root.parent!==scene.scene)){
     this.dropSilhouette(id);silhouette=null;
    }
@@ -242,42 +293,34 @@ class Fleet {
    const fraction=view?clamp((now-view.at)/view.duration,0,1):1;
    const bodyPose=view?blendFields(view.from,view.to,fraction,['x','y','heave','heel','pitch','boom']):s;
    const distance=Math.hypot(bodyPose.x-eye.x,bodyPose.y+eye.z);
-   const detailRange=scene.graphicsProfile.detailRanges[1]*(1-.14*scene.cpuDetail);
+   const simple=crowded&&!nearest.has(id);
+   const detailRange=scene.graphicsProfile.detailRanges[1]*(1-.14*scene.cpuDetail)*(simple?CROWD.detail:1);
    const showDetail=distance<detailRange+(actor?.boatRoot.visible?20:0);
    if(!showDetail&&actor){actor.boatRoot.visible=actor.hull.visible=false;}
    if(distance>=remoteDistance){
     if(silhouette)silhouette.root.visible=false;
     continue;
    }
-   if(!showDetail){
-    if(!silhouette){silhouette=scene.createBoatSilhouette(s.boatId);this.silhouettes.set(id,silhouette);}
-    silhouette.root.visible=true;
-    silhouette.root.position.set(bodyPose.x,bodyPose.heave,-bodyPose.y);
-    silhouette.root.rotation.y=view?view.from.theta+P.wrap(view.to.theta-view.from.theta)*fraction:s.theta;
-    silhouette.body.rotation.set(bodyPose.heel,0,bodyPose.pitch||0,'ZXY');
-    silhouette.boom.rotation.y=bodyPose.boom||0;
-    if(distance<460&&!silhouette.nameplate){
-     silhouette.nameplate=this.makeNameplate(scene,id,s.boatId);silhouette.body.add(silhouette.nameplate);
-    }
-    if(silhouette.nameplate)this.updateNameplate(silhouette.nameplate,distance);
-    continue;
-   }
-   if(silhouette)silhouette.root.visible=false;
+   const stand=()=>this.drawSilhouette(scene,id,s,view,bodyPose,fraction,distance);
+   if(!showDetail){stand();continue;}
    if(!actor){
-    actor=scene.createBoatActor(s.boatId);
+    actor=scene.createBoatActor(s.boatId,lookOf(id));
     actor.nameplate=this.makeNameplate(scene,id,s.boatId);actor.hull.add(actor.nameplate);
     this.actors.set(id,actor);
    }
    const pose=view?visualPose(view,now):s;
    const draw={...pose,time:world.time,seaState:world.seaState,waveProfile:world.waveProfile};
    const others=Cloth.has(s)?{...env,lee:Cloth.lees([world,...[...this.boats].filter(boat=>boat[0]!==id).map(boat=>boat[1])])}:env;
-   actor.boatRoot.visible=actor.hull.visible=true;
    this.updateNameplate(actor.nameplate,distance);
-   const crewRange=(scene.quality==='low'?34:96)*(1-.12*scene.cpuDetail);
+   const crewRange=(scene.quality==='low'?34:96)*(1-.12*scene.cpuDetail)*(simple?CROWD.crew:1);
    actor.crewDetail=distance<crewRange+(actor.crewDetail?5:0);
    const baseInterval=scene.quality==='low'?(distance<37?65:140):distance<160?30:125;
    const detailInterval=baseInterval+(distance>50?scene.cpuDetail*30:0);
-   if(!actor.lastDetailAt||now-actor.lastDetailAt>=detailInterval){
+   // Counted in pictures too: a slow computer's pictures are further apart than
+   // the intervals, and would otherwise pose every boat in every one.
+   actor.posed=(actor.posed??0)+1;
+   if(!actor.lastDetailAt||now-actor.lastDetailAt>=detailInterval&&(!simple||actor.posed>=CROWD.pictures)){
+    actor.posed=0;
     const detailDt=actor.lastDetailAt?Math.min(.2,(now-actor.lastDetailAt)*.001):dt;
     actor.lastDetailAt=now;actor.updateBoat(draw,others,detailDt);
    }else{
@@ -286,14 +329,42 @@ class Fleet {
    }
    // A fast craft is soon far off, and her white track is seen from afar.
    const reach=actor.craft?3.6:1;
-   scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50)*reach);
+   actor.unwetted=(actor.unwetted??CROWD.pictures)+1;
+   // Never so long apart that her waves drop out of the water (game seconds).
+   if(!simple||actor.wettedAt==null||Math.abs(world.time-actor.wettedAt)>=CROWD.stale||
+     actor.unwetted>=CROWD.pictures&&now-actor.wettedNow>=CROWD.water){
+    actor.unwetted=0;actor.wettedAt=world.time;actor.wettedNow=now;
+    scene.hullWater.remote(id,actor,draw,env,distance<(scene.quality==='low'?20:50)*reach);
+   }
+   // Her silhouette sails for her until the graphics card is ready for her. The
+   // water has had its say first, for it changes her materials.
+   if(!this.drawable(scene,actor)){actor.boatRoot.visible=actor.hull.visible=false;stand();continue;}
+   actor.boatRoot.visible=actor.hull.visible=true;
+   const shown=this.silhouettes.get(id);if(shown)shown.root.visible=false;
   }
+ }
+ // A boat that has just been built needs drawing programs that the graphics
+ // card may spend seconds on. Say no until they are there. Only one boat in
+ // each picture asks for hers.
+ drawable(scene,actor){
+  const Ahead=globalThis.TackShaderAhead;
+  if(!Ahead?.able(scene)||actor.warmed===actor.boatRoot)return true;
+  if(actor.job?.root!==actor.boatRoot)actor.job={root:actor.boatRoot};
+  if(!actor.job.list||actor.job.list.length){
+   if(this.asked)return false;
+   this.asked=true;
+  }
+  try{if(!Ahead.ready(scene,actor.job))return false;}
+  catch(error){globalThis.TackCrashLog?.record('contained',error,{part:'forvarmning'});}
+  actor.warmed=actor.boatRoot;actor.job=null;return true;
  }
  resetWorld(){
   for(const actor of this.actors.values())actor.disposeBoat();
+  // Ashore from the shared game she has her usual sailor again.
+  const scene=this.inWorld&&this.bridge.scene();if(scene)scene.look=null;
   this.actors.clear();
   for(const id of this.silhouettes.keys())this.dropSilhouette(id);
-  this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;
+  this.boats.clear();this.views.clear();this.pending=[];this.history=[];this.replayedAt=-Infinity;this.lastControl=null;this.waiting=null;
   this.inWorld=false;this.synced=false;this.lastInput=-Infinity;this.serial=null;this.serverTime=0;this.sails.clear();this.bridge.lee?.(null);
  }
  clear(){

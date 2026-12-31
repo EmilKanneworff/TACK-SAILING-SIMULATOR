@@ -43,9 +43,16 @@
    seat(2.7,1.11,-.78,-1,1.11,{long:true}),seat(2.7,1.11,.78,1,1.11,{long:true}),seat(3.7,1.14,-.60,-1,1.14,{long:true}),seat(3.7,1.14,.60,1,1.14,{long:true})],dog:seat(4.6,1.09,0)},
   // Seven aboard with the driver: the port bucket, the sofa across the stern and its arm along the port side.
   speedboat:{max:6,seats:[seat(-.40,.74,-.60,0,.26),seat(-2.17,.78,.25,0,.26),seat(-2.17,.78,-.70,0,.26),seat(-1.30,.78,-.72,1,.26),seat(-2.17,.78,-.22,0,.26),seat(-1.85,.78,-.72,1,.26)],dog:seat(-1.0,.26,.35,2)},
+  // Two on the sofa across the stern, one on each side bench and two in the
+  // open bow.
+  wakeboard:{max:6,seats:[seat(-2.05,.66,-.45,0,.30),seat(-2.05,.66,.45,0,.30),seat(-1.0,.66,-.82,1,.30),seat(-1.0,.66,.82,-1,.30),seat(2.0,.72,-.50,0,.36),seat(2.0,.72,.50,0,.36)],dog:seat(-.6,.22,-.3,2)},
+  // Beside the throttle man and the two behind them: four seats in all.
+  racerkat:{max:3,seats:[seat(-3.05,.72,-.45,0,.40),seat(-4.15,.72,.45,0,.40),seat(-4.15,.72,-.45,0,.40)],dog:seat(-3.7,.40,0,2)},
   // Her crew fill and cross the cockpit, so these sit on the deck clear of it:
   // one on each side ahead of it, and one right aft.
   dinghy:{max:3,seats:[seat(-.12,.68,-.85,-1),seat(-.12,.68,.85,1),seat(-4.46,.68,0)],dog:seat(2.5,.68,0)},
+  // Beside the skipper's bench on the flybridge, the fighting chair and the lid aft.
+  sportsfisker:{max:3,seats:[seat(.20,3.74,-.35,0,3.19),seat(-5.85,1.27,0,2,.55),seat(-.55,3.72,1.45,-1,3.19)],dog:seat(-4.6,.57,.9)},
   longship:{max:10,seats:[-2.6,2.6,-4,4,-5.4,5.4,-6.8,6.8,-8.2,8.2].map(x=>seat(x,.27,0)),dog:seat(9.5,.27,0,2)}
  };
  // Where one of them can be moved to by hand: the usual places, and `spots`.

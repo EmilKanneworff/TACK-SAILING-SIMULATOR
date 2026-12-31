@@ -18,7 +18,7 @@ async function open(page) {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:' + PORT);
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'windsurfer'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="windsurfer"]').click(); });
   return errors;
 }
 async function aboard(page) {
@@ -43,13 +43,15 @@ test('the start page lets her take a sail and a foil, and the game remembers the
   await page.selectOption('#introSail', '5'); await page.selectOption('#introFoil', 'foil');
   await expect(row.locator('small')).toContainText('5 m² passer til cirka 11 m/s');
   await page.click('#startButton');
+  // The rig is there from the first step of the game, not from the click.
+  await page.waitForFunction(() => SAILING_GAME.state.motor, null, wait);
   await expect.poll(async () => { const r = await rig(page); return [r.sail, r.foil]; }, wait).toEqual([5, true]);
   await page.reload();
   await page.waitForFunction(() => window.SAILING_GAME, null, { timeout: 60000 });
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'windsurfer'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="windsurfer"]').click(); });
   await expect(page.locator('#introSail')).toHaveValue('5'); await expect(page.locator('#introFoil')).toHaveValue('foil');
   // No other craft shows the row.
-  await page.evaluate(() => { const pick = document.getElementById('introBoat'); pick.value = 'laser'; pick.onchange(); });
+  await page.evaluate(() => { document.querySelector('#boatPicker [data-boat="laser"]').click(); });
   await expect(row).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -108,7 +110,8 @@ test('space pumps, E leans, and on Svær Shift with the arrows lifts and lowers 
   await page.keyboard.press('Space'); await expect(page.locator('#pauseBadge')).toBeHidden();
   await page.keyboard.down('KeyE'); await expect.poll(async () => (await look()).bow, wait).toBe(1); await page.keyboard.up('KeyE');
   await page.evaluate(() => { const s = SAILING_GAME.state; s.vx = s.vy = 0; const pick = document.getElementById('difficulty'); pick.value = 'hard'; pick.onchange(); });
-  await page.keyboard.press('KeyF'); await expect.poll(async () => (await look()).foil, wait).toBe(true);
+  for (const key of ['KeyF', 'KeyF', 'KeyF', 'Digit4', 'Escape']) await page.keyboard.press(key);
+  await expect.poll(async () => (await look()).foil, wait).toBe(true);
   await page.keyboard.press('ArrowUp'); const before = await look();
   await page.keyboard.down('Shift'); await page.keyboard.down('ArrowUp'); await expect.poll(async () => (await look()).ride, wait).toBeGreaterThan(.9); await page.keyboard.up('ArrowUp');
   // It is his feet, and not the sail.
@@ -125,14 +128,14 @@ test('sail and foil are changed lying still, and not at speed', async ({ page })
   test.setTimeout(150000);
   const errors = await aboard(page), still = moving => page.evaluate(v => { const s = SAILING_GAME.state; s.vx = v * Math.cos(s.theta); s.vy = v * Math.sin(s.theta); }, moving);
   await page.keyboard.press('KeyX'); await still(0);
-  await page.keyboard.press('Digit6');
+  for (const key of ['KeyF', 'Digit6']) await page.keyboard.press(key);
   await expect.poll(async () => (await rig(page)).sail, wait).toBe(6);
-  await still(0); await page.keyboard.press('KeyF');
+  await still(0); for (const key of ['KeyF', 'KeyF', 'Digit4']) await page.keyboard.press(key);
   await expect.poll(async () => (await rig(page)).foil, wait).toBe(true);
   // The model follows: another sail, and the wing under the board.
   const built = () => page.evaluate(() => { const box = new THREE.Box3().setFromObject(SAILING_GAME.scene.hull); return { low: box.min.y, high: box.max.y }; });
   await expect.poll(async () => (await built()).low, wait).toBeLessThan(-.7);
-  await still(8); await page.keyboard.press('Digit9'); await page.waitForTimeout(600);
+  await still(8); for (const key of ['Escape', 'KeyF', 'KeyF', 'Digit6']) await page.keyboard.press(key); await page.waitForTimeout(600);
   expect((await rig(page)).sail).toBe(6);
   await expect(page.getByText('lig stille for at skifte').first()).toBeVisible();
   expect(errors).toEqual([]);

@@ -31,7 +31,7 @@ root.PowerboatLines.LINES.speedboat=LINES;
 function config(){
  const length=6.30,beam=2.45,half=beam/2,stations=[-2.95,-2.2,-1.2,0,1.2,2.2,3.0,3.25,3.35];
  return {
-  shortName:'Daycruiser 21',kind:'motor',vee:true,length,referenceWaterline:5.6,beam,hullDepth:1.1,deckY:.80,rocker:0,chinePower:1,
+  shortName:'Daycruiser 21',kind:'motor',ignition:'v8',keyRocks:true,vee:true,length,referenceWaterline:5.6,beam,hullDepth:1.1,deckY:.80,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,LINES.side.z(x))/half]),
   // Hull, deck, cuddy and fuel; the V6 and its drive in the box under the aft
   // sofa; the screen, pods and upholstery; and the driver.

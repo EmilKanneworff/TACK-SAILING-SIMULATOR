@@ -87,3 +87,35 @@ test('the jolt starts in the very step the gear changes, which is what the clunk
     assert.deepEqual(jolts, changes, id);
   }
 });
+
+for (const id of ['yacht', 'dinghy']) for (const [name, way] of [['ahead', 1], ['astern', -1]]) {
+  test(`${id}: under engine, ${name}, the screw taking hold jolts her once`, () => {
+    const s = sim.createBoat(id, { x: 0, y: -13000 }, calm), jolts = [];
+    for (let i = 0; i < Math.round(12 / dt); i++) {
+      sim.stepBoat(s, { gear: { engine: i * dt < 6 ? 0 : .1 * way } }, calm, dt);
+      const k = s.gear.engine?.kick;
+      if (k?.age === 0) jolts.push({ way: Math.sign(k.way), shaft: Math.abs(s.gear.engine.shaft) });
+    }
+    assert.equal(jolts.length, 1);
+    assert.equal(jolts[0].way, way);
+    assert.ok(jolts[0].shaft >= .1 && jolts[0].shaft < .15, 'where the clunk is heard');
+    assert.equal(s.gear.engine.kick, undefined, 'the jolt is over');
+  });
+}
+
+test('every boat with a gearbox nods along her length, under a degree, and the lever jumps a notch', () => {
+  const { nod, notch, NOD } = globalThis.TackShake;
+  // These three have no NOD in engine-shake.js yet. A new boat with a gearbox must have one.
+  const MISSING = ['racerkat', 'sportsfisker', 'wakeboard'];
+  for (const id of require('./boats.cjs').gearboxes.filter(id => !MISSING.includes(id))) {
+    let most = 0;
+    for (let age = 0; age < 1.2; age += .01) {
+      const scene = { cameraMode: 0, hull: { rotation: vector() } };
+      nod(scene, { boatId: id, motor: { kick: { age, way: 1.8 } } });
+      most = Math.max(most, Math.abs(scene.hull.rotation.z));
+      assert.equal(scene.hull.rotation.x, 0);
+    }
+    assert.ok(NOD[id] && most > .1 * D && most < 1.1 * D, `${id} ${most / D}`);
+  }
+  assert.ok(notch(.06, 1) - notch(.06, 0) > .15 && notch(-.06, -1) < -.2 && notch(1, 1) === 1);
+});

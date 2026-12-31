@@ -1,4 +1,4 @@
-const { introOption, openSails, sailDial } = require('../scripts/browser-setup.cjs');
+const { openSails, sailDial, chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -9,12 +9,12 @@ test.use({ launchOptions: { executablePath: process.env.CHROME_PATH || '/Applica
 test('the sail menu strikes and sets the main and jib in the running game', async ({ page }) => {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME);
-  await (await introOption(page, '#introBoat')).selectOption('yacht');
+  await chooseBoat(page, 'yacht');
   await page.click('#startButton');
   await page.waitForFunction(() => SAILING_GAME.state.time > .3);
   const full = await page.evaluate(() => SAILING_GAME.state.sail.main.area);
   await openSails(page);
-  await page.keyboard.press('Digit5');
+  await page.keyboard.press('Digit4');
   await sailDial(page, 'jib').click();
   for (const type of ['main', 'jib']) await expect(sailDial(page, type)).toHaveAttribute('aria-pressed','false');
   await page.waitForFunction(() => SAILING_GAME.state.sailSet?.main === 0 && SAILING_GAME.state.sailSet.jib === 0);

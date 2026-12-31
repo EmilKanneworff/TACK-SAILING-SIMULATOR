@@ -165,6 +165,15 @@ void walk(inout vec3 p,inout vec3 n){
     'dyreborg-havn':{queue:[1.4,2.2],walk:[[3.2,-.3],[4.7,-3],[4.9,-15],[5.4,-29],[6.5,-34.6],[13,-36.6],[23,-34.6]],road:[[3.6,-.1],[5.4,-3.4],[5.6,-15],[5.0,-29]],wait:[[3.2,-1.0],[3.1,-7.6]]},
     'bjorno-havn':{queue:[3.0,2.1],walk:[[3.4,.5],[7,-.2],[11.6,-5.2],[17.0,-15.6],[19.5,-22.6],[34.4,-48.3],[48.1,-65.6]],road:[[3.4,.8],[5.2,.8],[7.6,-.1],[11.9,-4.9],[12.3,-7.2],[17.5,-15.6],[20.0,-22.7],[34.4,-48.5],[48.1,-66],[71.5,-89.4]],wait:[[3.5,1.2],[3.4,8.0]]}
   },quay=b=>QUAYS[b.id]||QUAYS['faaborg-havn'];
+  /* The ways at the berths of the car ferry to Lyø and Avernakø, in map metres.
+     `road` leads ashore from her ramp and the queue stands along it from `from`
+     metres on; `out` is the way the cars she lands take, ending at the ramp;
+     `folk` is where the first waits, and the step to the next. */
+  const CAR_QUAYS={
+    'faaborg-lyo':{road:[[108.8,-49],[111,-45],[113,-39],[113,-26],[112,-10],[112,0],[116,3],[121,2],[123,-4],[124,-20],[125,-32]],from:8,out:[[140,4],[136,-12],[132,-30],[120,-46],[109.6,-50]],folk:[106,-40,0,1.1]},
+    'lyo-havn':{road:[[-1299.5,-1125],[-1298.4,-1129],[-1297.6,-1134],[-1301,-1143],[-1305,-1156],[-1308,-1170],[-1309,-1181],[-1308,-1194]],from:24,out:[[-1301,-1143],[-1297.6,-1134],[-1298.4,-1129],[-1299.5,-1125]],folk:[-1298.2,-1126.5,.25,-.95]},
+    'avernako-havn':{road:[[171,-1461],[170.9,-1469.6],[172,-1474],[170.6,-1478],[172,-1482],[174,-1486],[177,-1491],[180,-1497],[190,-1511],[197,-1526]],from:33,out:[[177,-1491],[172,-1482],[172,-1474],[170.9,-1469.6],[171,-1461]],folk:[169.3,-1471.3,-.1,-1]}
+  };
   const queuePlace=(b,i)=>{const [back,off]=quay(b).queue;return ashore(b,back+.85*(i%2)+.12*Math.sin(i*5.1),off+Math.sign(off)*(.68*(i>>1)+.10*Math.sin(i*2.3)));};
   // The upper side of the gate, from the hinge to the end of the flap.
   const gate=turn=>{const l=GATE.length+GATE.flap;return [deck(GATE.x+.12,0,GATE.y+.03),deck(GATE.x-Math.sin(turn)*l,0,GATE.y+.02+Math.cos(turn)*l)];};
@@ -302,5 +311,5 @@ void walk(inout vec3 p,inout vec3 n){
       if(i.d<=parked+.02||open<.55&&m.car)f.in=null;else{f.car.visible=false;put(f.shoreCar,follow(pts),i.d);}
     }else if(queue?.car){paint(f.shoreCar,kind(trip));put(f.shoreCar,follow(pts),waits);}
   }
-  global.TackFerryPeople={skipper,pose,People,PLACES,FLOOR,WHEEL,LEVER,GATE,QUAYS,slope,ground,ashore,queuePlace,car};
+  global.TackFerryPeople={skipper,pose,People,PLACES,FLOOR,WHEEL,LEVER,GATE,QUAYS,CAR_QUAYS,slope,ground,ashore,queuePlace,car};
 })(globalThis);

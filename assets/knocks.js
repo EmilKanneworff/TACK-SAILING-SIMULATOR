@@ -6,7 +6,7 @@
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),KNOT=1.94384;
   const AGAINST={quay:'kajen',mole:'molen',pier:'broen',pile:'pælen',moored:'en fortøjet båd',boat:'en anden båd',beacon:'fyrpælen',buoy:'bøjen',stone:'en sten',car:'bilen',trailer:'traileren'};
-  const WHO={mast:'Masten',boom:'Bommen',sprit:'Bovsprydet',keel:'Kølen',daggerboard:'Sværdet',rudder:'Roret',foil:'Foilen',beam:'Bjælken',arch:'Bøjlen',windscreen:'Ruden',console:'Pulten'};
+  const WHO={mast:'Masten',boom:'Bommen',sprit:'Bovsprydet',keel:'Kølen',daggerboard:'Sværdet',rudder:'Roret',foil:'Foilen',beam:'Bjælken',arch:'Bøjlen',windscreen:'Ruden',console:'Pulten',tower:'Overbygningen'};
   const knots=speed=>(speed*KNOT).toFixed(1).replace('.',',')+' knob';
 
   // ---- Messages ------------------------------------------------------------

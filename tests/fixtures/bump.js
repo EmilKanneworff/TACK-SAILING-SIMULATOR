@@ -22,9 +22,10 @@ function bumper(sim, W) {
       if (!boxed[1] && u < (kind.startsWith('small') ? 1.5 : 3.5)) continue;
       for (const k of [-1, 1]) for (const f of boxed[1] ? [0] : [.1, -.45, .45]) yield boxed[1] ? { x: s.x + k * u * c, y: s.y + k * u * q, n: [k * c, k * q] } : { x: s.x + u * f * c - v * k * q, y: s.y + u * f * q + v * k * c, n: [-k * q, k * c] };
     }
-    if (kind === 'shore' || kind === 'stony shore') for (const island of land.ISLANDS) {
+    // The first map's shores only, at the same corners as before the sea grew.
+    if (kind === 'shore' || kind === 'stony shore') for (const island of land.ISLANDS.filter(i => !i.outer)) {
       const p = island.points, quay = new Set((island.quays || []).flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + 1 + i)));
-      for (let i = 1; i < p.length; i += 7) {
+      for (let i = island.added ? island.added + 8 : 1; i < p.length; i += 7) {
         const [a, b] = [p[i - 1], p[i]], len = Math.hypot(b.x - a.x, b.y - a.y); if (len < 4 || quay.has(i)) continue;
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2; let n = [(b.y - a.y) / len, (a.x - b.x) / len]; if (land.heightAt(x + 4 * n[0], y + 4 * n[1]) > 0) n = n.map(v => -v);
         if ((sim.gear.bottomAt(x + 2 * n[0], y + 2 * n[1]) === 'stone') !== (kind === 'stony shore')) continue;

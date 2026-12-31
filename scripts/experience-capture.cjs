@@ -1,5 +1,5 @@
 'use strict';
-const { introOption, dragMap } = require('./browser-setup.cjs');
+const { dragMap, chooseBoat } = require('./browser-setup.cjs');
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -26,7 +26,7 @@ async function run(browser) {
   const start = async (page, address, boat) => {
     const response = await page.goto(address);
     await page.waitForFunction(() => window.SAILING_GAME);
-    await (await introOption(page, '#introBoat')).selectOption(boat);
+    await chooseBoat(page, boat);
     await page.locator('#quality').evaluate(element => {
       element.value = '3';
       element.dispatchEvent(new Event('change', { bubbles: true }));

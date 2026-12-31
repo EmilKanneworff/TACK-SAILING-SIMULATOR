@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const {pathToFileURL}=require('node:url');const path=require('node:path');
-const {introOption,chooseSail,chooseReef}=require('../scripts/browser-setup.cjs');
+const { chooseSail, chooseReef, chooseBoat }=require('../scripts/browser-setup.cjs');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']}});
 
 test('the dock reef setting changes the reference geometry and sail loads on all boats',async({page})=>{
@@ -15,7 +15,7 @@ test('the dock reef setting changes the reference geometry and sail loads on all
  };
  for(const [boat,areas] of Object.entries(expected)){
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
-  await (await introOption(page,'#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   // A busy machine needs more than a blink between the question and the pause.
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1500));
@@ -234,7 +234,7 @@ test('only a sail with a net draws its narrow folds from the net',async({page})=
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
  await page.waitForFunction(()=>window.SAILING_GAME?.scene?.sailMesh);
  for(const boat of ['laser','dinghy','yacht']){
-  await page.evaluate(id=>{const picker=document.getElementById('introBoat');picker.value=id;picker.onchange();},boat);
+  await page.evaluate(id=>{document.querySelector('#boatPicker [data-boat="'+id+'"]').click();},boat);
   await page.waitForFunction(id=>SAILING_GAME.scene.model.id===id,boat);
   const drawn=await page.evaluate(()=>{const {scene}=SAILING_GAME;scene.render();
    return ['sailMesh','jibMesh'].map(key=>scene[key]?.material).filter(m=>m?.userData.cloth).map(m=>'CLOTH_NET' in (m.defines||{}));});
@@ -351,7 +351,7 @@ for(const boat of ['dinghy','ac75','ac72']){
  test(boat+' has an independent working jib trim in the sail plan',async({page})=>{
   await page.clock.install();
   await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
-  await (await introOption(page,'#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+100));
   await page.evaluate(()=>{
@@ -390,7 +390,7 @@ for(const boat of ['dinghy','ac75','ac72']){
 test('the mainsheet runs through the hand, and what goes out is taken from the tail in the cockpit',async({page})=>{
  test.setTimeout(60000);
  await page.goto(process.env.TACK_URL||pathToFileURL(path.resolve('index.html')).href);
- await (await introOption(page,'#introBoat')).selectOption('laser');
+ await chooseBoat(page, 'laser');
  await page.click('#startButton');
  const rows=await page.evaluate(()=>{
   const {scene,env}=SAILING_GAME,P=SailPhysics,Sim=TackSimulation,D=P.DEG,B=SailingBoats,m=P.configFor('laser'),out=[];

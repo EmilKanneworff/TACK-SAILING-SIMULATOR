@@ -6,7 +6,7 @@
  * Jetski 320: length 3.66 m, beam 1.19 m, 367 kg dry and 320 hp are published
  * for the craft she is modelled on. Lines, pump and centre of gravity are
  * estimates.
- * Mahogni V8: length 8.45 m, beam 2.60 m, draught 0.60 m, about 2800 kg, twin
+ * Mahogni V12: length 8.45 m, beam 2.60 m, draught 0.60 m, about 2800 kg, twin
  * 220 hp V8 engines on shafts, 40 knots and a cruise of 32 are published for
  * the boat she is modelled on. Deadrise, propellers, gears, rudders and the
  * split of the weights are estimates.
@@ -109,30 +109,70 @@ function bottom(p,x,z){
  const t=v.tube,R=t.radius(x),off=clamp(r-t.z(x),-R,R);
  return Math.min(p.deckY,Math.max(v.chineY(x),t.y(x)-Math.sqrt(R*R-off*off)));
 }
+// RIB 600: all the numbers for turning, grip and pulling away, in one place.
+// "was" is the value before 29 December 2026. The sliders under Detaljer in the
+// game multiply the pull and the steering on top of these. The owner chose the
+// wilder of the two tries: pull 1.5 became 1.8, and the steering 1.15.
+const RIB_HANDLING={
+ // Pull. The thrust and the engines' torque at these times the real twin 300
+ // hp, and how fast she may rev astern (rpm), which is how hard she brakes.
+ power:1.8,      // was 1
+ // Steering: the lock and the quickness of the wheel below half speed, times
+ // the figures here.
+ steer:1.15,     // was 1
+ astern:4500,    // was 3400
+ // The wheel. How much of the lock a key gives at once and how soon the rest
+ // comes (s), and how fast the engines swing over and back (degrees a second).
+ helmInitialFraction:.75, // was .45
+ helmGrowthSeconds:.18,   // was .40
+ rudderRate:70*D,         // was 36
+ rudderCenterRate:130*D,  // was 45
+ rudderMax:40*D,          // was 32
+ // Lock at each speed in metres a second: less the faster she goes. Above some
+ // 11 degrees at 55 knots the hull skids off the water and stops turning, so
+ // the last figure stays.
+ hand:[[0,40*D],[6,38*D],[14.4,24*D],[20.6,15*D],[28,10*D]], // was 32, 32, 20, 13, 10
+ // Grip in a turn: spray rails, tubes, how hard the hull resists turning at
+ // speed (yawHold) and the way the turn takes off her (turnDrag).
+ strake:.7,      // was .45
+ tubeGrip:.45,   // was .45
+ yawHold:600,    // was 750
+ turnDrag:.4,    // was .3
+ // Lean into the turn.
+ turnRoll:.7,    // was .7
+ // With the wheel amidships the hull stops the turn (N m s a radian).
+ stopGrip:45000, // was 0
+ // On Easy the skipper eases the gas in a fast turn, by up to this share.
+ gasCut:.4,      // was .75
+ // How fast he gives the gas back when the wheel is straightened, a second.
+ gasBack:4       // was .7
+};
 function rib(load){
+ const H=RIB_HANDLING;
  const full=load==='full',length=9.45,beam=2.70,half=beam/2,stations=[-4.2,-2,0,1,1.8,2.4,3,3.4,3.8,4.1,4.4,4.6,4.72];
  return {
-  shortName:'RIB 600',kind:'motor',vee:true,length,referenceWaterline:7.9,beam,hullDepth:1.08,deckY:.58,rocker:0,chinePower:1,
+  shortName:'RIB 600',kind:'motor',ignition:'outboard',keyRocks:true,vee:true,length,referenceWaterline:7.9,beam,hullDepth:1.08,deckY:.58,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,x>4.45?Math.max(.02,Math.sqrt(Math.max(0,.0729-(x-4.45)**2)))/half:Math.min(half,RIB.tube.z(x)+RIB.tube.radius(x))/half]),
   // Two engines of about 270 kg hang on the transom. Full load is three
   // people, their gear and a filled tank.
   hullMass:1105+(full?325:0),hullCGX:-.50,hullCGY:full?.06:-.02,equipmentMass:560,equipmentCGX:-4.62,rigMass:225,mastX:-1.25,rigCGY:.95,crewMass:85,
-  helmInitialFraction:.45,helmGrowthSeconds:.40,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
+  helmInitialFraction:H.helmInitialFraction,helmGrowthSeconds:H.helmGrowthSeconds,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.2,mastTop:2.3,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.6,boomLength:.3,sailLuff:.6,sailCPChord:.1,sailCPHeight:1.8,
   // A short keel strip, and the lower units as the steering blades.
   daggerArea:.012,daggerDepth:.60,daggerCPY:-.55,daggerChord:.5,daggerX:-3.2,keelTopY:-.48,keelBottomY:-.54,keelDownwash:0,
   rudderArea:.22,rudderDepth:1.53,rudderRootY:-.50,rudderChord:.27,rudderX:-4.78,rudderOffsets:[-.38,.38],
   foilLiftSlope:2.4,foilInducedCD:.20,foilProfileCD:.021,
   rollInertia:1750,pitchInertia:5600,yawInertia:5900,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
-  rudderMax:32*D,rudderRate:36*D,rudderCenterRate:45*D,
+  rudderMax:H.rudderMax,rudderRate:H.rudderRate,rudderCenterRate:H.rudderCenterRate,
   // How far a hand turns the engines at each speed in metres a second.
-  hand:[[0,32*D],[6,32*D],[14.4,20*D],[20.6,13*D],[28,10*D]],
+  hand:H.hand,
+  handling:H,
   // powerboat.js works out the resistance of the bottom, strip by strip.
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
   yawLinearDamping:900,yawQuadraticDamping:2500,heaveDamping:9500,rollDamping:1700,pitchDamping:7000,
   cockpitMinX:-3.9,cockpitMaxX:2.5,cockpitHalfWidth:.80,cockpitFloorY:.14,cockpitRadius:.15,crewX:-1.0,crewFloatVolume:.08,
   hydroNx:18,hydroNz:12,hydroNy:5,mastFloatVolume:.01,rigDragLinear:12,rigDragQuadratic:8,rigRollDamping:400,rigPitchDamping:700,rigYawDamping:300,capsizeAngle:104*D,
-  propulsion:{idle:650,limit:6300,astern:3400,gear:1.75,diameter:.387,pitch:.4826,inertia:.55,
+  propulsion:{idle:650,limit:6300,astern:H.astern,gear:1.75,diameter:.387,pitch:.4826,inertia:.55,
    kt:.45,advance:1.38,kq0:.1165,kq1:.0778,blade:.0765,cavitation:.0725,reverse:.55,twist:{ahead:.18,astern:.50},
    torque:[[0,150],[650,220],[2000,330],[3000,372],[4000,392],[5000,378],[6000,342],[6200,318],[6400,0]],
    // Torque with the throttle set for these revs, and what the governor adds
@@ -150,7 +190,7 @@ function rib(load){
   bottom:{transom:.42,entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,suck:full?.88:1.75,dig:1,suckTo:1,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    // In a turn: grip of the spray rails and the tubes, how far she leans in and
    // lifts her bow, and the slide in degrees where a skipper eases the wheel.
-   strake:.45,tubeGrip:.45,tubeRide:.8,turnTrim:.9,turnDrag:.3,turnRoll:.7,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:750,plough:.009,slipFrom:6,slipTo:10,
+   strake:H.strake,tubeGrip:H.tubeGrip,tubeRide:.8,turnTrim:.9,turnDrag:H.turnDrag,turnRoll:H.turnRoll,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:H.yawHold,plough:.009,slipFrom:6,slipTo:10,
    // Where wave drag acts, the mean width at the waterline, how far ahead of
    // the transom the pressure has built up, and where the bottom starts to rise.
    centre:{x:-1.2,y:-.2,z:0},waterBeam:1.9,runOut:1.1,fullTo:2},
@@ -161,7 +201,7 @@ function rib(load){
 function jetski(){
  const length=3.66,beam=1.19,half=beam/2;
  return {
-  shortName:'Jetski 320',kind:'motor',vee:true,jet:true,length,referenceWaterline:3.1,beam,hullDepth:.62,deckY:.35,rocker:0,chinePower:1,
+  shortName:'Jetski 320',kind:'motor',ignition:'jet',vee:true,jet:true,length,referenceWaterline:3.1,beam,hullDepth:.62,deckY:.35,rocker:0,chinePower:1,
   shape:[[-1.76,.90],[-1,1],[.2,1],[.7,.90],[1.15,.66],[1.55,.34],[1.83,.05]].map(([x,w])=>[x/length,w]),
   // 367 kg dry, 45 kg of fuel, and one rider. The engine sits under the seat.
   hullMass:246,hullCGX:-.10,hullCGY:.12,equipmentMass:158,equipmentCGX:-.75,rigMass:8,mastX:.45,rigCGY:.75,crewMass:85,
@@ -200,7 +240,7 @@ function jetski(){
 function mahogni(){
  const length=8.45,beam=2.60,half=beam/2,stations=[-4.15,-3.4,-2.6,-.8,.8,2,3,3.8,4.1,4.29];
  return {
-  shortName:'Mahogni V8',kind:'motor',vee:true,shafts:true,length,referenceWaterline:7.1,beam,hullDepth:1.05,deckY:.72,rocker:0,chinePower:1,
+  shortName:'Mahogni V12',kind:'motor',ignition:'v8',vee:true,shafts:true,length,referenceWaterline:7.1,beam,hullDepth:1.05,deckY:.72,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,MAHOGANY.side.z(x))/half]),
   // Two cast V8 engines of about 390 kg with their gears lie side by side
   // behind the sun bed, over the point she balances on.
@@ -239,7 +279,7 @@ function mahogni(){
 function gummi(){
  const length=3.76,beam=1.70,half=beam/2,stations=[-1.88,-1.8,-1.68,-1.42,0,.6,1.1,1.5,1.75,1.88];
  return {
-  shortName:'Gummibåd 380',kind:'motor',vee:true,tiller:true,length,referenceWaterline:3.1,beam,hullDepth:.58,deckY:.36,rocker:0,chinePower:1,
+  shortName:'Gummibåd 380',kind:'motor',ignition:'outboard',keyRocks:true,vee:true,tiller:true,length,referenceWaterline:3.1,beam,hullDepth:.58,deckY:.36,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,Math.min(half,GUMMI.tube.z(x)+GUMMI.tube.radius(x)))/half]),
   // 48 kg of boat and 22 kg of aluminium floor, a 45 kg engine with 12 kg of
   // fuel on the transom, and the one at the tiller.
@@ -265,8 +305,12 @@ function gummi(){
   hydroNx:16,hydroNz:12,hydroNy:4,mastFloatVolume:.004,rigDragLinear:3,rigDragQuadratic:2,rigRollDamping:25,rigPitchDamping:40,rigYawDamping:20,capsizeAngle:104*D,
   // A two-cylinder four-stroke of 20 hp on a short shaft: 24 Nm at 5800 revs,
   // 2.08:1 down to a three-blade propeller of 9.25 x 10 inches.
+  // Her cupped blades hold the water longer than the bigger engines' figure:
+  // at .0725 the propeller lost two thirds of its pull below planing speed. On
+  // film of 3.8 m inflatables with 20 hp she planes in about four seconds and is
+  // at full speed in eight to ten.
   propulsion:{idle:900,limit:6000,astern:3300,gear:2.08,diameter:.235,pitch:.254,inertia:.035,
-   kt:.45,advance:1.30,kq0:.1165,kq1:.0778,blade:.0168,cavitation:.0725,reverse:.55,twist:{ahead:0,astern:0},
+   kt:.45,advance:1.30,kq0:.1165,kq1:.0778,blade:.0168,cavitation:.105,reverse:.55,twist:{ahead:0,astern:0},
    torque:[[0,10],[900,16],[2000,21],[3000,24],[4000,26],[5000,25.6],[5800,24],[6100,20],[6300,0]],
    load:[[900,1.8],[1300,2.4],[1800,4.6],[2500,7.2],[3200,9.4],[4000,13.4],[5000,18.6],[5800,23],[6000,24]],droop:1.5,
    gearcase:.04,air:.5,bounce:.955,airFrom:5,airTo:10,
@@ -276,8 +320,10 @@ function gummi(){
   // Heavy aft with engine and helmsman: two seconds after full throttle her bow
   // stands fourteen degrees up in the hollow of her own wave. Between seven and
   // ten knots it falls in under two seconds and she runs free, as on film of
-  // 3.8 m inflatables with 20 hp: 15 knots after some eight seconds.
-  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:2.2,humpTo:.75,bowFade:2.5,bowLag:.25,squat:.3,squatX:-1.2,climb:.42,slowWaves:.01,waves:.012,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  // 3.8 m inflatables with 20 hp: 15 knots after some five seconds.
+  // Her bow swing is damped more than that fit: at 3 she was thrown over
+  // backwards in a short 8 m/s sea when the bow struck a wave under power.
+  bottom:{transom:.42,entry:.70,rail:.06,chineWet:.62,skin:1.20,hump:2.2,humpTo:.75,bowFade:2.5,bowLag:.25,squat:.3,squatX:-1.2,climb:.42,slowWaves:.01,waves:.012,wavesPast:1.65,pitchDamping:5,rollDamping:4,slamLimit:2,flat:.2,
    strake:.30,tubeGrip:.50,tubeRide:.8,turnTrim:.7,turnDrag:.35,turnRoll:.6,turnLimit:.9,turnWet:.2,turnTime:.3,turnHold:.1,yawHold:40,plough:.006,slipFrom:6,slipTo:10,
    centre:{x:-.5,y:-.08,z:0},waterBeam:.85,runOut:.45,fullTo:.8},
   windage:{front:.9,side:1.7,point:{x:-.3,y:.55,z:0}},

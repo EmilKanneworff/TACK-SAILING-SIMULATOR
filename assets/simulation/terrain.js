@@ -195,13 +195,34 @@ function hazardHeight(x,y){
 // Surveyed depths (assets/sea-depth-data.js) take over from the synthetic bed in
 // open water. The harbours keep their own basins, the fairways stay deep enough
 // for the ferry, and the last metres shelve from the waterline.
-const SURVEY=g.SeaDepthData,CELLS=SURVEY&&atob(SURVEY.data),SHELF=12,FAIRWAY=4;
+// A grid is bytes in base64, or packed by scripts/bake-outer-depth.cjs: what each
+// cell differs from its three neighbours above and left, in runs where it does not.
+function unpack({packed,data,width,height}){
+ const out=new Uint8Array(width*height);
+ if(!packed){const raw=atob(data);for(let k=0;k<out.length;k++)out[k]=raw.charCodeAt(k);return out;}
+ let at=0,k=0;
+ const next=()=>{const c=packed.charCodeAt(at++);return c-35-(c>92);};
+ while(at<packed.length){
+  const s=next(),value=s===89?next()*91+next():null;
+  let run=s>40&&s<89?s-39:1;
+  const change=s>40?0:s-20;
+  while(run--){
+   const x=k%width;
+   out[k]=value??(x?out[k-1]:0)+(k>=width?out[k-width]-(x?out[k-width-1]:0):0)+change;k++;
+  }
+ }
+ return out;
+}
+const SURVEY=g.SeaDepthData,CELLS=SURVEY&&unpack(SURVEY),SHELF=12,FAIRWAY=4;
+// Beyond the first survey lies another (assets/outer-map-data.js).
+const OUTER=g.OuterMapData?.depth,OUTER_CELLS=OUTER&&unpack(OUTER);
 function surveyedDepth(x,y){
- const {minX,minY,step,unit,width,height}=SURVEY,u=(x-minX)/step,v=(y-minY)/step,i=Math.floor(u),j=Math.floor(v);
+ const outside=OUTER&&(x<SURVEY.minX||y<SURVEY.minY||x>SURVEY.minX+(SURVEY.width-1)*SURVEY.step||y>SURVEY.minY+(SURVEY.height-1)*SURVEY.step);
+ const CELL=outside?OUTER_CELLS:CELLS,{minX,minY,step,unit,width,height}=outside?OUTER:SURVEY,u=(x-minX)/step,v=(y-minY)/step,i=Math.floor(u),j=Math.floor(v);
  let sum=0,weight=0;
  for(let dj=0;dj<2;dj++)for(let di=0;di<2;di++){
   const a=i+di,b=j+dj;if(a<0||b<0||a>=width||b>=height)continue;
-  const value=CELLS.charCodeAt(b*width+a),w=(di?u-i:1-u+i)*(dj?v-j:1-v+j);
+  const value=CELL[b*width+a],w=(di?u-i:1-u+i)*(dj?v-j:1-v+j);
   if(value){sum+=value*w;weight+=w;}
  }
  return weight>.05?sum/weight*unit:null;
@@ -209,8 +230,11 @@ function surveyedDepth(x,y){
 // The harbours keep their bed out past their last jetty, moored boat and buoy.
 // The quarter-scale landings have no zone of their own.
 const KEEP={'faaborg-havn':450,'dyreborg-havn':200,'bjorno-havn':170};
-const KEPT=[...HARBOURS.map(h=>{const from=KEEP[h.id]??h.radius*1.3;return {x:h.x,y:h.y,from,to:from+110};}),
- ...(g.SeaChart?.ports||[]).filter(p=>p.scale!==1).map(p=>({x:p.x,y:p.y,from:60,to:110}))];
+const KEPT=[...HARBOURS.map(h=>{const from=KEEP[h.id]??h.keep??h.radius*1.3;return {x:h.x,y:h.y,from,to:from+110};}),
+ ...(g.SeaChart?.ports||[]).filter(p=>p.scale!==1||p.id==='avernako-havn').map(p=>({x:p.x,y:p.y,...p.id==='avernako-havn'?{from:170,to:240}:{from:60,to:110}}))];
+// The bay north west of Faaborg Harbour has its own shallow bed up to the
+// harbour. Its marina keeps water enough under the boats.
+const BAY={x:-130,y:-400,ease:110},MARINA={x:-360,y:350,from:220,to:330,depth:3};
 const fairways=new Map(),square=v=>Math.floor(v/64);
 for(const points of [...(g.SeaChart?.routes||[]).map(r=>r[2]),g.SeaChart?.ferryRoute||[]])for(let k=1;k<points.length;k++){
  const [ax,ay]=points[k-1],[bx,by]=points[k],edge=[ax,ay,bx-ax,by-ay];
@@ -225,6 +249,7 @@ function bedDepth(x,y,depth,distance){
   const d2=(x-k.x)**2+(y-k.y)**2;
   if(d2<k.to*k.to)share=Math.min(share,smooth((Math.sqrt(d2)-k.from)/(k.to-k.from)));
  }
+ if(!g.TackRegion?.world)share=Math.max(share,smooth((BAY.x-x)/BAY.ease)*smooth((y-BAY.y)/BAY.ease));
  const real=share>0?surveyedDepth(x,y):null;
  if(real===null)return depth;
  let target=real*clamp(distance/SHELF,0,1);
@@ -234,13 +259,18 @@ function bedDepth(x,y,depth,distance){
   near=Math.min(near,(x-ax-t*dx)**2+(y-ay-t*dy)**2);
  }
  if(near<900)target=Math.max(target,Math.min(depth,FAIRWAY)*(1-smooth((Math.sqrt(near)-12)/18)));
+ const berth=(x-MARINA.x)**2+(y-MARINA.y)**2;
+ if(!g.TackRegion?.world&&berth<MARINA.to**2)target=Math.max(target,Math.min(depth,MARINA.depth)*(1-smooth((Math.sqrt(berth)-MARINA.from)/(MARINA.to-MARINA.from))));
  return depth+(target-depth)*share;
 }
 function sample(x,y,bare){
  let best={distance:900,height:-90,island:null};
+ // A land farther off than the nearest shore found, and past the beach's own
+ // profile, changes nothing. By a harbour's quays every land is asked.
+ const plain=!harbourAt(x,y);
  for(const i of ISLANDS){
-  const bx=Math.max(i.minX-x,0,x-i.maxX),by=Math.max(i.minY-y,0,y-i.maxY);
-  if(Math.hypot(bx,by)>Math.max(800,Math.abs(best.distance)))continue;
+  const bx=Math.max(i.minX-x,0,x-i.maxX),by=Math.max(i.minY-y,0,y-i.maxY),off=Math.hypot(bx,by);
+  if(off>Math.max(800,Math.abs(best.distance))||plain&&off>Math.max(36,best.distance))continue;
   const p=islandSample(i,x,y);if(p.height>best.height)best.height=p.height;if(p.distance<best.distance){best.distance=p.distance;best.island=p.island;}
  }
  if(SURVEY&&best.height<0&&best.distance>0)best.height=-bedDepth(x,y,-best.height,best.distance);
@@ -272,7 +302,7 @@ function floorAt(x,y){
 // hill of full height on a quarter of the ground stands like a volcano, so the
 // drawn land is lower there. Wind and grounding still use the surveyed height.
 function shownHeight(x,y,height=heightAt(x,y)){
- if(height<=1.5)return height;
+ if(height<=1.5||DATA.horizontalScale===1)return height;
  let far=1;
  for(const h of HARBOURS){
   const edge=h.radius*1.3;
@@ -288,7 +318,7 @@ function shorePoint(i,a,offset=0){
 }
 const LANDMARKS=DATA.landmarks;
 const areaBounds={...DATA.bounds},mapMargin=50*DATA.horizontalScale;
-for(const i of ISLANDS.filter(q=>q.id!=='fyn'&&q.id!=='faaborg-havnekvarter')){areaBounds.minX=Math.min(areaBounds.minX,i.minX-mapMargin);areaBounds.maxX=Math.max(areaBounds.maxX,i.maxX+mapMargin);areaBounds.minY=Math.min(areaBounds.minY,i.minY-mapMargin);areaBounds.maxY=Math.max(areaBounds.maxY,i.maxY+mapMargin);}
+for(const i of ISLANDS.filter(q=>q.id!=='fyn'&&q.id!=='faaborg-havnekvarter'&&!q.mainland)){areaBounds.minX=Math.min(areaBounds.minX,i.minX-mapMargin);areaBounds.maxX=Math.max(areaBounds.maxX,i.maxX+mapMargin);areaBounds.minY=Math.min(areaBounds.minY,i.minY-mapMargin);areaBounds.maxY=Math.max(areaBounds.maxY,i.maxY+mapMargin);}
 // Pier widths follow the drawing. Older quarter-scale ports have no width.
 // Index only fixed structures. A moving buoy is a visual aid, not a wall.
 // Expand each bucket by the reach of the largest boat to avoid searching
@@ -328,9 +358,9 @@ for(const edge of g.SailingSlipway?.edges()||[])addEdge(...edge);
 const moorings=new Map(),mooringGrid=new Map();
 for(const port of g.SeaChart?.ports||[]){
  const list=[],{cx,cy,deck=1.3}=port,found=ISLANDS.find(i=>i.id===sample(cx,cy).island),island=found?.whole||found,open=island?.open||[];
- let area=0,bollard=4;const edges=[],f=port.ferryBerth;
+ let area=0,bollard=4;const edges=[],berths=[port.ferryBerth,port.carBerth].filter(b=>Number.isFinite(b?.quayX));
  // Nothing stands where the ferry lays her gate on the quay.
- const gate=(x,y)=>{if(!Number.isFinite(f?.quayX))return false;const c=Math.cos(f.heading),s=Math.sin(f.heading),u=x-f.quayX,v=y-f.quayY;return Math.abs(u*s-v*c)<1.6&&Math.abs(u*c+v*s)<3.2;};
+ const gate=(x,y)=>berths.some(f=>{const c=Math.cos(f.heading),s=Math.sin(f.heading),u=x-f.quayX,v=y-f.quayY;return Math.abs(u*s-v*c)<1.6&&Math.abs(u*c+v*s)<3.2;});
  island?.points.forEach((p,i)=>{const q=island.points[(i+1)%island.points.length];area+=p.x*q.y-q.x*p.y;});
  const moor=(from,to)=>{for(let i=from+1;i<=to;i++){
   let a=island.points[i-1],b=island.points[i];
@@ -349,7 +379,7 @@ for(const port of g.SeaChart?.ports||[]){
   if(notch){const a=island.points[from],b=island.points[to],len=Math.hypot(b.x-a.x,b.y-a.y),from0=bollard;moor(from,to);bollard=len<from0?from0-len:(11-(len-from0)%11);continue;}
   moor(from,to);
  }
- if(Number.isFinite(f?.quayX))for(const side of [-1,1]){
+ for(const f of berths)for(const side of [-1,1]){
   // On either side of her stern, as far as the quay reaches.
   const c=Math.cos(f.heading),s=Math.sin(f.heading),x=f.quayX+s*side*3.4,y=f.quayY-c*side*3.4;let best=null;
   for(const {a,dx,dy,len} of edges)for(const aside of [0,-.5,.5,-1,1,-1.5,1.5,-2,2,-2.5,2.5,-3,3]){
@@ -357,10 +387,16 @@ for(const port of g.SeaChart?.ports||[]){
    const q={x:a.x+dx*along-dy*.75,y:a.y+dy*along+dx*.75,angle:Math.atan2(dy,dx)},distance=Math.hypot(a.x+dx*along-x,a.y+dy*along-y);
    if((!best||distance<best.distance)&&!gate(q.x,q.y))best={...q,distance};
   }
+  // The island berths have no quay in the outline: there the bollards stand
+  // on the berth's own apron.
+  const apron=f===port.carBerth&&(!best||best.distance>6);
+  if(apron)best={x:f.quayX+s*side*3.2-c*.75,y:f.quayY-c*side*3.2-s*.75,angle:f.heading+Math.PI/2};
   if(!best)continue;
-  let own=list.find(q=>q.what==='bollard'&&!q.ferry&&Math.hypot(q.x-best.x,q.y-best.y)<2.6);
-  if(!own)list.push(own={x:best.x,y:best.y,height:deck+.34,angle:best.angle,what:'bollard'});
-  own.ferry=side;
+  // The car ferry's bollards are marked apart, so each berth keeps its own two.
+  const tag=f===port.carBerth?'carFerry':'ferry';
+  let own=list.find(q=>q.what==='bollard'&&!q.ferry&&!q.carFerry&&Math.hypot(q.x-best.x,q.y-best.y)<2.6);
+  if(!own)list.push(own={x:best.x,y:best.y,height:apron?1.32:deck+.34,angle:best.angle,what:'bollard'});
+  own[tag]=side;
  }
  for(const [,stone,path,width=.85,closed] of port.docks||[])if(!stone)for(let i=1;i<path.length;i++){
   const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len;
@@ -400,6 +436,6 @@ function docksNear(x,y){
 }
 // Every hull meets a quay with circles at least this wide.
 const dockRadius=c=>clamp(.19*c.beam,.26,.88);
-g.SailingWorld={shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,floorAt,seabedDepth};
+g.SailingWorld={surveyedDepth:(x,y)=>SURVEY?surveyedDepth(x,y):null,shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,floorAt,seabedDepth};
 
 });

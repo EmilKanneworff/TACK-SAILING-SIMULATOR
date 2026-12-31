@@ -5,7 +5,7 @@
    joint: y up along the mast, the clew at -x, z to starboard when sheeted in. */
 (function(global){
   'use strict';
-  const {clamp,mix,smooth,loft,pipe,frames}=global.TackCraftKit;
+  const {clamp,mix,smooth,soft,loft,pipe,frames}=global.TackCraftKit;
   const PETROL='#0e4650',DEEP='#0a2f37',ORANGE='#ef7d22',BLACK='#15191b',CARBON='#23282b',PALE='#e8ece6',STEEL='#aeb7ba';
   const P3=(x,y,z)=>({x,y,z}),range=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
   // A smooth line through [x,y] points that never overshoots them.
@@ -66,6 +66,11 @@
   }
   const ATLAS=[1536,1280];
   // The deck lies in the upper half of the picture and the bottom in the lower.
+  // How far the edge of a foam pad draws in by x, so that its corners are round.
+  const PAD_ROUND=.055;
+  const padIn=(x,x0,x1)=>{const e=clamp((PAD_ROUND-Math.min(x-x0,x1-x))/PAD_ROUND,0,1);return PAD_ROUND*(1-Math.sqrt(1-e*e));};
+  // Stations along a pad, close together where it turns the corner.
+  const padRows=(x0,x1)=>[0,.008,.030,.055,...[.25,.42,.58,.75].map(t=>t*(x1-x0)),x1-x0-.055,x1-x0-.030,x1-x0-.008,x1-x0].map(d=>x0+d);
   const skinUv=(x,z,under)=>[(x-TAIL)/2.2,(under?0:.5)+.5*(.5-z/.96)];
   function boardShape(T){
     const position=[],uv=[],index=[],xs=[-1.10,-1.095,-1.085,-1.07,-1.05,-.98,-.9,-.861,-.859,-.74,-.6,-.45,-.3,-.15,0,.15,.3,.45,.58,.70,.80,.88,.945,.995,1.035,1.065,1.083,1.093,1.098,1.10];
@@ -84,7 +89,7 @@
     // The square end of the tail.
     for(const k of [0,1]){const r=rows[0][k],m=r.length;for(let j=0;j<m-1;j++){const u=j,v=m-1-j;if(v-1<=u)break;const [a,b,c,d]=[r[u],r[u+1],r[v],r[v-1]];if(k)index.push(a,c,b,b,c,d);else index.push(a,b,c,b,d,c);}}
     // Pads of soft foam, laid on the deck.
-    const pad=(x0,x1,z0,z1)=>{const X=range(x0,x1,9),Z=k=>x=>mix(z0,Math.min(z1,halfWidth(x)*.90),k),up=.007,row=X.map(x=>[0,0,.25,.5,.75,1,1].map((k,j)=>{const z=Z(k)(x),edge=j===0||j===6;return [x,deckAt(x,z)+(edge?-.002:up),z];}));
+    const pad=(x0,x1,z0,z1)=>{const X=padRows(x0,x1),Z=k=>x=>mix(z0+padIn(x,x0,x1),Math.min(z1,halfWidth(x)*.90)-padIn(x,x0,x1),k),up=.007,row=X.map(x=>[0,0,.25,.5,.75,1,1].map((k,j)=>{const z=Z(k)(x),edge=j===0||j===6;return [x,deckAt(x,z)+(edge?-.002:up),z];}));
       const all=[row[0].map(p=>[p[0]-.004,p[1]-up-.002,p[2]]),...row,row.at(-1).map(p=>[p[0]+.004,p[1]-up-.002,p[2]])];
       for(const side of [1,-1]){const id=all.map(r=>r.map(p=>add(p[0],p[1],side*p[2],false)));for(let i=0;i<id.length-1;i++)for(let j=0;j<6;j++){const a=id[i][j],b=id[i+1][j],c=id[i][j+1],d=id[i+1][j+1];if(side>0)index.push(a,c,b,c,d,b);else index.push(a,b,c,c,b,d);}}};
     pad(-1.045,-.60,.035,.36);pad(-.585,-.13,.035,.42);
@@ -105,9 +110,9 @@
     q.save();q.translate(X(.43),Z(0));q.rotate(Math.PI/2);q.textAlign='center';q.textBaseline='middle';q.fillStyle=PALE;q.font=`italic 800 ${.110*m}px "Helvetica Neue",Arial,sans-serif`;q.fillText('TACK',0,0);q.font=`600 ${.024*m}px "Helvetica Neue",Arial,sans-serif`;q.fillText('220 × 95   196 L',0,.075*m);q.restore();
     // The pads, with grooves both ways.
     for(const [x0,x1,z1] of [[-1.05,-.597,.36],[-.588,-.126,.42]])for(const s of [-1,1]){
-      const inner=.033,outline=[];for(let x=x0;x<=x1+1e-6;x+=(x1-x0)/12)outline.push([x,s*Math.min(z1,halfWidth(x)*.905)]);
-      area([[x0,s*inner],...outline,[x1,s*inner]],'#24292b');
-      q.save();q.beginPath();[[x0,s*inner],...outline,[x1,s*inner]].forEach(([x,z],i)=>i?q.lineTo(X(x),Z(z)):q.moveTo(X(x),Z(z)));q.closePath();q.clip();
+      const inner=.033,X2=padRows(x0,x1),outline=X2.map(x=>[x,s*(Math.min(z1,halfWidth(x)*.905)-padIn(x,x0,x1))]),edge=[...X2.map(x=>[x,s*(inner+padIn(x,x0,x1))]).reverse()];
+      area([...outline,...edge],'#24292b');
+      q.save();q.beginPath();[...outline,...edge].forEach(([x,z],i)=>i?q.lineTo(X(x),Z(z)):q.moveTo(X(x),Z(z)));q.closePath();q.clip();
       q.lineWidth=2.4;for(let k=-1.6;k<1.6;k+=.020){q.strokeStyle='rgba(8,10,11,.75)';q.beginPath();q.moveTo(X(-1.1),Z(k));q.lineTo(X(0),Z(k+s*.55));q.stroke();q.beginPath();q.moveTo(X(-1.1),Z(k));q.lineTo(X(0),Z(k-s*.55));q.stroke();}
       q.strokeStyle='rgba(239,125,34,.9)';q.lineWidth=.006*m;q.beginPath();q.moveTo(X(x0),Z(s*(inner+.018)));q.lineTo(X(x1),Z(s*(inner+.018)));q.stroke();q.restore();}
     // Fine salt and wear, so that the paint is not one even tone.
@@ -141,17 +146,25 @@
     // A warm line on the mast, where it goes in under the board.
     kit.box(FIN,-.105,0,.125,.030,.0165,ORANGE);
   }
-  // A padded strap over the foot, between two screws.
+  // A padded strap over the foot, between two screws with their washers.
   function strap(kit,metal,x,z,turn,span=.165,high=.078){
-    const T=kit.T,a=[Math.cos(turn),Math.sin(turn)],n=12,position=[],index=[],base=deckAt(x,z)+.006;
-    for(let i=0;i<=n;i++){const t=i/n,e=t*Math.PI,c=-Math.cos(e),h=Math.sin(e)**.72,w=mix(.020,.034,Math.sin(e)),u=c*span/2,X=x+a[0]*u,Z=z+a[1]*u,floor=deckAt(X,Z)+.007,y=mix(floor,base+high,h),nx=c*.9,l=Math.hypot(nx,h)||1,k=.0055;
-      for(const [side,out] of [[-1,-.4],[-1,.6],[-.6,1],[.6,1],[1,.6],[1,-.4]]){const o=out*k;position.push(X-a[1]*side*w+a[0]*nx/l*o,y+h/l*o,Z+a[0]*side*w+a[1]*nx/l*o);}}
-    for(let i=0;i<n;i++)for(let j=0;j<6;j++){const k=(j+1)%6,p=i*6+j,q=p+6,r=i*6+k,s=r+6;index.push(p,q,r,r,q,s);}
+    const T=kit.T,a=[Math.cos(turn),Math.sin(turn)],n=14,position=[],index=[],band=[],base=deckAt(x,z)+.006;
+    const around=[[-1,-.4],[-1,.5],[-.78,.95],[-.36,1.12],[.36,1.12],[.78,.95],[1,.5],[1,-.4]],m=around.length;
+    for(let i=0;i<=n;i++){const t=i/n,e=t*Math.PI,c=-Math.cos(e),h=Math.sin(e)**.72,w=mix(.019,.036,Math.sin(e)**.6),u=c*span/2,X=x+a[0]*u,Z=z+a[1]*u,floor=deckAt(X,Z)+.007,y=mix(floor,base+high,h),nx=c*.9,l=Math.hypot(nx,h)||1,k=.0068;
+      const at=(side,out)=>{const o=out*k;return [X-a[1]*side*w+a[0]*nx/l*o,y+h/l*o,Z+a[0]*side*w+a[1]*nx/l*o];};
+      for(const [side,out] of around)position.push(...at(side,out));
+      if(i>2&&i<n-2)band.push([at(-.22,1.30),at(.22,1.30)]);}
+    for(let i=0;i<n;i++)for(let j=0;j<m;j++){const k=(j+1)%m,p=i*m+j,q=p+m,r=i*m+k,t=r+m;index.push(p,q,r,r,q,t);}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();
     // The right way out, whichever way the strap lies.
-    const v=g.attributes.normal;let up=0;for(let i=0;i<v.count;i++)up+=v.getY(i)*(i%6===2||i%6===3?1:0);if(up<0){index.reverse();g.setIndex(index);g.computeVertexNormals();}
+    const v=g.attributes.normal;let up=0;for(let i=0;i<v.count;i++)up+=v.getY(i)*(i%m===3||i%m===4?1:0);const flip=up<0;if(flip){index.reverse();g.setIndex(index);g.computeVertexNormals();}
     kit.add(g,'#1d2123');
-    for(const s of [-1,1]){const X=x+a[0]*s*span/2,Z=z+a[1]*s*span/2;metal.drum(X,deckAt(X,Z)+.011,Z,.0095,.007,STEEL,.008,8);}
+    for(let i=0;i<band.length-1;i++){const [p,q]=band[i],[r,t]=band[i+1];if(flip)kit.quad(p,r,t,q,ORANGE);else kit.quad(p,q,t,r,ORANGE);}
+    for(const s of [-1,1]){const at=(d,off)=>[x+a[0]*s*d,z+a[1]*s*d,off],[X,Z]=at(span/2);
+      kit.drum(X,deckAt(X,Z)+.009,Z,.019,.006,'#1d2123',.016,10);
+      metal.drum(X,deckAt(X,Z)+.0135,Z,.0095,.005,STEEL,.008,8);metal.drum(X,deckAt(X,Z)+.0165,Z,.0038,.002,'#3b4448',.0038,6);
+      // The next hole out, for a strap set wider.
+      const [X2,Z2]=at(span/2+.036);kit.drum(X2,deckAt(X2,Z2)+.0085,Z2,.0085,.003,'#0e1112',.0075,8);}
   }
   const STRAPS=[[-.42,.33,.62],[-.80,.33,.22]];
 
@@ -192,9 +205,18 @@
     for(const r of b){stroke(row(r,0,1),'rgba(12,38,44,.95)',.040);stroke(row(r,s0(r),1),'rgba(40,58,62,.95)',.026);}
     for(let i=1;i<n;i++){const r=(b[i-1]+b[i])/2;stroke(row(r,.86,1),'rgba(12,38,44,.85)',.018);}
     stroke(range(b[0],high,20).map(r=>at(r,mix(s0(r)+.20,s0(r)+.30,r))),'rgba(12,38,44,.35)',.006);
+    // The size by the foot.
+    const [lx,ly]=at(b[1]+(b[2]-b[1])*.30,.80);q.save();q.translate(lx,ly);q.scale(mx,my);q.textAlign='center';q.textBaseline='middle';q.fillStyle='rgba(232,236,230,.94)';q.font='italic 800 .15px "Helvetica Neue",Arial,sans-serif';q.scale(1,1);q.fillText(C.S.toFixed(1),0,0);q.restore();
     // The sleeve round the mast: petrol, warm towards the head.
     patch(0,1,0,r=>s0(r)+.004,PETROL,40);patch(b[2]+.02,1,0,r=>s0(r)*clamp((r-b[2]-.02)/.22,0,1),ORANGE,40);patch(0,.05,0,s0,BLACK);
     stroke(range(0,1,50).map(r=>at(r,s0(r))),'rgba(9,24,28,1)',.014);
+    // A tensioner at the end of every batten, a cam where the lower ones meet
+    // the mast, and the grommet the downhaul pulls on.
+    const mark=(r,s,draw)=>{const [x,y]=at(r,s);q.save();q.translate(x,y);q.scale(mx,my);draw();q.restore();};
+    const oval=(x,y,rx,ry,color)=>{q.fillStyle=color;q.beginPath();q.ellipse(x,y,rx,ry,0,0,7);q.fill();};
+    for(const r of b){mark(r,.975,()=>{oval(-.010,0,.042,.026,'#101517');oval(.004,0,.012,.012,'#c9cfd0');oval(-.028,0,.008,.008,ORANGE);});}
+    for(const r of b.slice(0,4))mark(r,s0(r),()=>{oval(0,0,.040,.034,'#0b0e0f');oval(.008,0,.017,.020,'#4a555a');oval(.012,0,.006,.008,'#c9cfd0');});
+    mark(.012,s0(.012)*.55,()=>{oval(0,0,.030,.030,'#c9cfd0');oval(0,0,.015,.015,'#101415');});
     // Plain colour for battens and fittings, outside the sail.
     q.fillStyle='#101517';q.fillRect(W-60,0,60,60);q.fillStyle=ORANGE;q.fillRect(W-60,60,60,60);
     const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.userData.sharedGraphics=true;paints.set(key,map);return map;
@@ -304,19 +326,42 @@
     const kit=new global.SailingBoatDetails.Kit(T),{B,L,bend}=C,mast=range(.02,1,18).map(t=>[bend(t*L),t*L,0]);
     hose(kit,mast,t=>mix(.0235,.0125,t),CARBON,10);
     kit.ball(mast.at(-1)[0],L,0,.021,.020,.021,BLACK,8);
-    // The cup and the pulley for the downhaul, over the rubber joint.
-    kit.drum(0,.075,0,.030,.085,BLACK,.026,12);kit.drum(0,.034,0,.0292,.012,STEEL,.0292,12);kit.box(-.045,.105,0,.030,.050,.018,BLACK);kit.rod([-.045,.12,.004],[-.040,.19,.004],.0028,PALE,4);kit.rod([-.045,.12,-.004],[-.040,.19,-.004],.0028,PALE,4);
+    // The foot extension: a cup over the joint, an alloy tube with its row of
+    // holes and a collar with a pin, then the downhaul through its two pulleys.
+    const wheel=(X,Y,Z,r,rx=Math.PI/2)=>{kit.place(new T.CylinderGeometry(r,r,.006,10),STEEL,X,Y,Z,rx);kit.place(new T.CylinderGeometry(r*.38,r*.38,.008,6),BLACK,X,Y,Z,rx);};
+    kit.drum(0,.038,0,.030,.020,BLACK,.028,14);kit.drum(0,.092,0,.0252,.090,'#9aa4a8',.0252,14);
+    for(const Y of [.062,.077,.092,.107])for(const s of [-1,1])kit.rod([0,Y,s*.0245],[0,Y,s*.0262],.0044,BLACK,5);
+    kit.drum(0,.139,0,.0305,.018,BLACK,.0285,14);kit.rod([0,.139,.028],[0,.139,.044],.0055,ORANGE,8);
+    // The lower block on the extension and the upper one at the tack.
+    soft(kit,-.040,.070,0,.034,.030,.040,BLACK,{r:.012,seg:3});for(const s of [-1,1])wheel(-.050,.070,s*.0085,.0125);
+    soft(kit,-.048,.148,0,.030,.018,.034,'#3a4246',{r:.008,seg:3});for(const s of [-1,1])wheel(-.050,.135,s*.0085,.010);
+    for(const z of [-.012,-.004,.004,.012])kit.rod([-.052,.072,z],[-.051,.135,z*.8],.0024,PALE,5);
+    // The cleat with its two jaws, and the tail of the rope through it.
+    soft(kit,.032,.062,0,.018,.030,.030,BLACK,{r:.007,seg:3});for(const s of [-1,1])soft(kit,.043,.066,s*.008,.010,.022,.007,'#3a4246',{r:.003,seg:3});
+    pipe(kit,[[-.048,.060,.014],[-.012,.047,.036],[.030,.050,.022],[.044,.066,0],[.047,.090,-.004],[.040,.062,-.022],[.030,.040,-.016]],.0024,PALE,{sides:4,round:.012,steps:2,caps:false});
     // The boom: a grip of foam forward, bare tube aft.
     const end=B+.05;
     for(const side of [-1,1]){const at=d=>[-d,boomY(d),side*boomHalf(B,d)],line=(a,b,n)=>range(a,b,n).map(at);
       hose(kit,[at(0),...line(.02,.12,3),...line(.17,end*.60,12)],.0158,'#1b2022',9);hose(kit,line(end*.59,end,12),.0138,'#3a4246',9);hose(kit,line(end*.585,end*.605,2),.0174,ORANGE,9);
-      for(const o of [-.075,.075]){const d=LINES*B+o;hose(kit,line(d-.016,d+.016,2),.0192,BLACK,9);}}
-    // Front: the clamp round the mast with its lever.
-    const f=bend(HEIGHT);loft(kit,[{x:f-.012,y:HEIGHT-.050,a:.046,b:.036},{x:f-.010,y:HEIGHT-.030,a:.060,b:.050,p:2.6},{x:f-.010,y:HEIGHT+.030,a:.060,b:.050,p:2.6},{x:f-.012,y:HEIGHT+.050,a:.046,b:.036}],BLACK,{sides:14});
-    kit.box(f+.036,HEIGHT+.002,.030,.016,.078,.024,ORANGE,0,0,-.12);
-    // Back: the tail piece, and the outhaul to the ring in the clew.
-    const e=boomY(end);kit.box(-end+.01,e,0,.075,.030,.085,BLACK);kit.drum(-end+.045,e,.020,.014,.018,STEEL,.014,8);
-    for(const s of [-1,1])kit.rod([-end+.02,e,s*.018],[-C.clew*.985,C.clewY,s*.004],.0030,ORANGE,4);
+      for(const d of [.125,end*.575])hose(kit,line(d-.009,d+.009,2),t=>t===.5?.0188:.0172,'#3a4246',10);
+      for(const k of [.66,.70,.74,.78]){const q=at(end*k);kit.rod([q[0],q[1]+.013,q[2]],[q[0],q[1]+.0148,q[2]],.0040,STEEL,6);}
+      // The straps that hold the harness lines, with a buckle under the tube.
+      for(const o of [-.075,.075]){const d=LINES*B+o,q=at(d);hose(kit,line(d-.020,d+.020,4),t=>.0166+.0038*Math.sin(Math.PI*t)**.5,BLACK,9);
+        soft(kit,q[0],q[1]-.018,q[2],.026,.016,.016,'#2b3236',{r:.006,seg:3});}}
+    // Front: a rounded head that joins the two tubes before the mast, the clamp
+    // with its bolt and the lever that locks it.
+    const f=bend(HEIGHT),z0=boomHalf(B,0),y0=boomY(0);
+    pipe(kit,[[0,y0,-z0],[f+.052,HEIGHT,-z0*.9],[f+.068,HEIGHT,0],[f+.052,HEIGHT,z0*.9],[0,y0,z0]],.0182,BLACK,{sides:9,round:.035,steps:3,caps:false});
+    loft(kit,[[-.056,.024,.022],[-.049,.035,.029],[-.034,.044,.038],[-.014,.048,.041],[.014,.048,.041],[.034,.044,.038],[.049,.035,.029],[.056,.024,.022]].map(([h,a,b])=>({x:f-.006,y:HEIGHT+h,a,b,p:2.6})),BLACK,{sides:18});
+    soft(kit,f+.050,HEIGHT+.004,.032,.018,.082,.024,ORANGE,{r:.008,rz:-.12,seg:3});
+    kit.rod([f+.038,HEIGHT-.030,.018],[f+.038,HEIGHT-.030,.046],.0065,STEEL,8);
+    // Back: the tail piece with its pulleys and cleats, and the outhaul to the
+    // ring in the clew.
+    const e=boomY(end),za=boomHalf(B,end);soft(kit,-end+.01,e,0,.070,.032,.092,BLACK,{r:.015,seg:3});
+    for(const s of [-1,1]){kit.ball(-end,e,s*za,.019,.018,.018,BLACK,6);wheel(-end+.046,e,s*.022,.012,0);
+      soft(kit,-end+.008,e+.021,s*.028,.028,.012,.014,'#3a4246',{r:.005,seg:3});
+      kit.rod([-end+.046,e,s*.022],[-C.clew*.985,C.clewY,s*.004],.0030,ORANGE,5);
+      pipe(kit,[[-end+.046,e,s*.034],[-end+.022,e+.026,s*.030],[-end-.002,e+.028,s*.026],[-end-.030,e-.010,s*.022]],.0028,ORANGE,{sides:4,round:.012,steps:2,caps:false});}
     // The uphaul: a thick line with knots, from the clamp to the foot.
     const rope=[...range(0,1,14).map(t=>[f+.066+.016*Math.sin(t*Math.PI)+.004*t,mix(HEIGHT-.035,.17,t),.012*Math.sin(t*7)]),[.055,.115,.008],[.030,.080,.004]];
     hose(kit,rope,.0072,ORANGE,6);for(const i of [3,6,9,12])kit.ball(...rope[i],.013,.015,.013,'#c9641a',7);
@@ -446,10 +491,20 @@
   function fittings(kit,metal,scene){
     const T=scene.T,[x,y]=FOOT,deck=deckAt(x,0);
     for(const [X,Z,turn] of STRAPS)for(const side of [1,-1])strap(kit,metal,X,side*Z,side*turn);
-    // The track for the mast foot, the plate that slides in it, and the rubber.
-    kit.box(.14,deck-.002,0,.33,.010,.032,'#0e1112');metal.box(x,deck+.006,0,.105,.008,.060,STEEL);kit.drum(x,deck+.013,0,.034,.012,BLACK,.030,14);
-    loft(kit,[{x,y:deck+.010,a:.026,b:.026},{x,y:y-.004,a:.017,b:.017},{x,y:y+.012,a:.018,b:.018},{x,y:y+.030,a:.027,b:.027}],'#2b3032',{sides:12});
-    metal.drum(.52,deckAt(.52,.0)+.001,0,.011,.005,STEEL,.011,10);metal.drum(FIN+.035,deckAt(FIN+.035,0)+.002,0,.009,.006,STEEL,.009,8);metal.drum(FIN-.035,deckAt(FIN-.035,0)+.002,0,.009,.006,STEEL,.009,8);
+    // The track for the mast foot with round ends, the plate that slides in it,
+    // and the joint: a waisted tendon of rubber between two collars.
+    const slot=(a,b,y0,y1,color)=>loft(kit,[{x:.14,y:y0,a,b,p:5},{x:.14,y:y1,a,b,p:5}],color,{sides:24});
+    slot(.172,.022,deck-.006,deck+.0025,'#20272a');slot(.152,.006,deck+.002,deck+.0034,'#050607');
+    for(const s of [-1,1])metal.drum(.14+s*.158,deck+.004,0,.006,.003,STEEL,.005,8);
+    soft(metal,x,deck+.007,0,.108,.012,.064,STEEL,{r:.02,seg:3});
+    for(const s of [-1,1])metal.drum(x+s*.038,deck+.015,0,.007,.004,'#5d676b',.006,8);
+    kit.drum(x,deck+.016,0,.033,.010,BLACK,.030,16);
+    const low=deck+.020,top=y+.026,ring=(t,a)=>({x,y:mix(low,top,t),a,b:a});
+    loft(kit,[ring(0,.026),ring(.10,.026),ring(.10,.020),ring(.30,.0145),ring(.52,.0128),ring(.74,.0145),ring(.90,.020),ring(.90,.026),ring(1,.026)],'#2b3032',{sides:16});
+    kit.rod([x+.022,low+.003,0],[x+.040,low+.003,0],.0065,ORANGE,8);
+    // The box the fin and the foil are screwed into.
+    soft(kit,FIN,bottomY(FIN)+.001,0,.215,.012,.052,'#0c1012',{r:.02,seg:3});
+    metal.drum(.52,deckAt(.52,.0)+.001,0,.011,.005,STEEL,.011,10);for(const d of [-.035,.035]){const Y=deckAt(FIN+d,0);kit.drum(FIN+d,Y+.001,0,.0145,.004,'#0e1112',.0135,12);metal.drum(FIN+d,Y+.004,0,.009,.005,STEEL,.008,8);metal.drum(FIN+d,Y+.0072,0,.0038,.0016,'#3b4448',.0038,6);}
     return {vane:false};
   }
   // The frame of the rig from its three angles.
@@ -506,4 +561,5 @@
     f.lines.update(f.sail.C.B,down,j?hook:null,(rig.hooked||0)>.5,haul,dt);
   }
   global.TackWindsurf={build,update,fittings,RIG};
+  Object.assign(global.TackBoatViews??={},{windsurfer:global.TackWindsurf});
 })(globalThis);

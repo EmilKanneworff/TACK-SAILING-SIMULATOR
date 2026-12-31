@@ -87,13 +87,16 @@ class Landscape{
       let wanted=0,size=5+hash(j,i)*4;
       if(kind===wood){const open=(grid[k-1]!==wood)+(grid[k+1]!==wood)+(grid[k-COLUMNS]!==wood)+(grid[k+COLUMNS]!==wood);if(!open)continue;wanted=.62;size=4.5+hash(j,i)*6.5;}
       else if(kind===SMALL){wanted=.58;size=5+hash(j,i)*6;}
-      else wanted={town:.016,scrub:.09,orchard:.05,meadow:.0035,lawn:.008,marsh:.004}[KINDS[kind]]||0;
+      else wanted={town:.0055,scrub:.09,orchard:.05,meadow:.0035,lawn:.008,marsh:.004}[KINDS[kind]]||0;
       if(chance<wanted)plant(BOX.x0+(i+.2+.6*hash(i,j*3.1))*CELL,BOX.y0+(j+.2+.6*hash(i*5.3,j))*CELL,size);
     }
     for(const line of areas().hedges)for(let n=1;n<line.length;n++){
       const [ax,ay]=line[n-1],[bx,by]=line[n],length=Math.hypot(bx-ax,by-ay);
-      for(let s=8;s<length;s+=26)if(hash(ax+s,by)<.55)plant(ax+(bx-ax)*s/length,ay+(by-ay)*s/length,4.6+3.4*hash(s,ax));
+      for(let s=8;s<length;s+=26)if(hash(ax+s,by)<.16)plant(ax+(bx-ax)*s/length,ay+(by-ay)*s/length,4.6+3.4*hash(s,ax));
     }
+    // The trees GeoDanmark has mapped one by one, and its small groups as two side by side.
+    for(const [x,y] of areas().singles)plant(x,y,5+4*hash(x,y));
+    for(const [x,y] of areas().groves){plant(x,y,6+4.5*hash(x,y));plant(x+2.6,y+1.4,4.5+3*hash(y,x));}
     return found;
   }
   // The crowns that stand over a sector, each with its own place, width and height.
@@ -155,6 +158,8 @@ class Landscape{
     let before=-1;
     for(let n=1;n<line.length;n++){
       const [ax,ay]=line[n-1],[bx,by]=line[n],length=Math.hypot(bx-ax,by-ay),pieces=Math.max(1,Math.round(length/3.4)),nx=-(by-ay)/length,ny=(bx-ax)/length;
+      // The map has some points twice; a stretch of no length has no sides.
+      if(!length)continue;
       for(let s=n>1?1:0;s<=pieces;s++){
         const x=ax+(bx-ax)*s/pieces,y=ay+(by-ay)*s/pieces,h=this.groundAt(x,y),first=at.length/3;
         if(h<.9||this.inHarbour(x,y)){before=-1;continue;}

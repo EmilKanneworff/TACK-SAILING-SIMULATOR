@@ -163,7 +163,7 @@ function click(scene,x,y){
 function panel(root,boat,name,changed){
   const list=G().counts(boat,chosen[boat]),max=G().max(boat),sum=G().total(list);
   root.querySelector('.guest-count').textContent=max?sum+' af '+max+' om bord':'';
-  root.querySelector('.guest-note').textContent=(max?'Ud over den faste besætning. De vejer med i båden.':boat==='ferry'?'Færgen har sine egne passagerer.':'På '+name+' er der ikke plads til flere.');
+  root.querySelector('.guest-note').textContent=(max?'Ud over den faste besætning. De vejer med i båden.':global.SailingFerry.isFerry(boat)?'Færgen har sine egne passagerer.':'På '+name+' er der ikke plads til flere.');
   const rows=root.querySelector('.guest-rows');rows.hidden=!max;
   if(!rows.childElementCount)for(const kind of G().KINDS){
     const row=document.createElement('div');row.className='guest-row';row.dataset.kind=kind.id;
@@ -180,5 +180,5 @@ function panel(root,boat,name,changed){
     }
   }
 }
-global.TackGuestsView={update,keyFor,seatsFor,set,panel,build,click};
+global.TackGuestsView={LOOKS,update,keyFor,seatsFor,set,panel,build,click};
 })(globalThis);

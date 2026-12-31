@@ -284,7 +284,7 @@ class FoamMap{
     u.whole.value.set(this.base.x,this.base.z);u.base.value.set(this.base.x%4096,this.base.z%4096);u.fade.value.set(...FADE.map(t=>Math.exp(-dt/t)));
     // A hull in the air wipes nothing off the water below it.
     u.hullSize.value.set(0,0);
-    if(own&&!own.actor.isFoiler){
+    if(own&&!own.actor.isFoiler&&!own.s.airborne){
       const a=this.scene.P.axes(own.s.theta),q=own.actor.model.hullSections,x0=q[0][0],x1=q.at(-1)[0];
       u.hullAt.value.set(own.s.x-this.drift.x-this.base.x,-own.s.y-this.drift.z-this.base.z,a.fx,-a.fy);u.hullSize.value.set(x0,x1);
       for(let i=0;i<STATIONS;i++){const x=mix(x0,x1,i/(STATIONS-1));u.hull.value[i].set(x,own.actor.halfBeamAt(x));}
@@ -369,7 +369,7 @@ class FoamMap{
   // newest seconds are laid: from then on the picture remembers and fades it.
   hullTrail(actor,s){
     const g=actor.wakeGeometry,{capacity:n,rails,ages,counts}=g.userData,D=this.drift;if(!counts)return;
-    const froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(G*(actor.model.referenceWaterline??actor.model.length*.91)),whipped=mix(.30,1,smooth(.36,.60,froude)),planes=actor.boatId==='laser'?0:smooth(.52,.74,froude);
+    const froude=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0))/Math.sqrt(G*(actor.model.referenceWaterline??actor.model.length*.91)),whipped=mix(.30,1,smooth(.36,.60,froude)),planes=actor.model.flatRun?0:smooth(.52,.74,froude);
     // A small light hull stirs only the top hand's breadth of the sea. Her bubbles are
     // up and gone in a few seconds, and what is left is a thin net.
     const lasts=mix(.34,.54,smooth(1.5,3,actor.model.beam));
@@ -422,14 +422,20 @@ class FoamMap{
       // broad band, which follows the crest aslant out from her side.
       const near=smooth(.32,.42,V/Math.sqrt(G*(m.referenceWaterline??m.length*.91)))*smooth(7,11,m.length)*upright;
       if(near>.02)for(const side of [-1,1]){
-        const rows=[];
+        const rows=[],outer=[];
         for(let i=0;i<=12;i++){
           const u=i/12,d=1+u*m.length,x=stem-d,clear=w(Math.max(stern,stem-.3*m.length));
           const tumble=1+.22*Math.sin(t*4.1+side*2+11*u)+.14*Math.sin(t*7.9+23*u);
           const middle=Math.min(x>stern?w(x):clear,clear*u*4)+.22*d,half=(.25+1.1*Math.sin(Math.PI*Math.min(1,.12+u)))*tumble,power=near*(1-u*u)*(.5+.2*tumble);
-          rows.push({a:at(x,side*Math.max(x>stern?w(x)-.12:0,middle-half)),b:at(x-.6,side*(middle+half)),amount:[power,.35*power,.6*power,0]});
+          // Its outer rim is ragged where it lies on the water, and thins out
+          // into open sea: no ruled line along the wake.
+          const spot=at(x,side*middle),along=spot.x*a.fx-spot.z*a.fy;
+          const ragged=Math.max(.35,1+.35*Math.sin(.8*along+side)+.3*Math.sin(2.3*along+1.7*side));
+          const inner=Math.max(x>stern?w(x)-.12:0,middle-half*.8);
+          rows.push({a:at(x,side*inner),b:at(x-.6,side*(middle+half*.6*ragged)),amount:[power,.35*power,.6*power,0]});
+          outer.push({a:at(x,side*inner),b:at(x-.6,side*(middle+half*Math.min(1,.3+.5*ragged))),amount:[.32*power,.12*power,.25*power,0]});
         }
-        this.band(rows,2.2);
+        this.band(rows,2.2);this.band(outer,3);
       }
       // Along the side runs a thin broken line of foam.
       const rub=smooth(1.4,4.4,V)*upright;
@@ -457,6 +463,19 @@ class FoamMap{
           rows.push({a:at(stern+.2-back,side*(z-.30-.55*gust)),b:at(stern+.2-back,side*(z+.16+.46*gust)),amount:[power,power*(.25+.55*gust),tear*(1-i/9)*(.55+.45*gust),0]});
         }
         this.band(rows,1);
+      }
+      // Nearest the stern the water boils white over her whole breadth. It opens
+      // into a net within a few seconds and thins out. The harder a hull is
+      // driven and the heavier she is, the thicker it lies.
+      const boil=smooth(2.5,7,V)*upright*(.7+.3*smooth(.4,3,m.length/4));
+      if(boil>.02)for(const [from_,to,white,lace,torn] of [[0,.9,1,.6,.8],[.7,3,.45,1,2.4]]){
+        const rows=[];
+        for(let i=0;i<=8;i++){
+          const u=i/8,age=mix(from_,to,u),then=t-age,back=age*V,lump=.5+.25*(Math.sin(6.1*then)+Math.sin(10.7*then+2.1));
+          const power=boil*(1-.75*(age/to)**2)*(.7+.45*lump),wide=half*(1.05+.35*age)*(.85+.3*lump),sway=.18*half*Math.sin(3.3*then);
+          rows.push({a:at(stern-.1-back,sway-wide),b:at(stern-.1-back,sway+wide),amount:[Math.min(1,white*power),Math.min(1,lace*power),boil,0]});
+        }
+        this.band(rows,torn);
       }
       trail.stern=now;trail.dir=turn;
     }else trail.stern=null;
@@ -498,7 +517,7 @@ class FoamMap{
     for(const q of race.lengths.items){
       if(!(q.life>0)||q.up<.08||q.v<.12)continue;
       const wild=q.up*smooth(.25,2.2,q.v),air=limit(q.air/(q.b*(q.v+q.V))/.20),white=q.up*smooth(.35,2.6,q.v)*air;
-      this.disc(q.x-D.x,-q.y-D.z,.80*q.b,[.10*white,.20*white,.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
+      const k=race.boil;this.disc(q.x-D.x,-q.y-D.z,.80*q.b*k.wide,[Math.min(1,.10*white*k.air),Math.min(1,.20*white*k.air),.75*wild,.8*q.up*smooth(.12,.8,q.v)],q.seed*6.283,1.5);
     }
   }
 }
