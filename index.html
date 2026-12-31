@@ -2081,7 +2081,10 @@ class SailingScene {
           vec2 radial=radius>.01?position.xz/radius:vec2(1.,0.);
           w=waveAtDepth(p.xz,radial,waveSpacing,waveShelterEnabled>.5?d:40.)*(1.-smoothstep(waterFade.x,waterFade.y,radius));
         }
-        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius)*foamShown;float fine=fineWave(p.xz).x;vFine=max(0.,fine);p.y=w.x+contact.x+heap.x+fine+rotorLift(p.xz);
+        vec4 contact=contactWave(p.xz);vec3 heap=foamHeap(p.xz,radius)*foamShown;float fine=fineWave(p.xz).x;vFine=max(0.,fine);p.y=w.x+contact.x+heap.x+fine;
+        #ifdef TACK_ROTOR
+        p.y+=rotorLift(p.xz);
+        #endif
         // What a propeller drives up lifts the sea itself.
         if(raceFrame.w>0.&&radius<90.)p.y+=raceAt(p.xz).z*(1.-smoothstep(60.,90.,radius));vWorld=p.xyz;
         // Where the picture holds the trains itself, only the hull's own waves are left.
@@ -2489,8 +2492,10 @@ class SailingScene {
         // The sharp V of every hull. A propeller's race breaks it up.
         vec2 arm=vec2(0.);
         if(vwHulls>0){small+=sharpV(vWorld.xz,max(pixelWide,.25*pixelTall),arm)*(1.-.9*cloud);arm*=(1.-min(1.,3.*cloud))*(1.-.7*smoothstep(.02,.3,stirred));}
+        #ifdef TACK_ROTOR
         float rotorDark=0.,rotorMist=0.;
-        if(rotorAt.w>0.){small+=rotorRuffle(vWorld.xz,distanceToEye,rotorDark,rotorMist);rough=max(rough,.3*rotorDark);}
+        if(rotorAt.w>0.){small+=rotorRuffle(vWorld.xz,distanceToEye,rotorDark,rotorMist);rough=max(rough,.45*rotorDark);}
+        #endif
         vec2 slope=seaSlope;
         vec3 surfaceNormal=normalize(vec3(-slope.x,1.,-slope.y));
         vec2 tilt=slope+small;tilt-=toEye*dot(tilt,toEye)*closeness+lean;
@@ -2649,8 +2654,10 @@ class SailingScene {
         color=mix(color,mix(vec3(.015,.055,.034),vec3(.150,.320,.180),surf.w*surf.w)*(.35+.65*sunStrength)*cloudDim+.12*reflectance*reflection.rgb+glint,.92*surf.x);
         // Its ridge catches the light and its hollow lies dark, from any height.
         color*=1.+arm.x*(arm.x>0.?.42:.34);
-        color*=1.-.42*rotorDark;
+        #ifdef TACK_ROTOR
+        color=mix(color,color*vec3(.40,.47,.52),rotorDark);
         color=mix(color,vec3(.80,.86,.87)*(.40+.50*sunStrength)*light,rotorMist*foamShown);
+        #endif
         if(arm.y>.01){
           color=mix(color,vec3(.80,.86,.87)*(.40+.50*sunStrength)*light,arm.y*foamShown);
         }
@@ -2774,7 +2781,10 @@ class SailingScene {
       extensions:{derivatives:true},transparent:true,depthWrite:true}));
     this.water.frustumCulled=false;this.water.renderOrder=1;
     // The same sea with the race of a propeller in it.
-    this.seas=[this.water.material,this.water.material.clone()];this.seas[1].uniforms=this.waterUniforms;this.seas[1].defines={...this.seas[1].defines,TACK_RACE:1};
+    // Four seas: plain, with a race, with a rotor's wash, and with both.
+    this.seas=[null,{TACK_RACE:1},{TACK_ROTOR:1},{TACK_RACE:1,TACK_ROTOR:1}].map(add=>{
+      if(!add)return this.water.material;
+      const sea=this.water.material.clone();sea.uniforms=this.waterUniforms;sea.defines={...sea.defines,...add};return sea;});
     // The shadow picture is ready when the sea is drawn.
     this.water.onBeforeRender=()=>{
       const u=this.waterUniforms,map=this.sun.shadow.map;
@@ -2786,8 +2796,9 @@ class SailingScene {
   // that sea made ready as she comes in, so it is there when she starts it.
   chooseSea(racing){
     const engine=this.isMotor||!!global.SailingGear?.ENGINE?.[this.boatId];if(engine&&!this.seaTried){racing=true;this.seaTried=true;}
-    this.water.material=this.seas[racing?1:0];
+    this.racing=racing;this.water.material=this.seas[(racing?1:0)+(this.rotorSea?2:0)];
   }
+  seaWithRotor(on){this.rotorSea=on;this.chooseSea(!!this.racing);}
   // The same trains as in the physics, with the phase each has at this instant.
   updateWaveTrains(from,to,s,env){
     const u=this.waterUniforms,sea=env.waveCurrent??env.waves??.4,wind=u.windWaveScale.value;
