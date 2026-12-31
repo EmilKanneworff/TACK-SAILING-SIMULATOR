@@ -357,3 +357,15 @@ test('her nose stands as filmed: nearly level at rest, 10-12 degrees over the hu
   assert.ok(top > 10 && top < 12.5, `over the hump ${top.toFixed(1)}°`);
   assert.ok(planing > 3 && planing < 6, `on the step ${planing.toFixed(1)}°`);
 });
+
+test('her gauges have what a 172 shows: fuel burning about 8 gallons an hour in cruise, oil in the green, and a dry tank stops the engine', () => {
+  const w = calm(), s = flying(w, 300, 40); s.oilTemp = 150;
+  const f0 = s.fuel; const h = run(s, w, 120, h => ({ throttle: .75, pitch: clamp(-(0 - h.climb) * .25, -1, 1) }));
+  const gph = (f0 - s.fuel) * 30;
+  assert.ok(gph > 6.5 && gph < 9.5, `burns ${gph.toFixed(1)} gal/h at 75 % gas`);
+  assert.ok(h.oilPressure > 60 && h.oilPressure < 90, `oil ${h.oilPressure.toFixed(0)} psi`);
+  assert.ok(h.oilTemp > 150 && h.oilTemp < 245, `oil ${h.oilTemp.toFixed(0)} °F`);
+  assert.ok(Math.abs(h.groundSpeed - Math.hypot(s.vx, s.vy)) < 1e-9 && h.flapDeg === 0 && Number.isFinite(h.altitude));
+  s.fuel = .001; run(s, w, 2, { throttle: 1 });
+  assert.equal(s.engineOn, false); assert.ok(s.events.includes('tom tank'));
+});
