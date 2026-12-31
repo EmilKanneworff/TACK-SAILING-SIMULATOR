@@ -398,17 +398,26 @@ function hull(s,c,a,env,dt,hydro){
  // and leaning or swinging into a turn she gets little of it: it is the start
  // straight ahead, not a hard turn with the throttle open.
  // The strength is set by film of real boats, not measured on a hull.
+ // It is the start: the part of the thrust that is speeding her up. A boat held
+ // back below planing speed, by a tube in tow or a load, has nothing over and
+ // is not pulled down further; else the pull kept her bow up in the hollow
+ // and she never got out of it.
+ const surge=(speed-(m.lastSpeed??speed))/dt;m.lastSpeed=speed;
+ m.surge=(m.surge??0)+(surge-(m.surge??0))*Math.min(1,dt/.25);
  if(k.suck&&speed>=0){
   const revs=m.engines.reduce((n,e)=>n+e.rpm,0)/m.engines.length/c.propulsion.limit;
-  const pull=k.suck*Math.max(0,m.thrust||0)*smooth(.55,.8,revs)*hump(fn,k.suckTo??k.humpTo)*(1-smooth(13*D,20*D,s.pitch))*(1-smooth(.15,.45,Math.abs(s.heel)))*(1-smooth(4*D,12*D,Math.abs(s.omega||0)));
+  const spare=smooth(.03,.2,mass*m.surge/Math.max(1,m.thrust||0));
+  const pull=k.suck*Math.max(0,m.thrust||0)*spare*smooth(.55,.8,revs)*hump(fn,k.suckTo??k.humpTo)*(1-smooth(13*D,20*D,s.pitch))*(1-smooth(.15,.45,Math.abs(s.heel)))*(1-smooth(4*D,12*D,Math.abs(s.omega||0)));
   out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
  }
  // Backing, a propeller throws its wash forward under the stern, where it runs
  // fast and the pressure drops: the stern digs in although the thrust, below the
  // centre of weight, would lift it. How hard is judged, not measured.
  // Only when she is put astern: one engine backing in a hard turn is not that.
+ // As at the start ahead, it is the thrust that is gathering way astern: once
+ // she backs at a steady speed the stern rides up again.
  if(k.dig&&m.thrust<0&&(m.order??m.throttle??0)<0){
-  const pull=-k.dig*m.thrust;
+  const pull=-k.dig*m.thrust*smooth(.03,.2,-mass*m.surge/Math.max(1,-m.thrust));
   out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
  }
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));

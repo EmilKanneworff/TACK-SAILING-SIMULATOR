@@ -80,13 +80,23 @@ test('the tube bumps off her hull when she stops short and never goes through it
 });
 
 test('after one hard turn the tube swings across behind her and back, like a pendulum', () => {
-  const s = run(boat(), 30, { gear: order(2), motor: { throttle: .7 } });
-  run(s, 7, { steer: 1, gear: order(2), motor: { throttle: .7 } });
-  const side = () => { const t = tube(s), a = sim.physics.axes(s.theta); return (t.x - s.x) * a.rx + (t.y - s.y) * a.ry; };
-  const first = side();let other = 0;
-  run(s, 14, { gear: order(2), motor: { throttle: .7 } }, () => { if (Math.sign(side()) !== Math.sign(first)) other = Math.max(other, Math.abs(side())); });
-  assert.ok(Math.abs(first) > 8, `out ${first} m`);
-  assert.ok(other > 3, `swung ${other} m past the middle`);
+  // How far she swings back depends on just where in her swing the turn finds
+  // her: 2.0 to 4.1 m for a turn made between 28 and 32 s from rest. So three
+  // turns: when she makes the 19 knots she has after 30 s, and one and two
+  // seconds later, and each must take her well out and back past the middle by
+  // more than her own length. By speed, not by time: how fast she gets going
+  // is for other tests (her stern is drawn down at the start).
+  for (const runUp of [0, 1, 2]) {
+    const s = boat();
+    for (let t = 0; t < 3600 && knots(s) < 19; t++) run(s, 1 / 60, { gear: order(2), motor: { throttle: .7 } });
+    run(s, runUp, { gear: order(2), motor: { throttle: .7 } });
+    run(s, 7, { steer: 1, gear: order(2), motor: { throttle: .7 } });
+    const side = () => { const t = tube(s), a = sim.physics.axes(s.theta); return (t.x - s.x) * a.rx + (t.y - s.y) * a.ry; };
+    const first = side();let other = 0;
+    run(s, 14, { gear: order(2), motor: { throttle: .7 } }, () => { if (Math.sign(side()) !== Math.sign(first)) other = Math.max(other, Math.abs(side())); });
+    assert.ok(Math.abs(first) > 8, `${runUp} s: out ${first} m`);
+    assert.ok(other > 2, `${runUp} s: swung ${other} m past the middle`);
+  }
 });
 
 test('snapping the turn the other way whips the tube round at one and a half times her speed', () => {

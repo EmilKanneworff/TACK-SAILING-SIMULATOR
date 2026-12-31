@@ -57,13 +57,19 @@ test('the revs hunt while the blades are half out', () => {
 });
 
 test('in a hop everything changes at once, but never by a leap', () => {
-  const env = { ...calm, speed: 11, direction: 1, waveHeight: 1.6, chop: .6 }, s = make('rib', env); let last = null, out = 0, most = 0;
-  for (let i = 0; i < 40 / dt; i++) {
-    step(s, { throttle: .9 }, env); const e = s.motor.engines[0];
-    if (last) { most = Math.max(most, Math.abs(e.under - last.under)); assert.ok(Math.abs(e.shown - last.shown) < 420, 'revs from ' + last.shown + ' to ' + e.shown); }
-    if (e.under < .05) { out++; } last = { under: e.under, shown: e.shown };
+  // The largest step of a hop in a sea depends on just how she meets it: on
+  // main .46 to .57 for throttles of .88 to .92 and three winds. A leap is the
+  // propeller all under in one step and out in the next, near 1. So three runs,
+  // each under .6.
+  for (const throttle of [.88, .9, .92]) {
+    const env = { ...calm, speed: 11, direction: 1, waveHeight: 1.6, chop: .6 }, s = make('rib', env); let last = null, out = 0, most = 0;
+    for (let i = 0; i < 40 / dt; i++) {
+      step(s, { throttle }, env); const e = s.motor.engines[0];
+      if (last) { most = Math.max(most, Math.abs(e.under - last.under)); assert.ok(Math.abs(e.shown - last.shown) < 420, 'revs from ' + last.shown + ' to ' + e.shown); }
+      if (e.under < .05) { out++; } last = { under: e.under, shown: e.shown };
+    }
+    assert.ok(out > 20, throttle + ': she leaves the water'); assert.ok(most < .6, throttle + ': most in one step: ' + most);
   }
-  assert.ok(out > 20, 'she leaves the water'); assert.ok(most < .55, 'most in one step: ' + most);
 });
 
 test('the heavy diesels hardly race: a lifted ferry and a lifted yacht gain a few per cent and lose their thrust', () => {
