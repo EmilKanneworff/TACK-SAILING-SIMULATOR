@@ -57,10 +57,14 @@ function terrainPlacement(localBounds,axis,rt){
  }
  throw Error('Der er ikke plads til banen på dybt vand.');
 }
+// A race officer lays a line of about one and a half lengths for each boat
+// that starts, so the fleet finds room on it (World Sailing, Race Management
+// Manual). `starters` is how many start, the player included; unknown, none.
+function startRoom(c,starters){return Number.isFinite(starters)&&starters>1?1.5*c.length*starters:0;}
 function makeModel(env,c,type){
  const sz=SIZES[c.id]||SIZES.laser;
  const L=sz.length,a=(90-(Number(env.direction)||0))*PI/180,axis={x:Math.cos(a),y:Math.sin(a)},rt=right(axis),isTriangle=type==='triangle',variant=env.courseVariant==='long'?'long':'short';
- const turn=sz.roundingRadius,lineWidth=Math.ceil(Math.max(36,7*c.length,12*c.beam)),lineU=-.24*L,finishU=isTriangle?1.24*L:lineU;
+ const turn=sz.roundingRadius,lineWidth=Math.ceil(Math.max(36,7*c.length,12*c.beam,startRoom(c,env.starters))),lineU=-.24*L,finishU=isTriangle?1.24*L:lineU;
  const setback=Math.max(24,c.length*2.4,10*sz.expectedUpwindVMG);
  const reach=L*sz.reach,wingWidth=.64*reach,offsetWidth=.18*reach;
  const tackRoom=Math.max(.42*L,lineWidth/2),margin=turn*1.25+c.length*.65;
