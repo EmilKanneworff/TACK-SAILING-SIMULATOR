@@ -134,6 +134,16 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Test: `node --test tests/house-factory.test.js`. Mål billeder pr. sekund og tegnekald før og efter.
 - Fabrikken dækker kun første kort.
 
+**Mange huse hurtigt (70-80 % rigtigt).** En kort linje pr. hus i stedet for hver åbning:
+1. Se husene på oversigtsark med fire skråfotos pr. hus (fire huse pr. ark er nok).
+2. Skriv en linje pr. hus: art, vægfarve, tagfarve, tagform, etager, tagmateriale, dørens side, antal skorstene, kviste, ovenlys og porte. Se `scripts/husfabrik-grov.cjs`.
+3. `node scripts/husfabrik-grov.cjs tabel.txt <område> <fotoår>` og så `node scripts/husfabrik-beskriv.cjs`.
+- Reglerne for arterne står i `KINDS` og `rules` i `assets/house-parts.js`: vinduer og døre gættes ud fra vægges længde, resten er aflæst. Ny art = en linje dér.
+- En fuld aflæsning i `laesninger/` (i hånden eller fra API'et) vinder altid over den korte; nøglen er husets id og fotoår.
+- Huse, som fabrikken ikke dækker (kun id i spillet, fx Svendborgvej), kan beskrives på samme måde.
+- Byer med beskrevne huse får den enkle fjernmodel over 260 m (`harbours.js`), så de ikke koster på afstand.
+- Spilbilleder fra egen Chrome: stop rAF og vent 0,3 s, før kameraet sættes. Ellers flytter et ventende billede det.
+
 ## Fejl vi har set, og hvordan de undgås
 
 **Fysik**

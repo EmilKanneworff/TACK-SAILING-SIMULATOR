@@ -1,8 +1,12 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert'),fs=require('node:fs'),path=require('node:path');
-const {check,all,asset}=require('../scripts/husfabrik-beskriv.cjs');
+const {check,all,rough,records,asset}=require('../scripts/husfabrik-beskriv.cjs');
 const stored=require('../assets/house-details.js'),parts=require('../assets/house-parts.js');
-const made=Object.fromEntries(Object.entries(stored).map(([id,r])=>[id,parts.unpack(r)]));
+const made=Object.fromEntries(Object.entries(stored).map(([id,r])=>{
+ const house=parts.unpack(r);
+ // A roughly read house gets its openings from the boxes it is built in.
+ return [id,house.grov?parts.rules(house,[[0,0,20,9]],.3,5):house];
+}));
 const root=path.resolve(__dirname,'..');
 const CELL=new Proxy({},{get:()=>0});
 // A writer that only notes what is drawn.
@@ -27,7 +31,7 @@ test('every reading can be built, and a broken one is refused',()=>{
  assert.throws(()=>check(gap),/window row/);
 });
 test('the file the game loads holds what the readings say, and nothing about the reading',()=>{
- assert.deepStrictEqual(stored,JSON.parse(JSON.stringify(asset(all()))));
+ assert.deepStrictEqual(stored,JSON.parse(JSON.stringify(asset(records()))));
  assert.ok(JSON.stringify(stored).length/Object.keys(stored).length<1500,'a house stays small to download');
 });
 test('a count of windows spreads them evenly',()=>{
@@ -146,4 +150,22 @@ test('every roof form a reading may name is built with nothing more said',()=>{
   assert.ok(out.points.length>50,form);
   for(const p of out.points)assert.ok(p.every(Number.isFinite),form);
  }
+});
+test('a roughly read house gets openings for its real walls, whatever its kind',()=>{
+ for(const kind of Object.keys(parts.KINDS))for(const [w,d] of [[3,2.5],[9,22],[40,11]])for(const eaves of [1.8,3,6.5]){
+  const record={k:kind,v:['#ffffff','puds'],t:['sadel','#aa6655','tegl'],e:1.5,do:'S',sk:2,kv:{N:2},ov:{S:2},p:{E:2}};
+  check({i:'x',s:1,...record});
+  const made=parts.rules(parts.unpack(record),[[0,0,w,d]],.3,eaves);
+  for(const side of Object.values(made.floeje[0].sider)){
+   for(const row of side.vinduer||[])assert.ok(row.h>0&&row.b>0&&row.z>=0&&row.x.every(x=>x>0&&x<1),kind);
+   for(const q of [...side.doere||[],...side.porte||[]])assert.ok(q.h>0&&q.b>0&&q.x>0&&q.x<1,kind);
+  }
+  const {out}=draw(made);
+  for(const p of out.points)assert.ok(p.every(Number.isFinite),kind+' '+w+'x'+d);
+ }
+ assert.ok(rough().every(r=>r.d&&r.s),'each says which house and which photographs');
+ assert.equal(new Set(rough().map(r=>r.s)).size,rough().length,'one rough reading a house');
+ const world={};for(const name of ['archipelago','sea-chart','island-towns','outer-towns'])require('../assets/'+name)(world);
+ const game=new Set([...world.SeaChart.ports.flatMap(p=>[...p.buildings||[],...p.town||[]]),...world.IslandTowns.flatMap(t=>t.houses)].map(h=>h[0]));
+ for(const r of rough())assert.ok(game.has(r.s),'a house the game does not have: '+r.s);
 });
