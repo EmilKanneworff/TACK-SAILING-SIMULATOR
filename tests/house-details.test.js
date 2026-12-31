@@ -139,3 +139,11 @@ test('a round footprint is known from its outline',()=>{
  const many=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4)*3,Math.sin(i*Math.PI/4)*3]);
  assert.ok(round(many));assert.ok(!round([[0,0],[6,0],[6,5],[0,5]]));
 });
+test('every roof form a reading may name is built with nothing more said',()=>{
+ for(const form of ['sadel','valm','halvvalm','fladt','ensidig']){
+  const house=parts.unpack({v:['#e0d0a0','puds'],so:[0.3,'#555555'],e:1,t:[form,'#aa6655','pap'],f:[{S:{w:[[2,1,1,1]]}}]});
+  const {out}=draw(house);
+  assert.ok(out.points.length>50,form);
+  for(const p of out.points)assert.ok(p.every(Number.isFinite),form);
+ }
+});

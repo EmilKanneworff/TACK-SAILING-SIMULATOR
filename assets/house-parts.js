@@ -187,7 +187,7 @@
   const skin=thatch?CELL.thatch:/eternit|plade/.test(roofOf.materiale)?CELL.seam:/skifer|pap/.test(roofOf.materiale)?CELL.slate:CELL.tiles;
   const flat=form==='fladt',mono=form==='ensidig';
   const hipped=form==='valm',half=form==='halvvalm';
-  const rise=flat?0:mono?roofOf.stigning:ridge?Math.max(.8,(ridge-eaves)*Math.min(1,d/main)):Math.min(d*(thatch?.5:.36),5);
+  const rise=flat?0:mono?roofOf.stigning??Math.min(d*.15,1):ridge?Math.max(.8,(ridge-eaves)*Math.min(1,d/main)):Math.min(d*(thatch?.5:.36),5);
   const over=thatch?.45:flat?0:.3,drop=over*rise/b;
   const hip=hipped?Math.min(a*.95,b):half?Math.min(w*.18,b*.75):0,cut=hipped?b+over:b*.55,under=top+rise*(1-Math.min(cut,b)/b);
   // The four walls, keyed by the way they face.
@@ -196,7 +196,8 @@
    const side=wall(at,u0,v0,u1,v1),out_=[[s,-c],[c,s],[-s,c],[-c,-s]][k],key=faces(...out_);
    side.k=k;side.key=key;side.f=part.sider?.[key]||{};walls[key]=side;
   });
-  const high=mono?walls[roofOf.hoej]:null;
+  // A single slope that does not say which wall is high rises to the first.
+  const high=mono?walls[roofOf.hoej]||Object.values(walls)[0]:null;
   // Height of the roof surface at a place in the wing.
   const surface=(u,v)=>{
    if(flat)return top;

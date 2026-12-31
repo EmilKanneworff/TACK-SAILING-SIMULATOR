@@ -111,6 +111,7 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 - Tagfarver: `scripts/husfabrik-tag.py`. Den kræver `husstil.py` fra grenen `update/husstil`.
 - Undtagelser: `scripts/husfabrik-rettelser.json` (pr. husnummer, med `hvorfor`). Ret en regel før du tilføjer en undtagelse.
 - `data/husfabrik/beskyttet.json` laves af scriptet: huse målt eller bygget i hånden røres ikke.
+- Aflæsning: nogle huse er sløret i skråfotos; spring dem over. Alt, en aflæsning må nævne (fx hver tagform), skal kunne bygges uden flere oplysninger; `tests/house-details.test.js` prøver det.
 - Nøglen til Dataforsyningen ligger uden for repoet og må aldrig skrives ud eller i git.
 - Test: `node --test tests/house-factory.test.js`. Mål billeder pr. sekund og tegnekald før og efter.
 - Fabrikken dækker kun første kort.
