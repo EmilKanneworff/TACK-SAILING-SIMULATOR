@@ -2495,6 +2495,7 @@ class SailingScene {
         #ifdef TACK_ROTOR
         float rotorDark=0.,rotorMist=0.;
         if(rotorAt.w>0.){small+=rotorRuffle(vWorld.xz,distanceToEye,rotorDark,rotorMist);rough=max(rough,.45*rotorDark);}
+        if(jetAt.w>0.){float jetDark;small+=jetRuffle(vWorld.xz,distanceToEye,jetDark);rotorDark=max(rotorDark,.85*jetDark);rough=max(rough,.4*jetDark);}
         #endif
         vec2 slope=seaSlope;
         vec3 surfaceNormal=normalize(vec3(-slope.x,1.,-slope.y));

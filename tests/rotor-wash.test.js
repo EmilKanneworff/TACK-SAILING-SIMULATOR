@@ -81,3 +81,26 @@ test('a boat beside the helicopter is moved and set rocking', t => {
     t.diagnostic(`${id} without: heel ${(calm.heel * 57.3).toFixed(1)} deg, heave ${(calm.heave * 100).toFixed(1)} cm`);
   }
 });
+
+test('a propeller low over the water blows on the surface astern, and on nothing else', () => {
+  W.clear();
+  const terne = over => W.prop('p', { x: 0, y: 0, agl: 1.6, thrust: 2500, radius: 1, speed: 0, heading: 0, pitch: 0, time: 10, ...over });
+  const taxi = terne();
+  assert.ok(taxi.excess > 25 && taxi.strength > .9, 'standing at power she blows hard');
+  assert.ok(W.blast(taxi, 7, 0) > .3, 'a wedge of ruffled water astern');
+  assert.equal(W.blast(taxi, -3, 0), 0, 'nothing ahead of her');
+  assert.ok(W.blast(taxi, 7, 4) < .2 * W.blast(taxi, 7, 0), 'and little out to the side');
+  assert.equal(terne({ thrust: 0 }), null, 'no pull, no blast');
+  assert.equal(terne({ water: false }), null, 'nothing on land');
+  assert.ok(terne({ agl: 3.5 }).strength < .7, 'it fades as she climbs');
+  assert.equal(terne({ agl: 5.5 }), null, 'and is gone before three diameters');
+  assert.ok(terne({ speed: 30 }).strength < .75 * terne().strength, 'way on thins it');
+  assert.ok(W.blast(terne({ pitch: .2 }), 5, 0) > W.blast(terne(), 5, 0), 'nose up points it down at the water');
+  terne();
+  assert.equal(W.live(10), null, 'no rotor');
+  assert.equal(W.wind(still, -7, 0, 1, 10), still, 'no wind on boats or sails');
+  assert.equal(W.feel(-7, 0, 10), null, 'no water under a hull is moved');
+  assert.ok(W.jet(10) && !W.jet(11), 'gone when no longer told of');
+  W.clear('p');
+  assert.equal(W.jet(10), null);
+});

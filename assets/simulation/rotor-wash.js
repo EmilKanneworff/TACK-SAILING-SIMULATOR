@@ -34,6 +34,9 @@ const DENT=.05;
 
 const sources=new Map();
 let best=null;
+// The blast of propellers over the water: drawn on the surface only, so kept
+// apart from the rotors. Nothing here reaches the wind or a hull.
+const jets=new Map();
 
 /* A rotor's place and load, told each physics step. agl is the height of the
  * rotor disc over the water, thrust in N, collective 0..1, mass in kg, speed
@@ -52,7 +55,36 @@ function set(id,{x,y,agl,thrust,collective=0,mass=0,speed=0,heading=0,radius,tim
  sources.set(id,s);
  return s;
 }
-function clear(id){if(id===undefined)sources.clear();else sources.delete(id);}
+function clear(id){if(id===undefined){sources.clear();jets.clear();}else{sources.delete(id);jets.delete(id);}}
+
+/* A propeller's place and pull, told each picture or step. x,y is the hub,
+ * agl its height over the water, thrust in N, radius of the disc in m, speed
+ * through the water in m/s, heading the way the nose points (radians from
+ * east) and pitch nose up. */
+function prop(id,{x,y,agl,thrust,radius,speed=0,heading=0,pitch=0,time,water=true}){
+ if(!(water&&thrust>20&&radius>0)||![x,y,agl,time,speed,heading,pitch].every(Number.isFinite)){jets.delete(id);return null;}
+ // Momentum theory: how much faster than the air around her the stream leaves.
+ const v=Math.max(0,speed),excess=Math.sqrt(v*v+2*thrust/(RHO_AIR*Math.PI*radius*radius))-v;
+ // Gone with the hub two and a half diameters up.
+ const strength=clamp(excess/25,0,1.2)*(1-smooth(2*radius,5*radius,agl));
+ if(!(strength>.01)){jets.delete(id);return null;}
+ const s={x,y,agl:Math.max(0,agl),cos:Math.cos(heading),sin:Math.sin(heading),drop:Math.sin(pitch),radius,excess,strength,length:clamp(6+.7*excess,8,30),time};
+ jets.set(id,s);
+ return s;
+}
+// The strongest propeller still being told of at this time, or null.
+function jet(time){
+ let most=null;
+ for(const s of jets.values())if(Math.abs(time-s.time)<STALE&&(!most||s.strength>most.strength))most=s;
+ return most;
+}
+// The stream's share at the water, `back` metres astern of the hub and `aside`
+// metres off its line: a wedge that widens, its axis going down with the nose up.
+function blast(s,back,aside){
+ if(back<=0||back>=s.length)return 0;
+ const half=.8*s.radius+.12*back,over=Math.max(0,s.agl-back*s.drop)/(1.6*half);
+ return s.strength*smooth(0,2*s.radius,back)*Math.min(1,9*s.radius/back)*(1-smooth(.6*s.length,s.length,back))*Math.exp(-over*over-(aside/half)**2);
+}
 // The strongest source that is still being told of at this time, or null.
 function live(time){
  if(!sources.size)return null;
@@ -126,5 +158,5 @@ function join(under,time){
  return read;
 }
 
-root.TackRotorWash={set,clear,live,wind,feel,join,place,profile,pulse,sources,PEAK,RIPPLES,DENT,STALE};
+root.TackRotorWash={set,clear,live,prop,jet,blast,jets,wind,feel,join,place,profile,pulse,sources,PEAK,RIPPLES,DENT,STALE};
 });

@@ -10,7 +10,10 @@ const W=root.TackRotorWash,TAU=2*Math.PI,n=v=>v.toFixed(3);
 const [[HIGH,LONG,SPEED],[HIGH2,LONG2,SPEED2]]=W.RIPPLES;
 // At: the middle (x, z south), rotor radius and strength. Way: her way forward
 // (x, z), how far the pattern is drawn out astern, and the time.
-const uniforms=T=>({rotorAt:{value:new T.Vector4()},rotorWay:{value:new T.Vector4(1,0,0,0)}});
+// A propeller's: hub (x, z), length of the stream and its strength; the way
+// the nose points (x, z), the disc's radius and the time; hub height and drop.
+const uniforms=T=>({rotorAt:{value:new T.Vector4()},rotorWay:{value:new T.Vector4(1,0,0,0)},
+  jetAt:{value:new T.Vector4()},jetWay:{value:new T.Vector4(1,0,1,0)},jetAxis:{value:new T.Vector2()}});
 // The same pattern as the physics reads (place, profile and pulse).
 const common=`
 #ifdef TACK_ROTOR
@@ -70,8 +73,38 @@ const fragment=common+`
     mist=clamp(ring*(.2+.8*arcs)*(.2+.3*smoothstep(-.8,1.8,lace.x)),0.,.45);
     return slope;
   }
+  // A propeller's blast on the water (the same wedge as TackRotorWash.blast):
+  // short seas drawn out astern and racing that way, and the water darker.
+  uniform vec4 jetAt,jetWay;uniform vec2 jetAxis;
+  vec2 jetRuffle(vec2 p,float away,out float dark){
+    dark=0.;
+    vec2 d=p-jetAt.xy,f=jetWay.xy,side=vec2(-f.y,f.x);float back=-dot(d,f),r=jetWay.z;
+    if(back<=0.||back>=jetAt.z||away>320.)return vec2(0.);
+    float aside=dot(d,side),half_=.8*r+.12*back,t=jetWay.w;
+    // Ragged in the edge, the tears running out with the stream.
+    vec4 torn=tornWater(vec2(back-t*7.,aside*1.7),3.1,0.);
+    float over=max(0.,jetAxis.x-back*jetAxis.y)/(1.6*half_),across=(aside+.45*half_*torn.y)/half_;
+    float w=jetAt.w*smoothstep(0.,2.*r,back)*min(1.,9.*r/back)*(1.-smoothstep(.6*jetAt.z,jetAt.z,back))*exp(-over*over-across*across);
+    if(w<=.004)return vec2(0.);
+    vec2 q=vec2((back-t*5.)*1.1,aside*2.8);
+    vec2 paw=wavelets2(q,-.2).xy+.6*wavelets2(q.yx*2.2,-.3).xy;
+    dark=clamp(w*(1.25+.35*torn.x),0.,1.);
+    return (-f*paw.x+side*paw.y)*.55*w*(1.-smoothstep(60.,150.,away));
+  }
 #endif
 `;
+
+// The propeller of the craft that flies, if she has one: nothing for her to
+// call, her state and card say it all.
+function blow(scene,mode,s,time){
+  const p=s&&s.card?.engine?.prop;
+  if(!p||s.crashed){if(scene.jetId){W.clear(scene.jetId);scene.jetId=null;}return null;}
+  const A=root.TackAir,world=mode.mode.world,angle=A.angles(s.q),hub=A.pointWorld(s,p.at);
+  const g=world.ground?.(hub[0],hub[1]),h=world.water(hub[0],hub[1],time);
+  scene.jetId='prop:'+s.card.id;
+  W.prop(scene.jetId,{x:hub[0],y:hub[1],agl:hub[2]-h,thrust:s.thrust,radius:p.radius,speed:Math.hypot(s.vx,s.vy),heading:angle.theta,pitch:angle.pitch,time,water:g==null||g<h});
+  return W.jet(time);
+}
 
 // Each drawn picture: the sea's uniforms and the spray of the ring.
 function show(scene,state,env){
@@ -79,10 +112,14 @@ function show(scene,state,env){
   // The sea with the wash in it is its own drawing program, chosen only while
   // there is one. It is built as a craft with a rotor comes in, not as her
   // rotor first blows.
-  const craft=root.TackAirMode,near=craft?.active&&craft.state?.card?.rotor;
+  const craft=root.TackAirMode,flying=craft?.active&&craft.state,near=flying&&(flying.card?.rotor||flying.card?.engine?.prop);
   const ready=!!near&&!scene.rotorTried;if(ready)scene.rotorTried=true;
-  if(!s?.water){if(!!scene.rotorSea!==ready){u.rotorAt.value.w=0;scene.seaWithRotor(ready);}scene.rotorTime=null;return;}
+  const j=blow(scene,craft,flying,time);
+  if(!s?.water&&!j){if(!!scene.rotorSea!==ready){u.rotorAt.value.w=0;u.jetAt.value.w=0;scene.seaWithRotor(ready);}scene.rotorTime=null;return;}
   if(!scene.rotorSea)scene.seaWithRotor(true);
+  if(j){u.jetAt.value.set(j.x,-j.y,j.length,j.strength);u.jetWay.value.set(j.cos,-j.sin,j.radius,time%600);u.jetAxis.value.set(j.agl,j.drop);}
+  else u.jetAt.value.w=0;
+  if(!s?.water){u.rotorAt.value.w=0;scene.rotorTime=null;return;}
   u.rotorAt.value.set(s.x,-s.y,s.radius,s.strength);u.rotorWay.value.set(s.cos,-s.sin,s.way,time%600);
   const dt=Math.max(0,Math.min(.06,time-(scene.rotorTime??time)));scene.rotorTime=time;
   if(!dt||!scene.shedDrops||Math.hypot(scene.camera.position.x-s.x,scene.camera.position.z+s.y)>220)return;
