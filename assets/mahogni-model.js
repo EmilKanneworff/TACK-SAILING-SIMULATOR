@@ -5,7 +5,7 @@
    simulation. */
 (function(global){
   'use strict';
-  const {loft,pipe,frames,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
+  const {loft,pipe,frames,eye,pad:cushion,wiper,Ride,upright,body,clamp,mix,smooth}=global.TackCraftKit;
   const IVORY='#ece3cb',PIPING='#1c7f8a',TURQUOISE='#268592',CHROME='#e6eaec',DARK='#14100d',BOTTOM='#d4d4ca',PALE='#f7f4ea',BRONZE='#b98f55',STEEL='#b9c0c2',SHIRT='#efe9da',TROUSERS='#c9bd9f';
   // Tints laid over the picture of the wood.
   const WOOD='#ffffff',BOARD='#ffe9d6',KING='#b98a7c';
@@ -227,12 +227,16 @@
     const y=deckAt(-2.24,.35),slope=(deckAt(-1.6,.35)-deckAt(-2.88,.35))/1.28,fore=unit([1,slope,0]),lift=[-fore[1],fore[0],0],at=(u,h,v)=>[-2.24+fore[0]*u+lift[0]*h,y+fore[1]*u+lift[1]*h,v];
     // A frame of wood on the deck, a pale edge, and the two halves of the bed.
     wood.along='x';block(wood,...at(0,.002,0),1.53,.085,1.47,WOOD,{r:.012,rz:Math.atan(slope)});block(kit,...at(0,.046,0),1.47,.050,1.42,IVORY,{r:.022,rz:Math.atan(slope)});
-    for(const side of [-1,1]){pad(kit,{o:at(0,.058,side*.350),a:[0,0,1],b:fore,c:lift},.686,1.40,.092,TURQUOISE,{n:6,p:9,deep:.010});
+    for(const side of [-1,1]){pad(kit,{o:at(0,.058,side*.350),a:[0,0,1],b:fore,c:lift},.686,1.40,.092,TURQUOISE,{n:6,p:6,deep:.010,round:6});
+      // A headrest roll at the forward end, a hinge on the frame there and a lifting handle aft.
+      cushion(kit,...at(.535,.158,side*.350),.20,.075,.56,IVORY,{p:4,sides:20,piping:PIPING});
+      block(chrome,...at(.752,.047,side*.40),.028,.010,.10,CHROME,{r:.004,rz:Math.atan(slope)});
+      pipe(chrome,[at(-.750,.040,side*.24),at(-.758,.068,side*.26),at(-.758,.068,side*.40),at(-.750,.040,side*.42)],.0065,CHROME,{round:.02,sides:5,steps:2,caps:false});
       pipe(kit,[at(-.69,.088,side*.010),at(-.69,.088,side*.692),at(.69,.088,side*.692),at(.69,.088,side*.010)],.0075,IVORY,{round:.05,sides:5});
       // Rail beside it on posts.
       const w=x=>lines().sheer.z(x)-.200,by=(x,h)=>[x,deckAt(x,w(x))+h,side*w(x)],line=[by(-3.02,.004),by(-2.93,.105),...range(-2.75,-1.75,5).map(x=>by(x,.125)),by(-1.56,.105),by(-1.46,.004)];
-      for(const ends of [line.slice(0,2),line.slice(-2)]){chrome.rod(...ends,.0125,CHROME,8);chrome.ball(...ends[line[0]===ends[0]?1:0],.0125,.0125,.0125,CHROME,8);}hose(chrome,line.slice(1,-1),.0125,CHROME,8);for(const x of [-2.75,-2.25,-1.75]){chrome.rod(by(x,0),by(x,.122),.0085,CHROME,7);chrome.drum(...by(x,.004),.024,.010,CHROME,.018,12);}
-      for(const x of [-3.02,-1.46])chrome.drum(...by(x,.004),.026,.010,CHROME,.020,12);}
+      for(const ends of [line.slice(0,2),line.slice(-2)]){chrome.rod(...ends,.0125,CHROME,8);chrome.ball(...ends[line[0]===ends[0]?1:0],.0125,.0125,.0125,CHROME,8);}hose(chrome,line.slice(1,-1),.0125,CHROME,8);for(const x of [-2.75,-2.25,-1.75]){chrome.rod(by(x,0),by(x,.122),.0085,CHROME,7);chrome.drum(...by(x,.004),.024,.010,CHROME,.018,9);}
+      for(const x of [-3.02,-1.46])chrome.drum(...by(x,.004),.026,.010,CHROME,.020,10);}
   }
 
   /* ---- Screen and dashboard -------------------------------------------- */
@@ -241,7 +245,10 @@
     const curve=half=>new T.CatmullRomCurve3([...half.slice(1).reverse().map(([x,y,z])=>new T.Vector3(x,y,-z)),...half.map(([x,y,z])=>new T.Vector3(x,y,z))]);
     const foot=curve(FOOT.map(([x,z])=>[x,deckAt(x,z)+.010,z])),head=curve(HEAD),n=36,at=(c,t)=>c.getPoint(t).toArray(),F=range(0,1,n).map(t=>at(foot,t)),H=range(0,1,n).map(t=>at(head,t));
     const glass=new global.SailingBoatDetails.Kit(T);sheet(glass,F.map((p,i)=>range(0,1,5).map(k=>{const m=p.map((v,j)=>mix(v,H[i][j],k)),b=.030*Math.sin(k*Math.PI)*Math.hypot(...less(p,H[i]));return [m[0]+b*1.2,m[1]+b*.8,m[2]*(1+b*.5)];})),'#ffffff',[1,.6,0]);
-    hose(chrome,H,.0145,CHROME,8);hose(chrome,F,.0115,CHROME,6);
+    hose(chrome,H,.0145,CHROME,7);hose(chrome,F,.0115,CHROME,5);
+    // A wiper resting low on each of the two front panes, just outside the glass.
+    const onGlass=(t,k)=>{const a=at(foot,t),b=at(head,t),g=.030*Math.sin(k*Math.PI)*Math.hypot(...less(a,b))+.009;return [mix(a[0],b[0],k)+g*1.2,mix(a[1],b[1],k)+g*.8,mix(a[2],b[2],k)*(1+g*.5)];};
+    for(const t of [.405,.595])wiper(chrome,onGlass(t+.035,.02),onGlass(t-.055,.27),onGlass(t+.030,.31),CHROME,DARK);
     // Pale bead inside the foot, and posts in the middle and at the corners.
     hose(kit,F.slice(4,-4).map(p=>[p[0]-.024,p[1]-.004,p[2]*.977]),.009,IVORY,5);
     for(const t of [.25,.5,.75]){const a=at(foot,t),b=at(head,t);pipe(chrome,[a,a.map((v,k)=>(v+b[k])/2+(k===1?.012:0)),b],.0125,CHROME,{round:.1,sides:8,caps:false});}
@@ -249,7 +256,7 @@
     // Mirror, and a lamp on a stalk at the port corner.
     block(chrome,.965,1.335,0,.024,.050,.150,CHROME,{r:.012,rz:.12});
     global.SailingBoatDetails.mark('lights',[chrome,kit],()=>{
-    const s=[1.02,deckAt(1.02,1.075),-1.075];chrome.rod(s,[1.02,1.235,-1.075],.010,CHROME,9);chrome.drum(s[0],s[1]+.006,s[2],.032,.014,CHROME,.020,14);chrome.ball(1.005,1.285,-1.075,.066,.062,.062,CHROME,14);chrome.place(new T.TorusGeometry(.058,.008,6,18),CHROME,1.052,1.285,-1.075,0,Math.PI/2,0);
+    const s=[1.02,deckAt(1.02,1.075),-1.075];chrome.rod(s,[1.02,1.235,-1.075],.010,CHROME,9);chrome.drum(s[0],s[1]+.006,s[2],.032,.014,CHROME,.020,14);chrome.ball(1.005,1.285,-1.075,.066,.062,.062,CHROME,12);chrome.place(new T.TorusGeometry(.058,.008,4,16),CHROME,1.052,1.285,-1.075,0,Math.PI/2,0);
     kit.place(new T.CylinderGeometry(.054,.054,.006,20),'#eef3ef',1.056,1.285,-1.075,0,0,Math.PI/2);
     });
     const paint=new T.MeshPhysicalMaterial({color:'#bcd6d2',transparent:true,opacity:.15,roughness:.02,envMapIntensity:1.3,depthWrite:false,side:T.DoubleSide});
@@ -262,12 +269,13 @@
     // From the deck over a rounded lip, down the face and under.
     const shape=z=>{const y=deckAt(1.10,z)+.001;return [[1.10,y],[1.055,y],[1.036,y-.004],[1.026,y-.013],[1.030,y-.024],[1.062,.829],[1.0605,.8245],DASH.top,[1.0275,.692],[DASH.low[0]+.003,DASH.low[1]+.012],[DASH.low[0],DASH.low[1]-.003],[1.003,.562],[1.017,.550],[1.040,.546],[1.13,.546]];};
     sheet(wood,range(-.945,.945,16).map(z=>shape(z).map(([x,y],j)=>[x,y,z,(z+1.9)/TILE,fold(.12+.075*j)])),WOOD,[-1,.4,0]);
-    for(const [z,y,r] of DIALS)chrome.place(new T.TorusGeometry(r+.003,.0065,5,20),CHROME,...onDash(z,y,.004),0,-Math.PI/2,-.243);
-    const knob=(z,y,r)=>{const b=onDash(z,y,.020);chrome.rod(onDash(z,y),b,r*.55,CHROME,5);chrome.ball(...b,r,r,r,CHROME,6);};
+    for(const [z,y,r] of DIALS)chrome.place(new T.TorusGeometry(r+.003,.0065,4,18),CHROME,...onDash(z,y,.004),0,-Math.PI/2,-.243);
+    const knob=(z,y,r)=>{const b=onDash(z,y,.020);chrome.rod(onDash(z,y),b,r*.55,CHROME,5);chrome.ball(...b,r,r,r,CHROME,5);};
     for(let i=0;i<4;i++)knob(-.115+i*.048,.765,.0095);for(let i=0;i<3;i++)knob(.045,.735-i*.045,.0095);for(const z of [-.79,-.86])knob(z,.72,.011);knob(.455,.708,.013);
     // Locker on the starboard side, with its handle.
     wood.along='z';block(wood,...onDash(.68,.695,.004),.010,.165,.36,'#e9cdbb',{r:.004,rz:-.243});knob(.68,.745,.010);
     for(const y of [.779,.611])block(chrome,...onDash(.68,y,.010),.004,.005,.37,CHROME,{r:.002,rz:-.243});
+    pipe(chrome,[onDash(.38,.792),onDash(.40,.790,.040),onDash(.58,.790,.040),onDash(.60,.792)],.0075,CHROME,{round:.03,sides:6,steps:2,caps:false});
     // Compass on the cowl, and the steering column.
     const y=deckAt(1.24,-.46);kit.drum(1.24,y+.010,-.46,.075,.024,IVORY,.066,24);kit.drum(1.24,y+.026,-.46,.060,.012,DARK,.055,24);chrome.ball(1.24,y+.030,-.46,.046,.040,.046,'#1b1e20',13);
     const w=HELM.wheel,ax=[Math.cos(HELM.lean),Math.sin(HELM.lean),0];chrome.rod(plus(w,ax,.02),plus(w,ax,.46),.026,CHROME,14,.032);chrome.rod(plus(w,ax,.34),plus(w,ax,.375),.050,CHROME,18,.044);
@@ -301,6 +309,25 @@
   }
   // Where the two pipes come out through the transom.
   const exhaustX=()=>STERN+RAKE*((.225+.12)/.64)**1.2-BULGE*(1-(.44/1.05)**2);
+  // A point on the raked, curved transom, `out` proud of it.
+  function onTransom(z,y,out=0){
+    const L=lines(),a=L.chineY(STERN),b=L.sheer.y(STERN+RAKE),u=1-Math.min(1,(z/1.05)**2);
+    // The middle of the transom is lifted with the crown of the deck: undo that to find the height on her side.
+    let r=clamp((y-a)/(b-a),0,1);for(let i=0;i<2;i++)r=clamp((y-.5*crown(STERN+RAKE)*u*r**3-a)/(b-a),0,1);
+    return [STERN+RAKE*r**1.2-BULGE*u*smooth(0,.25,r)-out,y,z];
+  }
+  function transomFittings(T,chrome){
+    const L=lines(),w=L.sheer.z(STERN+RAKE);
+    // The rub strake goes on round the stern and softens its upper edge.
+    const edge=range(-1,1,28).map(k=>{const z=k*w,x=tail(z);return [x,deckAt(x+1e-4,z),z];});
+    sheet(chrome,edge.map(([x,y,z])=>[[.004,-.017],[-.010,-.014],[-.015,-.005],[-.015,.005],[-.009,.015],[.006,.018]].map(([o,h])=>[x+o,y+h,z])),CHROME,[-1,.1,0]);
+    // A hand rail low in the middle to climb aboard by, on two feet.
+    const rail=[-.24,-.22,.22,.24].map((z,i)=>onTransom(z,.335,i===1||i===2?.055:0));
+    pipe(chrome,rail,.012,CHROME,{round:.045,sides:7,caps:false});
+    for(const z of [rail[0][2],rail[3][2]])chrome.place(new T.CylinderGeometry(.026,.030,.012,10),CHROME,...onTransom(z,.335,.004),0,0,Math.PI/2);
+    // Lifting rings out towards the corners.
+    for(const z of [-.76,.76]){chrome.place(new T.CylinderGeometry(.030,.034,.012,10),CHROME,...onTransom(z,.50,.004),0,0,Math.PI/2);chrome.place(new T.TorusGeometry(.030,.007,4,12),CHROME,...onTransom(z,.478,.018),0,Math.PI/2,0);}
+  }
   function brightwork(T,kit,chrome,metal,profile){
     const L=lines(),xs=[...range(-3.99,3.7,32),...range(3.8,4.24,7)],flat=(g,n)=>{const a=unit(plus([1,.06,0],n,-dot([1,.06,0],n)));return g.applyMatrix4(new T.Matrix4().makeBasis(new T.Vector3(...a),new T.Vector3(...cross(n,a)),new T.Vector3(...n)));};
     for(const side of [-1,1]){
@@ -316,30 +343,37 @@
         chrome.place(new T.CapsuleGeometry(.0095,.135,2,7),CHROME,x,y+.050,side*z,0,side*turn,Math.PI/2);}
       });
       // Round lights in the foredeck, vents and filler caps on the after deck.
-      const eye=[2.42,deckAt(2.42,.40)+.004,side*.40],n=deckNormal(eye);chrome.place(flat(new T.TorusGeometry(.072,.011,6,22),n),CHROME,...eye);kit.place(flat(new T.CircleGeometry(.070,22),n),'#2a3a3d',...eye);
+      const eye=[2.42,deckAt(2.42,.40)+.004,side*.40],n=deckNormal(eye);chrome.place(flat(new T.TorusGeometry(.072,.011,4,20),n),CHROME,...eye);kit.place(flat(new T.CircleGeometry(.070,22),n),'#2a3a3d',...eye);
       const v=[-3.36,deckAt(-3.36,.36),side*.36];sheet(chrome,range(0,1,9).map(s=>range(0,Math.PI,9).map(a=>{const w=Math.sin(Math.min(1,s*1.12+.02)*Math.PI*.5)**.7;return [v[0]+.115-.235*s,v[1]-.004+Math.sin(a)*w*.088,v[2]+Math.cos(a)*w*.078];})),CHROME,p=>[p[0]-v[0],p[1]-v[1]+.05,p[2]-v[2]]);
       kit.ball(v[0]-.118,v[1]+.028,v[2],.006,.046,.062,'#0b0c0d',12);
-      const cap=deckAt(-3.10,.56);chrome.drum(-3.10,cap+.006,side*.56,.044,.014,CHROME,.040,22);chrome.drum(-3.10,cap+.014,side*.56,.026,.006,CHROME,.024,16);
+      const cap=deckAt(-3.10,.56);chrome.drum(-3.10,cap+.006,side*.56,.044,.014,CHROME,.040,16);chrome.drum(-3.10,cap+.014,side*.56,.026,.006,CHROME,.024,16);
       // Exhausts through the transom, over the stripe.
       const h=.225,z=side*.44,q=exhaustX();
-      chrome.place(new T.CylinderGeometry(.062,.068,.085,20,1,true),CHROME,q-.022,h,z,0,0,Math.PI/2,1,1,1.25);chrome.place(new T.TorusGeometry(.063,.009,6,20),CHROME,q-.064,h,z,0,Math.PI/2,0,1.25,1,1);chrome.place(new T.TorusGeometry(.080,.008,5,20),CHROME,q-.002,h,z,0,Math.PI/2-.2,0,1.2,1,1);
+      chrome.place(new T.CylinderGeometry(.062,.068,.085,16,1,true),CHROME,q-.022,h,z,0,0,Math.PI/2,1,1,1.25);chrome.place(new T.TorusGeometry(.063,.009,5,18),CHROME,q-.064,h,z,0,Math.PI/2,0,1.25,1,1);chrome.place(new T.TorusGeometry(.080,.008,4,18),CHROME,q-.002,h,z,0,Math.PI/2-.2,0,1.2,1,1);
       kit.place(new T.CylinderGeometry(.059,.059,.004,16),'#070606',q-.010,h,z,0,0,Math.PI/2,1,1,1.25);kit.place(new T.CylinderGeometry(.055,.055,.075,16,1,true).scale(-1,1,1),'#120f0d',q-.020,h,z,0,0,Math.PI/2,1,1,1.25);
       // Oval port in the bow.
-      const o=onSide(2.78,.735,.004,side);chrome.place(flat(new T.TorusGeometry(.036,.007,5,20).scale(1.9,1,1),o.n),CHROME,...o.p);kit.place(flat(new T.SphereGeometry(1,16,8).scale(.064,.033,.003),o.n),'#17100c',...o.p);
+      const o=onSide(2.78,.735,.004,side);chrome.place(flat(new T.TorusGeometry(.036,.007,4,16).scale(1.9,1,1),o.n),CHROME,...o.p);kit.place(flat(new T.SphereGeometry(1,12,6).scale(.064,.033,.003),o.n),'#17100c',...o.p);
     }
-    // The cap over the stem head, and the strip down the stem.
-    const bow=x=>{const X=Math.min(x,4.285),w=L.sheer.z(X),k=x>4.30?.55:1,y=L.sheer.y(X),drop=mix(.045,.095,smooth(4.02,4.16,x)),pts=[];
-      for(const t of [1,.66,.33,0]){const q=onSide(X,Math.max(y-drop*t,L.chineY(X)+.004),.007);pts.push([x+(q.p[0]-X),q.p[1],q.p[2]*k]);}
-      for(const t of [.86,.6,.3,0])pts.push([x,deckAt(X,w*t)+.007-(x>4.30?.012:0),w*t*k]);return pts;};
+    transomFittings(T,chrome);
+    // The cap over the stem head: one rounded shell that follows her sheer and closes at the tip.
+    // Its section runs from low on the side, round over the edge, to the middle of the deck.
+    const bow=x=>{const X=Math.min(x,4.285),y=L.sheer.y(X),w=L.sheer.z(X)+.017,h=deckAt(X,0)-y+.014,low=Math.max(y-mix(.045,.095,smooth(4.05,4.18,x)),L.chineY(X)+.004),z=Math.min(w,onSide(X,low,.009).p[2]);
+      return [[x,low,z],[x,mix(low,y,.55),mix(z,w,.75)],[x,y-.004,w],[x,y+.014,w*.97],[x,y+h*.66,w*.82],[x,y+h*.9,w*.55],[x,y+h*.98,w*.27],[x,y+h,0]];};
     const strip=x=>{const X=Math.min(x,4.29),k=L.keel(X),rise=L.chineY(X)-k,f=unit([(L.keel(X+.01)-L.keel(X-.01))/.02,-1,0]),h=Math.min(.024,rise*.9),z=L.chineZ(X)*h/Math.max(.01,rise);return [[x+f[0]*.008,k+f[1]*.008,0],[x+f[0]*.007,k+f[1]*.007+.003,.006],[x+f[0]*.003,k+h,Math.max(.008,z+.003)],[x-.004,k+h+.003,Math.max(.005,z-.003)]];};
-    for(const side of [-1,1]){sheet(chrome,mirror(side,[4.02,4.09,4.16,4.22,4.27,4.305,4.33].map(bow)),CHROME,p=>[.2,.5,p[2]*6]);
-      const nose=bow(4.33);sheet(chrome,mirror(side,[nose,nose.map(([,y])=>[4.342,mix(y,.955,.35),0])]),CHROME,[1,0,side*.2]);sheet(chrome,mirror(side,[...range(3.42,4.29,15).map(strip),[[4.338,.945,0],[4.337,.945,.005],[4.328,.950,.013],[4.318,.952,.012]]]),CHROME,[.4,-.2,side]);}
+    const tongue=range(3.82,4.05,7).map(x=>{const t=(x-3.82)/.23,w=mix(.006,L.sheer.z(x)*.8,t**2);return [0,.25,.5,.75,1].map(k=>[x,deckAt(x,w*k)+.007,w*k]);});
+    for(const side of [-1,1]){sheet(chrome,mirror(side,tongue),CHROME,[0,1,side*.2]);
+      const cap=[4.045,4.085,4.125,4.165,4.20,4.235,4.265,4.29,4.31,4.325,4.337].map(bow);sheet(chrome,mirror(side,cap),CHROME,p=>[.3,.6,p[2]*8]);
+      // Fairleads at the bow and on the quarters.
+      for(const [x,in_] of [[3.78,.065],[-3.93,.11]]){const z=L.sheer.z(x)-in_;global.SailingBoatDetails.mark('moor',[chrome],()=>eye(chrome,x,deckAt(x,z),side*z,CHROME,{size:.052,wire:.010}));}
+      const nose=cap.at(-1);sheet(chrome,mirror(side,[nose,nose.map(([,y])=>[4.346,mix(y,.975,.5),0])]),CHROME,[1,0,side*.2]);sheet(chrome,mirror(side,[...range(3.42,4.29,15).map(strip),[[4.338,.945,0],[4.337,.945,.005],[4.328,.950,.013],[4.318,.952,.012]]]),CHROME,[.4,-.2,side]);}
     {let x=3.7;while(L.keel(x)<.30)x+=.01;chrome.place(new T.TorusGeometry(.026,.007,6,16),CHROME,x+.026,.285,0);}
     // Bow light on the king plank with a short staff, and a horn beside it.
     const x=3.50,y=deckAt(x,0);block(chrome,x,y+.010,0,.20,.022,.088,CHROME,{r:.010});loft(chrome,[{x,y:y+.015,a:.062,b:.034},{x,y:y+.060,a:.052,b:.032},{x:x+.004,y:y+.078,a:.030,b:.020},{x:x+.004,y:y+.084,a:.008,b:.006}],CHROME,{sides:16});
     for(const side of [-1,1])kit.ball(x+.030,y+.042,side*.027,.022,.015,.012,side<0?'#b3241c':'#12884a',10);
     chrome.rod([x-.045,y+.02,0],[x-.105,y+.42,0],.0075,CHROME,8,.005);chrome.ball(x-.107,y+.432,0,.013,.013,.013,CHROME,10);
-    const hx=2.06,hy=deckAt(2.06,.20)+.060;chrome.place(new T.CylinderGeometry(.044,.013,.19,18,1,true),CHROME,hx+.02,hy,.20,0,0,-Math.PI/2);chrome.place(new T.TorusGeometry(.044,.006,6,20),CHROME,hx+.115,hy,.20,0,Math.PI/2,0);chrome.ball(hx-.095,hy,.20,.034,.030,.030,CHROME,12);kit.place(new T.CylinderGeometry(.030,.030,.004,16),'#101112',hx+.07,hy,.20,0,0,Math.PI/2);for(const s of [-.05,.05])chrome.rod([hx+s,hy-.065,.20],[hx+s,hy-.005,.20],.008,CHROME,8);
+    const hx=2.06,hy=deckAt(2.06,.20)+.060;chrome.place(new T.CylinderGeometry(.044,.013,.19,14,1,true),CHROME,hx+.02,hy,.20,0,0,-Math.PI/2);chrome.place(new T.TorusGeometry(.044,.006,4,16),CHROME,hx+.115,hy,.20,0,Math.PI/2,0);chrome.ball(hx-.095,hy,.20,.034,.030,.030,CHROME,12);kit.place(new T.CylinderGeometry(.030,.030,.004,16),'#101112',hx+.07,hy,.20,0,0,Math.PI/2);for(const s of [-.05,.05])chrome.rod([hx+s,hy-.065,.20],[hx+s,hy-.005,.20],.008,CHROME,7);
+    // A second, shorter trumpet beside it: they sound as a pair.
+    chrome.place(new T.CylinderGeometry(.036,.011,.14,12,1,true),CHROME,hx+.01,hy-.012,.29,0,0,-Math.PI/2);chrome.place(new T.TorusGeometry(.036,.005,4,14),CHROME,hx+.08,hy-.012,.29,0,Math.PI/2,0);chrome.ball(hx-.070,hy-.012,.29,.026,.023,.023,CHROME,9);kit.place(new T.CylinderGeometry(.024,.024,.004,12),'#101112',hx+.048,hy-.012,.29,0,0,Math.PI/2);chrome.rod([hx,hy-.065,.29],[hx,hy-.018,.29],.007,CHROME,6);
     global.SailingBoatDetails.mark('moor',[chrome],()=>{
     const p=deckAt(2.98,0);block(chrome,2.98,p+.010,0,.17,.020,.050,CHROME,{r:.009});for(const s of [-.05,.05])chrome.rod([2.98+s,p,0],[2.98+s,p+.050,0],.010,CHROME,8);chrome.place(new T.CapsuleGeometry(.0105,.17,2,7),CHROME,2.98,p+.056,0,0,0,Math.PI/2);
     });
@@ -362,6 +396,10 @@
       for(let i=0;i<=n;i++)for(let k=0;k<=4;k++){const x=mix(x0,x1,i/n),s=onSide(x,mix(low(x),high(x),k/4),.0025,side),t=side>0?i/n:1-i/n;position.push(...s.p);normal.push(...s.n);uv.push(mix(a0,a1,t)/1024,1-mix(b1,b0,k/4)/320);}
       for(let i=0;i<n;i++)for(let k=0;k<4;k++){const a=base+i*5+k;if(side>0)index.push(a,a+5,a+1,a+1,a+5,a+6);else index.push(a,a+1,a+5,a+1,a+6,a+5);}}};
     lay(-1.46,-.18,x=>L.sheer.y(x)-.290,x=>L.sheer.y(x)-.060,[0,0,1010,200]);lay(3.02,3.52,x=>L.sheer.y(x)-.200,x=>L.sheer.y(x)-.085,[0,205,520,320]);
+    // And across the transom, where the person behind reads it.
+    {const n=14,base=position.length/3;
+      for(let i=0;i<=n;i++)for(let k=0;k<=4;k++){const z=mix(-.38,.38,i/n),y=mix(.425,.575,k/4);position.push(...onTransom(z,y,.009));normal.push(...unit([-1,.22,2*BULGE*z/1.1]));uv.push(mix(0,1010,i/n)/1024,1-mix(200,0,k/4)/320);}
+      for(let i=0;i<n;i++)for(let k=0;k<4;k++){const a=base+i*5+k;index.push(a,a+5,a+1,a+1,a+5,a+6);}}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);
     const mesh=scene.mesh(g,new T.MeshStandardMaterial({map,transparent:true,depthWrite:false,color:CHROME,metalness:.85,roughness:.22,envMapIntensity:1.25,polygonOffset:true,polygonOffsetFactor:-2}),scene.hull);mesh.name='mahogni-name';mesh.receiveShadow=true;
   }
@@ -502,4 +540,5 @@
     return {vane:false,vaneAt:[1,1,0],vaneSize:.01,staff:STAFF,flag:[.50,.38]};
   }
   global.TackMahogni={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{mahogni:global.TackMahogni});
 })(globalThis);

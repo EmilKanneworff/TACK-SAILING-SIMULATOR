@@ -39,6 +39,22 @@
       // Behind the wheel, over the screen.
       aboard:{eye:[-.55,2.05,-.12],look:[6,.9,-.05],fov:66}
     },
+    wakeboard:{
+      dip:.10,
+      chase:{back:13,side:4,up:3.8,look:[6,-1.6],grow:.16},
+      top:{up:30,grow:.45,back:18,look:-2},
+      side:{out:14,up:1.7,ahead:1,look:.8,grow:.11},
+      // At the wheel on the starboard side, over the screen.
+      aboard:{eye:[-.75,1.85,.55],look:[7,1.0,.20],fov:68}
+    },
+    racerkat:{
+      dip:.10,
+      chase:{back:18,side:5,up:4.6,look:[9,-2.2],grow:.15},
+      top:{up:40,grow:.45,back:24,look:-2.5},
+      side:{out:19,up:1.8,ahead:1.5,look:.7,grow:.11},
+      // Behind the screen, over the long deck.
+      aboard:{eye:[-3.25,1.52,.46],look:[8,.75,.20],fov:68}
+    },
     minijet:{
       dip:.28,
       chase:{back:8.6,side:2.2,up:2.6,look:[5.5,-1.2],grow:.22},
@@ -54,6 +70,14 @@
       side:{out:13.6,up:1.45,ahead:1.2,look:.70,grow:.12},
       // Behind the wheel, over the curved screen and the long deck.
       aboard:{eye:[.02,1.27,-.46],look:[6,.80,-.10],fov:66}
+    },
+    sportsfisker:{
+      dip:.07,
+      chase:{back:28,side:8,up:8.5,look:[8,-2.2],grow:.15},
+      top:{up:55,grow:.40,back:30,look:-3},
+      side:{out:28,up:3.6,ahead:2,look:1.9,grow:.10},
+      // At the skipper's eyes on the flybridge, over the screen and the bow.
+      aboard:{eye:[-.95,4.95,.35],look:[10,2.4,0],fov:68}
     },
     windsurfer:{
       dip:.20,

@@ -1,5 +1,5 @@
 'use strict';
-const { introOption } = require('./browser-setup.cjs');
+const { chooseBoat } = require('./browser-setup.cjs');
 // Reproducible normal-camera sailing run; rates include browser and simulation.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,7 +11,7 @@ const { chromium } = require('@playwright/test');
   const context=await browser.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1,recordVideo:process.env.QA_VIDEO?{dir:out,size:{width:1280,height:720}}:undefined});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(process.env.FRI_VIND_URL||'http://localhost:5173');await page.waitForFunction(()=>window.SAILING_GAME);
-  await (await introOption(page, '#introBoat')).selectOption(boat);await page.click('#startButton');await page.waitForTimeout(2500);
+  await chooseBoat(page, boat);await page.click('#startButton');await page.waitForTimeout(2500);
   await page.screenshot({path:path.join(out,`${boat}-${phase}.png`)});
   const diagnostics=await page.evaluate(async()=>{
     const g=SAILING_GAME,r=g.scene.renderer,gl=r.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info'),frames=[];

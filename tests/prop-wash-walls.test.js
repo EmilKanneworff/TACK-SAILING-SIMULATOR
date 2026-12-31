@@ -9,7 +9,8 @@ const make=(id,x,y,theta)=>{const field={...env,boatId:id},s=Sim.createBoat(id,{
  return Object.assign(s,{x,y,theta,vx:0,vy:0,omega:0,heel:0,pitch:0,rudder:0});};
 // A narrow strip of land with open water close on both sides of it.
 function strip(){
- for(let x=-3000;x<3000;x+=7)for(let y=-3000;y<3000;y+=7)
+ // By Dyreborg, where the land is 1:1 and the strip is narrower than the old step.
+ for(let x=-600;x<-400;x+=2)for(let y=-900;y<-600;y+=2)
   if(T.heightAt(x,y)>1.5&&T.heightAt(x-14,y)<-1.5&&T.heightAt(x+14,y)<-1.5&&T.heightAt(x-24,y)<-1.5)return [x,y];
  return null;
 }

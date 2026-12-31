@@ -14,18 +14,18 @@ const reach=length=>12+2.6*length;
 function blockGeometry(T,Kit){
   const kit=new Kit(T);
   for(const z of [-.34,.34]){
-    kit.place(new T.CylinderGeometry(1,1,.14,18),BLACK,0,0,z,Math.PI/2);
-    kit.place(new T.CylinderGeometry(.62,.62,.05,18),DARK,0,0,z*1.27,Math.PI/2);
-    for(let i=0;i<5;i++){const a=i*Math.PI*.4;kit.ball(.8*Math.cos(a),.8*Math.sin(a),z*1.24,.085,.085,.05,STEEL,6);}
+    kit.place(new T.CylinderGeometry(1,1,.14,12),BLACK,0,0,z,Math.PI/2);
+    kit.place(new T.CylinderGeometry(.62,.62,.05,10),DARK,0,0,z*1.27,Math.PI/2);
+    for(let i=0;i<4;i++){const a=i*Math.PI*.5+.4;kit.place(new T.CylinderGeometry(.085,.085,.05,4),STEEL,.8*Math.cos(a),.8*Math.sin(a),z*1.24,Math.PI/2);}
     kit.box(0,.72,z*.86,.34,.72,.09,STEEL);
   }
-  kit.place(new T.TorusGeometry(.66,.17,8,22),STEEL,0,0,0);
-  kit.place(new T.CylinderGeometry(.19,.19,1.0,10),STEEL,0,0,0,Math.PI/2);
+  kit.place(new T.TorusGeometry(.66,.17,4,14),STEEL,0,0,0);
+  kit.place(new T.CylinderGeometry(.19,.19,1.0,6),STEEL,0,0,0,Math.PI/2);
   kit.box(0,1.12,0,.36,.16,.76,STEEL);
-  kit.place(new T.TorusGeometry(.34,.10,6,16),STEEL,0,1.48,0,0,Math.PI/2);
+  kit.place(new T.TorusGeometry(.34,.10,3,10),STEEL,0,1.48,0,0,Math.PI/2);
   return kit;
 }
-function screw(kit,x,y,z,r=.0065){kit.drum(x,y,z,r,r*.55,STEEL,r*.8,8);kit.box(x,y+r*.35,z,r*1.3,r*.25,r*.28,BLACK);}
+function screw(kit,x,y,z,r=.0065){kit.drum(x,y,z,r,r*.55,STEEL,r*.8,5);kit.box(x,y+r*.35,z,r*1.3,r*.25,r*.28,BLACK);}
 function plate(kit,x,y,z,sx,sz){
   kit.box(x,y+.003,z,sx,.006,sz,DARK);
   for(const a of [-1,1])for(const b of [-1,1])screw(kit,x+a*sx*.38,y+.008,z+b*sz*.34);
@@ -42,9 +42,9 @@ function camCleat(kit,metal,x,y,z,k=1){
 }
 function hornCleat(kit,metal,x,y,z,k=1,yaw=0){
   const c=Math.cos(yaw),s=Math.sin(yaw),at=(along,up)=>[x+c*along*k,y+up*k,z-s*along*k];
-  for(const along of [-.028,.028]){metal.rod(at(along,0),at(along,.038),.011*k,STEEL,8);}
-  metal.tube([at(-.092,.052),at(-.045,.043),at(.045,.043),at(.092,.052)],.0095*k,STEEL,8);
-  for(const along of [-.092,.092])metal.ball(...at(along,.052),.0105*k,.0105*k,.0105*k,STEEL,8);
+  for(const along of [-.028,.028])metal.rod(at(along,0),at(along,.040),.013*k,STEEL,6,.010*k,true);
+  metal.rod(at(-.045,.043),at(.045,.043),.0105*k,STEEL,6,.0105*k,true);
+  for(const end of [-1,1])metal.rod(at(end*.045,.043),at(end*.096,.054),.0105*k,STEEL,6,.004*k);
   kit.box(x,y+.002,z,.10*k,.004,.034*k,DARK,0,yaw,0);
 }
 // A U-shaped shackle and its pin.
@@ -56,16 +56,20 @@ function shackle(metal,x,y,z,k=1){
 }
 // Ribs up the drum, the self-tailing jaws on top and bolts round the foot.
 function winch(kit,metal,x,y,z,r,h){
-  for(let i=0;i<22;i++){const a=i*Math.PI/11;metal.box(x+Math.cos(a)*r*.99,y+h*.42,z+Math.sin(a)*r*.99,r*.07,h*.62,r*.10,STEEL,0,-a,0);}
-  for(const [at,k] of [[.06,1.13],[.80,1.10]])metal.place(new metal.T.TorusGeometry(r*k,r*.07,6,30),STEEL,x,y+h*at,z,Math.PI/2);
-  for(const at of [.95,1.07])metal.place(new metal.T.TorusGeometry(r*.93,r*.055,6,30),STEEL,x,y+h*at,z,Math.PI/2);
-  kit.drum(x,y+h*1.01,z,r*.80,h*.10,BLACK,r*.80,22);
-  kit.drum(x,y+h*1.17,z,r*.46,h*.12,DARK,r*.34,16);
+  // Only the outer face of each rib can be seen.
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,p=(turn,up)=>[x+Math.cos(a+turn)*r*1.04,y+h*up,z+Math.sin(a+turn)*r*1.04];
+    metal.quad(p(-.06,.11),p(-.06,.73),p(.06,.73),p(.06,.11),STEEL);
+  }
+  for(const [at,k] of [[.06,1.13],[.80,1.10]])metal.place(new metal.T.TorusGeometry(r*k,r*.07,3,18),STEEL,x,y+h*at,z,Math.PI/2);
+  metal.place(new metal.T.TorusGeometry(r*.93,r*.07,3,18),STEEL,x,y+h*1.02,z,Math.PI/2);
+  kit.drum(x,y+h*1.01,z,r*.80,h*.10,BLACK,r*.80,14);
+  kit.drum(x,y+h*1.17,z,r*.46,h*.12,DARK,r*.34,10);
   metal.box(x+r*.82,y+h*1.06,z,r*.62,h*.07,r*.20,STEEL);
-  for(let i=0;i<6;i++){const a=i*Math.PI/3+.3;screw(metal,x+Math.cos(a)*r*1.34,y+.006,z+Math.sin(a)*r*1.34,r*.10);}
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+.3;screw(metal,x+Math.cos(a)*r*1.34,y+.006,z+Math.sin(a)*r*1.34,r*.10);}
 }
 // Screws along a track and a stop at each end.
-function track(kit,metal,points,gap=.085){
+function track(kit,metal,points,gap=.12){
   for(let i=1;i<points.length;i++){
     const [a,b]=[points[i-1],points[i]],d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],n=Math.floor(Math.hypot(...d)/gap);
     for(let j=1;j<n;j++)screw(metal,a[0]+d[0]*j/n,a[1]+d[1]*j/n+.017,a[2]+d[2]*j/n,.0075);
@@ -73,7 +77,7 @@ function track(kit,metal,points,gap=.085){
   for(const end of [points[0],points.at(-1)]){kit.box(end[0],end[1]+.012,end[2],.042,.040,.042,BLACK);screw(metal,end[0],end[1]+.036,end[2],.009);}
 }
 function foot(kit,metal,x,y,z,k=1){
-  metal.drum(x,y+.005,z,.038*k,.010*k,STEEL,.036*k,14);metal.drum(x,y+.030*k,z,.021*k,.045*k,STEEL,.017*k,12);
+  metal.drum(x,y+.005,z,.038*k,.010*k,STEEL,.036*k,7);metal.drum(x,y+.030*k,z,.021*k,.045*k,STEEL,.017*k,6);
   for(let i=0;i<4;i++){const a=i*Math.PI/2+.78;screw(metal,x+Math.cos(a)*.028*k,y+.012*k,z+Math.sin(a)*.028*k,.0055*k);}
 }
 

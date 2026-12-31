@@ -29,11 +29,12 @@ function foamTexture(T,trail){
     g.fillStyle=band;g.fillRect(0,0,128,128);
     for(let i=0;i<1400;i++){const a=rnd()*Math.PI*2,r=.66+rnd()*.32;dot(64+Math.cos(a)*62*r,64+Math.sin(a)*62*r,1.2+rnd()*2.8,.35+rnd()*.6);}
   }
-  // The trail, its start at the top: two arms that spread and thin out astern, and broken water between.
-  else{const mid=g.createLinearGradient(0,0,0,256);mid.addColorStop(0,'rgba(255,255,255,.55)');mid.addColorStop(.5,'rgba(255,255,255,.15)');mid.addColorStop(1,'rgba(255,255,255,0)');
-    g.fillStyle=mid;g.beginPath();g.moveTo(30,0);g.lineTo(98,0);g.lineTo(124,256);g.lineTo(4,256);g.fill();
-    for(let i=0;i<2200;i++){const f=rnd(),side=rnd()<.5?-1:1;dot(64+side*(28+f*32)*(1-.35*rnd()),f*250,1+rnd()*2.6*(1-f*.5),(.85-.75*f)*(.45+rnd()*.55));}
-    for(let i=0;i<900;i++){const f=rnd();dot(64+(rnd()-.5)*60*(1-.3*f),f*250,1+rnd()*1.8,(.55-.5*f)*rnd());}}
+  // The wake, its start at the top: two arms that leave the corners of the
+  // stern and spread as a V, broken water close behind that dies out astern.
+  // Its arms are clumps of foam with gaps between them, never a ruled line.
+  else{for(let i=0;i<260;i++){const f=Math.pow(rnd(),1.2),side=rnd()<.5?-1:1,arm=18+f*40,wide=2+9*f,x=64+side*(arm+wide*(rnd()-.5)),y=f*250;
+      for(let k=0;k<6;k++)dot(x+(rnd()-.5)*wide,y+(rnd()-.5)*11,.6+rnd()*1.8,(.9-.8*f)*(.3+rnd()*.7));}
+    for(let i=0;i<900;i++){const f=rnd()*.55;dot(64+(rnd()-.5)*40*(1+f),f*250,.8+rnd()*1.6,(.7-1.2*f)*rnd());}}
   const tex=new T.CanvasTexture(c);if(T.SRGBColorSpace)tex.colorSpace=T.SRGBColorSpace;return tex;
 }
 function material(T,color,more){return new T.MeshStandardMaterial({color,roughness:.55,envMapIntensity:.4,...more});}
@@ -71,8 +72,8 @@ class Tube{
     this.rope=new T.Mesh(new T.BufferGeometry(),this.ropeMat);this.rope.frustumCulled=false;this.group.add(this.rope);
     this.ropeN=28;this.ropeSides=5;this.buildRope();
     this.riders=[];this.a=new T.Vector3();this.time=null;
-    // Foam on the water round it and behind it, 2.4 m wide and up to 9 m long.
-    const foam=(trail,shift)=>{const m=new T.MeshBasicMaterial({map:foamTexture(T,trail),transparent:true,depthWrite:false,opacity:0,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
+    // Foam on the water round it, and behind it a small V of its own wake.
+    const foam=(trail,shift)=>{const m=new T.MeshBasicMaterial({map:foamTexture(T,trail),transparent:true,depthWrite:false,opacity:0,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
       const g=new T.PlaneGeometry(1,1);g.rotateZ(-Math.PI/2);g.rotateX(-Math.PI/2);g.translate(shift,0,0);const mesh=new T.Mesh(g,m);mesh.renderOrder=3;mesh.frustumCulled=false;this.group.add(mesh);return mesh;};
     this.rim=foam(false,0);this.trail=foam(true,-.5);
   }
@@ -104,20 +105,23 @@ class Tube{
     const speed=Math.hypot(t.vx||0,t.vy||0);
     // On the plane the rope lifts its nose; lying still it is level.
     const plane=clamp((speed-2)/5,0,1);
-    this.tube.position.set(t.x,t.z,-t.y);this.tube.rotation.set(0,t.theta,0);
+    // Loaded it sits low in the water; empty it rides on top of it.
+    const load=t.riders.reduce((n,r)=>n+(r.on?1:0),0),sink=((t.draught??.05)-.05)*.6;
+    this.tube.position.set(t.x,t.z-sink,-t.y);this.tube.rotation.set(0,t.theta,0);
     this.tube.rotateZ(plane*clamp(.035+.0025*speed,0,.09));this.tube.rotateX(clamp((t.lean||0)*.35,-.35,.35));
     // The foam: a faint rim when it lies still, a trail behind it on the plane
     // that follows the way it is going, not the way it points.
-    const course=speed>.5?Math.atan2(t.vy,t.vx):t.theta,level=water(t.x,t.y)+.07,wet=t.air?0:1;
-    this.rim.position.set(t.x,level,-t.y);this.rim.rotation.set(0,t.theta,0);this.rim.scale.set(3.0+.3*plane,1,2.6+.2*plane);
-    this.rim.material.opacity=wet*(.12+.78*clamp((speed-.5)/5,0,1));
-    this.trail.position.set(t.x-Math.cos(course)*.7,level,-(t.y-Math.sin(course)*.7));this.trail.rotation.set(0,course,0);
-    this.trail.scale.set(1.5+7*clamp(speed/14,0,1),1,1.7+.9*plane);this.trail.material.opacity=wet*plane;
+    const course=speed>.5?Math.atan2(t.vy,t.vx):t.theta,level=water(t.x,t.y)+.03,wet=t.air?0:1;
+    this.rim.position.set(t.x,level,-t.y);this.rim.rotation.set(0,t.theta,0);this.rim.scale.set(2.8+.12*load+.3*plane,1,2.4+.12*load+.2*plane);
+    this.rim.material.opacity=wet*(.1+.35*clamp((speed-.5)/5,0,1));
+    this.trail.position.set(t.x-Math.cos(course)*.8,level,-(t.y-Math.sin(course)*.8));this.trail.rotation.set(0,course,0);
+    const long=2+load*1.6+(3+load)*clamp(speed/12,0,1);
+    this.trail.scale.set(long,1,1.7+long*.32);this.trail.material.opacity=wet*clamp((speed-1)/4,0,1)*(.35+.15*load);
     // The rope: from the towing eye on her transom to the bridle at the nose.
     // Tight it runs straight; slack it lies on the water.
     const eye=global.SailingTube.TOW[s.boatId];scene.hull.updateWorldMatrix(true,false);
     const a=this.a.set(eye.x,eye.y,eye.z).applyMatrix4(scene.hull.matrixWorld);
-    const nx=t.x+Math.cos(t.theta)*.95,ny=t.y+Math.sin(t.theta)*.95,nz=t.z+.30,tight=clamp(t.tension/120,0,1);
+    const nx=t.x+Math.cos(t.theta)*.95,ny=t.y+Math.sin(t.theta)*.95,nz=t.z+.30-sink,tight=clamp(t.tension/120,0,1);
     const p=this.path,n=this.ropeN;
     for(let i=0;i<=n;i++){
       const f=i/n,wx=mix(a.x,nx,f),wy=mix(-a.z,ny,f),straight=mix(a.y,nz,f),lying=Math.max(water(wx,wy)+.01,straight-1.2*Math.sin(Math.PI*f));

@@ -1,0 +1,101 @@
+/* Sejl sammen: the lobby. Two tabs to open or join a room, and the waiting room
+ * from top to bottom. It is loaded after the other styles. */
+
+/* While the lobby is open nothing else is drawn over the sea, so no dock, map,
+ * menu, message or start card lies under or over it. */
+body:has(#lobbyPanel:not([hidden]))>:not(#sea,#vignette,#lobbyPanel,#intro,#fatal,#graphicsStatus){visibility:hidden!important}
+body:has(#lobbyPanel:not([hidden]))>#intro{opacity:0;pointer-events:none}
+
+#lobbyPanel{padding:12px}
+#lobbyPanel .lobby-modal{position:relative;display:flex;flex-direction:column;width:min(460px,100%);max-height:calc(100dvh - var(--keyboard-inset,0px) - 24px);
+  overflow:auto;padding:20px 22px;border-radius:26px;background:rgba(10,30,37,.95);color:#eef6f3}
+#lobbyPanel .lobby-modal>*{flex:none}
+#lobbyPanel h2{font-size:1.35rem;line-height:44px;margin:0 56px 6px 0}
+#lobbyPanel .close{position:absolute;top:20px;right:20px;float:none;width:44px;height:44px;border-radius:50%}
+#lobbyPanel .lobby-modal button:not(.close){min-height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:inherit;font-weight:600;padding:8px 14px}
+#lobbyPanel .lobby-modal :is(#lobbyCreate,#lobbyJoin,#lobbySail){display:flex;justify-content:center;align-items:center;width:100%;min-height:52px;font-size:1.08rem;background:var(--teal);border-color:var(--teal);color:#06242b}
+#lobbyPanel .lobby-modal :is(input,select){border-radius:999px}
+#lobbyPanel label{margin:4px 0}
+#lobbyPanel #lobbyPeople button{border-radius:18px!important;padding:4px 2px}
+#lobbyPanel #lobbyPeople button[aria-pressed=true]{border-color:var(--teal)!important}
+#lobbyPanel .lobby-modal #lobbyColours button{width:44px;height:44px;padding:0;border:3px solid transparent}
+#lobbyPanel .lobby-modal #lobbyColours button[aria-pressed=true]{border-color:#fff}
+/* The five colours keep their own, over the look of the other buttons. */
+#lobbyPanel .lobby-modal #lobbyColours button{background:var(--tint)!important}
+
+/* Start: two tabs, one way at a time. */
+#lobbyPanel .lobby-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:12px 0 0;padding:4px;border-radius:999px;background:rgba(255,255,255,.08)}
+#lobbyPanel .lobby-modal .lobby-tabs button{border:0;background:none;line-height:1.15;padding:6px 8px}
+#lobbyPanel .lobby-modal .lobby-tabs button[aria-pressed=true]{background:#eef6f3;color:#06242b}
+#lobbyPanel .lobby-ways{display:block;margin-top:10px}
+#lobbyPanel .lobby-ways>*{border:0;padding:0;gap:8px}
+#lobbyPanel .lobby-ways h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#lobbyPanel .lobby-ways p{display:none}
+#lobbyPanel .lobby-modal #lobbyCodeInput{flex:none;min-height:52px}
+#lobbyPanel #lobbyMessage{margin:8px 0 0;min-height:0;text-align:center;font-size:.85rem}
+#lobbyPanel #lobbyMessage:empty{display:none}
+#lobbyPanel #lobbyMessage.bad{padding:8px 14px;border-radius:16px;background:rgba(226,92,72,.2);border:1px solid #e25c48;color:#ffd6cc}
+
+/* Waiting room. Only the list of sailors scrolls; the buttons never lie on it. */
+#lobbyPanel #lobbyRoom{display:flex;flex-direction:column;gap:8px;min-height:0;flex:0 1 auto;overflow:auto}
+#lobbyPanel #lobbyRoom>.room-side{display:contents}
+#lobbyPanel #lobbyRoom>*>*{flex:none;margin:0}
+#lobbyPanel .lobby-code{padding:8px 10px 10px;border-radius:22px;background:rgba(255,255,255,.06)}
+#lobbyPanel .lobby-code strong{font-size:3.6rem;line-height:1.1;letter-spacing:.12em}
+#lobbyPanel .lobby-code .lobby-share{flex-direction:column;align-items:center;gap:0}
+#lobbyPanel .lobby-code #lobbyCopy{min-width:60%;background:var(--teal);color:#06242b}
+#lobbyPanel .lobby-modal .lobby-code #lobbyInvite{background:none;border:0;text-decoration:underline;font-weight:400;opacity:.8}
+#lobbyPanel #lobbyWaiting{font-size:.85rem}
+#lobbyPanel #lobbyWaiting:empty{display:none}
+#lobbyPanel #lobbyRoom ul#lobbyPlayers{flex:0 1 auto;min-height:104px;overflow:auto;gap:5px;align-content:start;grid-auto-rows:max-content}
+#lobbyPanel #lobbyPlayers li{min-height:46px;padding:3px 8px 3px 14px;border-radius:999px;background:rgba(255,255,255,.08)}
+#lobbyPanel #lobbyPlayers li.lobby-seat{min-height:34px;background:none;font-size:.85rem}
+#lobbyPanel #lobbyPlayers .sep{display:none}
+#lobbyPanel #lobbyPlayers .who{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+#lobbyPanel #lobbyPlayers .who small{opacity:.65;font-size:.76rem}
+#lobbyPanel #lobbyPlayers .tag{margin-left:6px;padding:2px 8px;border-radius:999px;background:#e8b021;color:#2a1d00;font-size:.68rem;font-weight:700;text-transform:uppercase}
+#lobbyPanel #lobbyPlayers .badge{padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.1);font-size:.78rem;white-space:nowrap}
+#lobbyPanel #lobbyPlayers li.ready .badge{background:#2f9a5a;color:#fff}
+#lobbyPanel #lobbyCount{text-align:center;font-size:.85rem;font-weight:600;color:inherit}
+#lobbyPanel #lobbyCount::after{content:attr(data-free)}
+#lobbyPanel #lobbySetup{grid-template-columns:auto 1fr;align-items:center;gap:6px 10px}
+#lobbyPanel #lobbySetup label{margin:0}
+#lobbyPanel #lobbySetup select{width:100%;min-width:0;padding:8px 14px}
+#lobbyPanel :is(#lobbySettingsSummary,#lobbyAuthority){font-size:.74rem;line-height:1.4;opacity:.65;text-align:center}
+#lobbyPanel #lobbyRoom .two-buttons{order:1;display:flex;flex-wrap:wrap;gap:6px 8px}
+#lobbyPanel #lobbyRoom .two-buttons button{flex:1 1 40%}
+#lobbyPanel #lobbyRoom .two-buttons :is(#lobbySail,#lobbyReturn){flex-basis:100%}
+#lobbyPanel .lobby-modal #lobbyReady[aria-pressed=true]{background:#2f9a5a;border-color:#2f9a5a;color:#fff}
+#lobbyPanel .lobby-modal #lobbyLeave{background:none;border:0;font-weight:400;opacity:.75}
+
+@media(max-width:440px){
+  #lobbyPanel{padding:8px}
+  #lobbyPanel .lobby-modal{padding:14px;max-height:calc(100dvh - var(--keyboard-inset,0px) - 16px)}
+  #lobbyPanel .close{top:14px;right:14px}
+  #lobbyPanel .lobby-code strong{font-size:3rem}
+}
+/* Short screens, a phone on its side: two columns instead of one long one. */
+@media(max-height:560px) and (min-width:640px){
+  #lobbyPanel{padding:8px}
+  #lobbyPanel .lobby-modal{width:min(800px,100%);max-height:calc(100dvh - var(--keyboard-inset,0px) - 16px);padding:10px 16px 12px}
+  #lobbyPanel .close{top:10px;right:14px}
+  #lobbyPanel h2{margin:0 56px 0 0}
+  #lobbyPanel #lobbyConnect:not([hidden]){display:grid;grid-template-columns:1fr 1fr;column-gap:20px;align-content:start;align-items:start}
+  #lobbyPanel #lobbyConnect>*{grid-column:1}
+  #lobbyPanel #lobbyConnect>.lobby-tabs{grid-column:2;grid-row:1/span 2;margin:18px 0 0;align-self:start}
+  #lobbyPanel #lobbyConnect>.lobby-ways{grid-column:2;grid-row:3/span 2;margin:0}
+  #lobbyPanel #lobbyConnect #lobbyPeople svg{height:36px}
+  #lobbyPanel .lobby-figures{margin:4px 0 0}
+  #lobbyPanel #lobbyRoom:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr);
+    gap:0 18px;height:min(290px,calc(100dvh - 104px));flex:0 1 auto}
+  #lobbyPanel #lobbyRoom>.room-side{display:flex;flex-direction:column;gap:5px;min-height:0;overflow:auto}
+  #lobbyPanel #lobbyRoom .two-buttons{margin-top:auto}
+  #lobbyPanel .lobby-code{padding:4px 8px}
+  #lobbyPanel .lobby-code strong{font-size:2.8rem}
+  #lobbyPanel .lobby-code .lobby-share{flex-direction:row;justify-content:center;gap:4px}
+  #lobbyPanel .lobby-code #lobbyCopy{min-width:0}
+  #lobbyPanel .lobby-modal .lobby-code #lobbyInvite{font-size:.78rem;line-height:1.2;padding:4px 6px}
+  #lobbyPanel #lobbyRoom ul#lobbyPlayers{flex:1 1 0;min-height:52px}
+  #lobbyPanel #lobbyMessage{margin-top:3px}
+}
+#lobbyPanel .lobby-modal #lobbyCodeInput:focus-visible{outline-offset:1px}

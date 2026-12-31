@@ -205,75 +205,170 @@
     const c=scene.model.cockpit,x=c.maxX+.05;
     scene.sheetFoot=scene.V(x,shelfY(scene.model,x,0)+.066,0);
     scene.travelerX=LIP.stern+.262;scene.travelerHalfWidth=.49;
-    scene.boardHead=.292;
+    scene.boardHead=.292;scene.boardGrip=()=>boardGrip(T,scene.model.daggerChord??scene.model.daggerArea/(scene.model.daggerDepth??.9));
+  }
+
+  // A flat strip with rounded edges swept along a path fore and aft: straps,
+  // rails. The path runs along the middle of its top face.
+  function band(kit,path,width,thick,color,z=0){
+    const T=kit.T,w=width/2,e=Math.min(w,thick/2)*.75,position=[],index=[];
+    const section=[[-w+e,0],[w-e,0],[w,-e],[w,-thick+e],[w-e,-thick],[-w+e,-thick],[-w,-thick+e],[-w,-e]],n=section.length;
+    for(const [x,y,off=0] of path)for(const [a,b] of section)position.push(x,y+b,z+off+a);
+    for(let i=0;i<path.length-1;i++)for(let j=0;j<n;j++){
+      const a=i*n+j,c=i*n+(j+1)%n,b=a+n,d=c+n;index.push(...path[1][0]>path[0][0]?[a,c,b,c,d,b]:[a,b,c,c,b,d]);
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,color);
+    for(const [i,aft] of [[0,path[1][0]>path[0][0]],[path.length-1,path[1][0]<path[0][0]]]){
+      const [x,y,off=0]=path[i],ring=section.map(([a,b])=>[x,y+b,z+off+a]);
+      for(let k=1;k<n-1;k++){const cap=new T.BufferGeometry();cap.setAttribute('position',new T.Float32BufferAttribute((aft?[ring[0],ring[k+1],ring[k]]:[ring[0],ring[k],ring[k+1]]).flat(),3));cap.computeVertexNormals();kit.add(cap,color);}
+    }
   }
 
   // Everything screwed to the boat, merged with the other deck gear.
   function fittings(kit,metal,scene){
-    const T=scene.T,m=scene.model,c=m.cockpit,at=(x,z,h=0)=>[x,deckY(m,x,z)+h,z],wellZ=c.halfWidth-.012;
-    // Eye for the painter at the stem.
-    kit.box(...at(1.852,0,.006),.085,.012,.032,BLACK);kit.place(new T.TorusGeometry(.016,.0042,6,14,Math.PI),BLACK,...at(1.852,0,.010),0,0,0);
-    // Mast step, and the plate with turning blocks right behind it.
+    const T=scene.T,m=scene.model,c=m.cockpit,CK=global.TackCraftKit,at=(x,z,h=0)=>[x,deckY(m,x,z)+h,z],wellZ=c.halfWidth-.012;
+    const rope=(points,r=.0032,color=ROPE)=>CK.pipe(kit,points,r,color,{steps:0,sides:5,caps:false});
+    // A moulded pad with round corners, and a screw head.
+    const pad=(x,y,z,sx,sy,sz,color,p=5)=>CK.plank(kit,x,y,z,sx,sy,sz,color,{p,e:sy*.45,sides:14});
+    const screw=(x,y,z,r=.0045)=>metal.drum(x,y,z,r,.003,STEEL,r*.6,6);
+    const ring=(x,y,z,r,tube,color,rx=0,ry=0,arc=Math.PI*2,k=kit)=>k.place(new T.TorusGeometry(r,tube,5,arc<6?8:14,arc),color,x,y,z,rx,ry);
+    // Moulded non-slip on the side decks, a shade darker than the gelcoat.
+    for(const side of [-1,1])for(const [from,to,inner,outer] of [[-1.30,-.02,.085,.115],[-1.93,-1.45,0,.12],[.42,.80,.13,.13]]){
+      const nx=10,nz=4,position=[],index=[];
+      for(let i=0;i<=nx;i++){
+        const x=mix(from,to,i/nx),end=Math.min(1,Math.min(i,nx-i)/1.5),edge=cornerAt(m,x)-outer;
+        const start=inner?Math.max(boats().cockpitHalfAt(m,x),x>.3?0:c.halfWidth)+inner:.05,mid=(start+edge)/2,half=(edge-start)/2*(.72+.28*end);
+        for(let j=0;j<=nz;j++){const z=side*(mid-half+2*half*j/nz);position.push(x,deckY(m,x,z)+.0014,z);}
+      }
+      for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const a=i*(nz+1)+j,b=a+nz+1;index.push(...side>0?[a,a+1,b,a+1,b+1,b]:[a,b,a+1,a+1,b,b+1]);}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);g.computeVertexNormals();kit.add(g,'#dde1dc');
+    }
+    // Eye for the painter at the stem: a rounded plate and a steel U-bolt.
+    pad(...at(1.852,0,.005),.095,.010,.040,BLACK,3);
+    ring(...at(1.852,0,.010),.017,.0042,STEEL,0,0,Math.PI,metal);
+    for(const x of [1.822,1.882])screw(...at(x,0,.011));
+    // Mast step with its collar, and the plate with turning blocks behind it.
     const mast=deckY(m,m.mastX,0);
-    kit.place(new T.TorusGeometry(.041,.0075,6,20),DECK,m.mastX,mast+.002,0,Math.PI/2);
+    kit.place(new T.TorusGeometry(.041,.0075,8,28),DECK,m.mastX,mast+.002,0,Math.PI/2);
+    kit.place(new T.TorusGeometry(.052,.0030,4,28),GREY,m.mastX,mast+.001,0,Math.PI/2);
+    for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2;screw(m.mastX+.062*Math.cos(a),mast+.002,.062*Math.sin(a));}
     kit.drum(m.mastX,mast+.001,0,.040,.004,BLACK,.040,20);
-    kit.box(...at(.872,0,.004),.044,.008,.090,BLACK);
-    for(const z of [-.026,.026]){kit.place(new T.CylinderGeometry(.017,.017,.014,12),BLACK,...at(.872,z,.026),Math.PI/2);metal.rod([.872,deckY(m,.872,z)+.026,z-.010],[.872,deckY(m,.872,z)+.026,z+.010],.005,STEEL);}
-    // Two cam cleats for downhaul and outhaul, with the lines led to them.
-    kit.box(...at(.432,0,.005),.075,.010,.120,BLACK);
+    pad(...at(.872,0,.004),.056,.008,.112,BLACK);
+    for(const z of [-.026,.026]){
+      const y=deckY(m,.872,z)+.026;
+      kit.place(new T.CylinderGeometry(.015,.015,.008,14),GREY,.872,y,z,Math.PI/2);
+      for(const s of [-.0065,.0065])kit.place(new T.CylinderGeometry(.019,.019,.004,14),BLACK,.872,y,z+s,Math.PI/2);
+      metal.rod([.872,y,z-.011],[.872,y,z+.011],.005,STEEL);
+      kit.box(.872,y-.016,z,.014,.016,.012,BLACK);
+    }
+    for(const x of [.850,.894])for(const z of [-.046,.046])screw(...at(x,z,.009));
+    // Two cam cleats for downhaul and outhaul, each with its two jaws and the
+    // guide over them, and the lines led to them.
+    pad(...at(.432,0,.005),.090,.010,.140,BLACK);
     for(const z of [-.032,.032]){
-      kit.box(...at(.432,z,.020),.050,.022,.038,BLACK);kit.box(...at(.432,z,.033),.040,.006,.026,z<0?'#b8352c':'#2b62a3');
-      const a=at(.872,z*.8,.043),b=at(.444,z,.030);kit.rod(a,b,.0026,z<0?'#c9493d':'#2f6fa8',5);
-      // The tails lie loose on deck beside the recess.
-      kit.tube([b,...range(12,i=>{const x=.40-.50*i/11;return at(x,Math.sign(z)*(boats().cockpitHalfAt(m,x)+.034+.012*Math.sin(i*.9)),.004);})],.0026,z<0?'#c9493d':'#2f6fa8',5);
+      const color=z<0?'#c9493d':'#2f6fa8';
+      pad(...at(.432,z,.014),.056,.010,.040,BLACK,4);
+      for(const s of [-.0095,.0095]){
+        kit.drum(...at(.428,z+s,.026),.0085,.016,'#2c3336',.0085,10);metal.drum(...at(.428,z+s,.036),.0035,.004,STEEL,.0028,6);
+      }
+      CK.pipe(kit,[at(.447,z-.017,.019),at(.447,z-.014,.040),at(.447,z+.014,.040),at(.447,z+.017,.019)],.0032,z<0?'#b8352c':'#2b62a3',{round:.009,steps:3,sides:5,caps:false});
+      for(const x of [.404,.460])screw(...at(x,z,.020),.0035);
+      const a=at(.872,z*.8,.043),b=at(.444,z,.030);rope([a,b],.0028,color);
+      // The tails lie loose on deck beside the recess, each with a stopper knot.
+      const tail=range(16,i=>{const x=.40-.50*i/15;return at(x,Math.sign(z)*(boats().cockpitHalfAt(m,x)+.034+.012*Math.sin(i*.72)),.004);});
+      rope([b,...tail],.0028,color);kit.ball(...tail.at(-1),.007,.005,.007,color,8);
     }
     // Slot for the daggerboard, open right through the boat.
-    const slot=(y,color,normal)=>{const xs=range(7,i=>mix(.028,.362,i/6));for(let i=0;i<6;i++){
-      const [a,b]=[xs[i],xs[i+1]],w=q=>.021*Math.sqrt(1-Math.max(0,Math.abs(q-.195)/.167)**6)+.002;
+    const wide=x=>.021*Math.sqrt(1-Math.max(0,Math.abs(x-.195)/.167)**6)+.002,xs=range(9,i=>mix(.028,.362,i/8));
+    const slot=(y,color,normal)=>{for(let i=0;i<8;i++){
+      const [a,b]=[xs[i],xs[i+1]],w=wide;
       const p=[[a,y(a),-w(a)],[a,y(a),w(a)],[b,y(b),w(b)],[b,y(b),-w(b)]];kit.quad(...normal>0?p:p.reverse(),color);
     }};
     slot(x=>shelfY(m,x,0)+.0016,'#22282a',1);slot(x=>boats().hullBottom(m,x,0)-.0016,'#22282a',-1);
-    // Base of the mainsheet block and the pad under it.
-    kit.box(scene.sheetFoot.x,scene.sheetFoot.y-.062,0,.075,.010,.052,BLACK);
-    metal.rod([scene.sheetFoot.x,scene.sheetFoot.y-.058,0],[scene.sheetFoot.x,scene.sheetFoot.y-.030,0],.008,STEEL);
-    // Flat hand rails on short brackets along both sides of the well.
+    // Its rubbing gasket, and the brass-grey friction pad at the fore end.
+    const gasket=s=>xs.map(x=>[x,shelfY(m,x,s*wide(x))+.0028,s*(wide(x)+.002)]);
+    rope([...gasket(1),...gasket(-1).reverse(),gasket(1)[0]],.0042,'#b9c0bc');
+    kit.box(.372,shelfY(m,.372,0)+.004,0,.014,.006,.034,BLACK);
+    // Base of the mainsheet block: a swivel plate and the spring under it.
+    const foot=scene.sheetFoot;
+    pad(foot.x,foot.y-.062,0,.088,.012,.062,BLACK,3);
+    kit.drum(foot.x,foot.y-.053,0,.019,.008,GREY,.016,14);
+    metal.rod([foot.x,foot.y-.058,0],[foot.x,foot.y-.030,0],.006,STEEL);
+    for(const h of [.047,.041,.035])ring(foot.x,foot.y-h,0,.0105,.0022,STEEL,Math.PI/2,0,Math.PI*2,metal);
+    for(const x of [-.030,.030])screw(foot.x+x,foot.y-.055,0);
+    // Rounded hand rails on short brackets along both sides of the well.
     for(const side of [-1,1]){
       const y=x=>deckY(m,x,wellZ)-.030,z=side*(wellZ-.019);
-      for(let i=0;i<4;i++){
-        const a=mix(-1.165,-.235,i/4),b=mix(-1.165,-.235,(i+1)/4),middle=(a+b)/2;
-        kit.box(middle,y(middle),z,b-a+.001,.024,.013,GREY,side*-.12,0,Math.atan2(y(b)-y(a),b-a));kit.box(middle,y(middle),side*(wellZ-.006),.030,.018,.020,GREY);
-      }
+      band(kit,range(11,i=>{const x=mix(-1.165,-.235,i/10);return [x,y(x)+.012];}),.014,.024,GREY,z);
+      for(let i=0;i<4;i++){const middle=mix(-1.165,-.235,(i+.5)/4);kit.box(middle,y(middle),side*(wellZ-.006),.030,.018,.020,GREY);screw(middle,y(middle)+.013,z,.004);}
     }
-    // One strap from the front wall to two eyes in the aft wall.
+    // One padded strap from the front wall to two eyes in the aft wall.
     const strap=[[-.150,shelfY(m,-.150,0)+.003],[-.186,.205],[-.225,.192],[-.72,.200],[-1.150,.182],[-1.185,.176]];
-    for(let i=1;i<strap.length;i++){
-      const [xa,ya]=strap[i-1],[xb,yb]=strap[i],w=.034;
-      kit.quad([xa,ya,-w],[xa,ya,w],[xb,yb,w],[xb,yb,-w],BLACK);kit.quad([xa,ya-.005,w],[xa,ya-.005,-w],[xb,yb-.005,-w],[xb,yb-.005,w],BLACK);
-      for(const z of [-w,w])kit.quad(...z<0?[[xa,ya,z],[xb,yb,z],[xb,yb-.005,z],[xa,ya-.005,z]]:[[xa,ya-.005,z],[xb,yb-.005,z],[xb,yb,z],[xa,ya,z]],BLACK);
+    const line=CK.bend(strap.map(([x,y])=>[x,y,0]),.04,3).map(p=>[p[0],p[1]]);
+    band(kit,line,.068,.006,BLACK);
+    const padded=range(13,i=>{const x=mix(-.30,-1.02,i/12);const k=strap.findIndex(p=>p[0]<=x),a=strap[k-1],b=strap[k],end=Math.min(1,Math.min(i,12-i)/1.5);return [x,mix(a[1],b[1],(x-a[0])/(b[0]-a[0]))+.0006+.0016*end];});
+    band(kit,padded,.076,.016,'#252c30');
+    for(const z of [-.027,.027])band(kit,padded.slice(1,-1).map(([x,y])=>[x,y+.0006]),.003,.001,'#8e979a',z);
+    const label=(a,b,z)=>{const p=padded[a],q=padded[b];kit.quad([p[0],p[1]+.0012,-z],[p[0],p[1]+.0012,z],[q[0],q[1]+.0012,z],[q[0],q[1]+.0012,-z],'#c9d0cc');};
+    label(5,7,.014);
+    // Shock cord that holds the strap up off the floor.
+    for(const z of [-.020,.020])rope([[-.62,.183,z],[-.625,c.floorY+.012,z*1.7]],.0028,'#2f3639');
+    pad(-.625,c.floorY+.005,0,.036,.008,.090,BLACK);
+    for(const z of [-.045,.045]){
+      rope([[-1.183,.174,z*.5],[-1.224,.172,z]],.0036);metal.box(-1.223,.172,z,.008,.030,.018,STEEL);
+      ring(-1.216,.172,z,.0095,.0032,STEEL,Math.PI/2,0,Math.PI*2,metal);
     }
-    const rope=(points,r=.0032,color=ROPE)=>kit.tube(points,r,color,5);
-    for(const z of [-.045,.045]){rope([[-1.183,.174,z*.5],[-1.224,.172,z]]);metal.box(-1.223,.172,z,.008,.030,.018,STEEL);}
     // Self-bailer at the aft end of the well, and its wedge under the bottom.
-    metal.box(-1.115,c.floorY+.003,0,.115,.006,.052,STEEL);kit.box(-1.10,c.floorY+.008,0,.060,.006,.030,'#8b9396');
+    CK.plank(metal,-1.115,c.floorY+.004,0,.125,.008,.062,STEEL,{p:4,e:.003,sides:16});
+    pad(-1.10,c.floorY+.010,0,.064,.006,.032,'#5f686c',3);
+    for(const z of [-.008,0,.008])kit.box(-1.10,c.floorY+.0135,z,.044,.001,.0035,'#1b2023');
+    for(const x of [-1.165,-1.065])screw(x,c.floorY+.009,0);
     const under=boats().hullBottom(m,-1.12,0);metal.box(-1.12,under-.001,0,.12,.006,.052,STEEL,0,0,.02);metal.box(-1.165,under-.010,0,.040,.016,.040,STEEL,0,0,.25);
     // Fairleads, the cleat behind the cockpit and the traveller between them.
     const tx=scene.travelerX,tz=scene.travelerHalfWidth,cleat=at(-1.315,0,.013);
     for(const side of [-1,1]){
-      kit.box(...at(tx,side*tz,.004),.050,.008,.020,BLACK,side*-.10,side*.12);
-      kit.place(new T.TorusGeometry(.0095,.0042,6,12),BLACK,...at(tx,side*tz,.014),0,Math.PI/2);
-      rope([at(tx,side*tz,.014),at(-1.55,side*.225,.009),[cleat[0]-.03,cleat[1]+.004,side*.004]]);
+      pad(...at(tx,side*tz,.004),.064,.008,.028,BLACK,3);
+      for(const x of [-.022,.022])screw(...at(tx+x,side*tz,.009),.0035);
+      ring(...at(tx,side*tz,.012),.011,.0045,BLACK,0,Math.PI/2,Math.PI);
+      metal.rod(at(tx,side*tz-.008,.013),at(tx,side*tz+.008,.013),.0028,STEEL);
+      rope([at(tx,side*tz,.017),at(-1.55,side*.225,.009),[cleat[0]-.03,cleat[1]+.004,side*.004]]);
     }
-    kit.box(cleat[0],cleat[1]-.006,0,.090,.012,.024,BLACK);kit.box(cleat[0],cleat[1]+.007,.007,.080,.014,.006,BLACK);kit.box(cleat[0],cleat[1]+.007,-.007,.080,.014,.006,BLACK);
-    rope([[cleat[0]+.04,cleat[1]+.004,0],at(-1.268,.03,.006),at(-1.285,.11,.006),at(-1.35,.13,.006)]);
+    pad(cleat[0],cleat[1]-.006,0,.108,.012,.034,BLACK,3);
+    for(const side of [-1,1]){
+      CK.soft(kit,cleat[0],cleat[1]+.007,side*.008,.082,.015,.007,'#2c3336',{r:.003,seg:3});
+      screw(cleat[0]+side*.046,cleat[1]+.001,0,.004);
+    }
+    const coil=[[cleat[0]+.04,cleat[1]+.004,0],at(-1.268,.03,.006),at(-1.285,.11,.006),at(-1.35,.13,.006)];
+    CK.pipe(kit,coil,.0032,ROPE,{round:.05,steps:5,sides:5,caps:false});kit.ball(...coil.at(-1),.008,.006,.008,ROPE,8);
     // Gudgeons, drain plug and the strap's lashing on the transom.
     const back=y=>-1.967-RAKE*clamp(y/.18,0,1);
     for(const y of [.172,.045]){
-      kit.box(back(y)-.003,y,0,.008,y>.1?.032:.072,y>.1?.110:.022,BLACK);
-      kit.box((back(y)+m.rudderX)/2,y,0,back(y)-m.rudderX+.010,.012,.026,BLACK);kit.drum(m.rudderX,y,0,.0125,.020,BLACK,.0125,12);
+      CK.soft(kit,back(y)-.003,y,0,.008,y>.1?.034:.074,y>.1?.112:.026,BLACK,{r:.004,seg:3});
+      for(const s of [-1,1])metal.place(new T.CylinderGeometry(.0045,.0045,.004,6),STEEL,back(y)-.008,y>.1?y:y+s*.027,y>.1?s*.043:0,0,0,Math.PI/2);
+      CK.soft(kit,(back(y)+m.rudderX)/2,y,0,back(y)-m.rudderX+.010,.012,.026,BLACK,{r:.005,seg:3});kit.drum(m.rudderX,y,0,.0125,.020,BLACK,.0125,14);
     }
     metal.rod([m.rudderX,.030,0],[m.rudderX,.186,0],.0045,STEEL,8);
-    kit.place(new T.CylinderGeometry(.021,.021,.010,16),BLACK,back(.038)-.004,.038,.205,0,0,Math.PI/2);
-    kit.box(back(.038)-.010,.038,.205,.008,.007,.026,BLACK);
+    kit.place(new T.CylinderGeometry(.021,.023,.010,18),BLACK,back(.038)-.004,.038,.205,0,0,Math.PI/2);
+    CK.soft(kit,back(.038)-.011,.038,.205,.008,.008,.030,BLACK,{r:.003,seg:3});
+    ring(back(.038)-.010,.038,.205,.025,.0022,GREY,0,Math.PI/2);
+  }
+
+  // The tiller turned in one piece: the tube, and at its fore end the collar
+  // and the joint that takes the extension. It is one unit long, fore end up,
+  // and is stretched by whoever places it.
+  function tiller(scene){
+    const T=scene.T,profile=[[0,-.5],[.016,-.5],[.016,.30],[.019,.31],[.019,.43],[.016,.44],[.016,.465],[.022,.47],[.022,.485],[.010,.49],[.010,.50],[0,.50]];
+    scene.tiller.geometry.dispose();scene.tiller.geometry=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),10);
+  }
+  // The handle on top of the daggerboard, with the loop for its shock cord.
+  function boardGrip(T,chord){
+    const rounded=(w,low,high,r)=>{const s=new T.Path();
+      s.moveTo(-w+r,low);s.lineTo(w-r,low);s.quadraticCurveTo(w,low,w,low+r);s.lineTo(w,high-r);s.quadraticCurveTo(w,high,w-r,high);
+      s.lineTo(-w+r,high);s.quadraticCurveTo(-w,high,-w,high-r);s.lineTo(-w,low+r);s.quadraticCurveTo(-w,low,-w+r,low);return s;};
+    const shape=new T.Shape(rounded(chord*.36,-.014,.044,.022).getPoints(4));
+    shape.holes.push(new T.Path(rounded(chord*.22,.008,.028,.009).getPoints(3)));
+    const g=new T.ExtrudeGeometry(shape,{depth:.030,bevelEnabled:true,bevelSize:.006,bevelThickness:.007,bevelOffset:-.006,bevelSegments:2});
+    g.translate(0,0,-.029);return g;
   }
 
   // Rudder head: two cheeks round the blade, cut away under the edge of the
@@ -281,9 +376,18 @@
   function rudderHead(scene,bottom){
     const T=scene.T,y0=scene.rudder.position.y,p=new T.Shape(),low=bottom-y0,line=[[-.014,-.075],[-.014,low+.05],[-.030,low],[-.135,low+.012],[-.150,low+.07],[-.132,-.02],[-.122,.088],[-.108,.098],[-.034,.098],[-.026,.090],[-.026,.040],[-.034,.022],[-.034,-.062]];
     p.moveTo(...line[0]);for(const q of line.slice(1))p.lineTo(...q);p.closePath();
-    const g=new T.ExtrudeGeometry(p,{depth:.036,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.004,bevelThickness:.004});g.translate(0,0,-.018);g.type='LaserRudderHead';
+    const cheeks=new T.ExtrudeGeometry(p,{depth:.036,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.004,bevelThickness:.004});cheeks.translate(0,0,-.018);
+    // The pivot bolt and rivets on both cheeks, the straps to the pins on the
+    // transom and the lip of the tiller socket.
+    const parts=[cheeks],bolt=(x,y,r,h)=>{for(const s of [-1,1]){const g=new T.CylinderGeometry(r*.7,r,h,8);g.rotateX(s*Math.PI/2).translate(x,y,s*(.022+h/2));parts.push(g);}};
+    bolt(-.05,bottom+.02-y0,.013,.007);bolt(-.052,.078,.006,.004);bolt(-.11,.078,.006,.004);bolt(-.09,low+.035,.006,.004);
+    for(const y of [.022,-.062]){const g=new T.BoxGeometry(.070,.016,.050);g.translate(-.040,y,0);parts.push(g);const pin=new T.CylinderGeometry(.009,.009,.030,10);pin.translate(0,y,0);parts.push(pin);}
+    const lip=new T.BoxGeometry(.010,.062,.050);lip.translate(-.020,.060,0);parts.push(lip);
+    const position=[],normal=[];
+    for(const part of parts){const flat=part.index?part.toNonIndexed():part;position.push(...flat.attributes.position.array);normal.push(...flat.attributes.normal.array);if(flat!==part)flat.dispose();part.dispose();}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.type='LaserRudderHead';
     const mesh=scene.mesh(g,scene.mat('#8f989b',{roughness:.46,metalness:.45}),scene.rudder);mesh.castShadow=true;mesh.name='rudder-head';return mesh;
   }
 
-  global.TackLaser={build,fittings,rudderHead,shelfY,deckY};
+  global.TackLaser={build,fittings,rudderHead,tiller,shelfY,deckY};
 })(globalThis);

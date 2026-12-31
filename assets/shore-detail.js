@@ -119,7 +119,9 @@ class ShoreDetail{
         before=here;
       }
       if(e.quay||this.built(mx,my))continue;
-      for(let i=0,m=Math.round(metres*1.5);i<m;i++){
+      // What the shore is made of decides what stands on it, where that is known.
+      const kind=g.SailingCoast?.typeAt(mx,my),stony={sand:.08,reed:.2,grass:.45}[kind]??1,reedy={sand:0,shingle:0,stone:0,cliff:0,grass:.15}[kind]??1;
+      for(let i=0,m=Math.round(metres*1.5*stony);i<m;i++){
         const along=e.length*(e.from+(e.to-e.from)*(i+hash(mx,i))/m),off=-.9+2.4*hash(my,i,1)**1.5;
         const x=e.a.x+dx*along+nx*off,y=e.a.y+dy*along+ny*off;
         // Stones lie in drifts, with bare sand between.
@@ -128,10 +130,10 @@ class ShoreDetail{
         if(h>1.2)continue;
         made.stones.push({x,z:-y,y:Math.max(-.2,h)+size*.18,size,turn:hash(x,y,3)*6.28,flat:.45+.35*hash(x,y,4),tone:(h<.06?.5:.8)+.3*hash(x,y,5)});
       }
-      for(let i=0,m=Math.round(metres*1.8);i<m;i++){
+      for(let i=0,m=Math.round(metres*1.8*reedy);i<m;i++){
         const along=e.length*(e.from+(e.to-e.from)*(i+hash(my,i,6))/m),off=-2.4+3.2*hash(mx,i,7);
         const x=e.a.x+dx*along+nx*off,y=e.a.y+dy*along+ny*off;
-        if(smoothNoise(x*.028+11,y*.028)<.63||slip?.over(x,y))continue;
+        if(smoothNoise(x*.028+11,y*.028)<(kind==='reed'?.25:.63)||slip?.over(x,y))continue;
         const h=height(x,y);
         if(h>.7||h<-1.4)continue;
         made.reeds.push({x,z:-y,y:Math.max(-.55,h)-.05,size:.9+.7*hash(x,y,8),wide:.9+.5*hash(x,y,9),turn:hash(x,y,10)*6.28,tone:.82+.3*hash(x,y,11)});

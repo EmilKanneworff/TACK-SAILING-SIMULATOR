@@ -1,9 +1,21 @@
 'use strict';
 
+// A control on the start screen or in the game, by its selector.
 async function introOption(page, selector) {
-  const closedSetup = page.locator('#introSetup:not([open]) > summary');
-  if (await closedSetup.count()) await closedSetup.click();
   return page.locator(selector);
+}
+
+// A boat is chosen in the boat picker on B, the weather on V, also before start.
+async function pressGameKey(page, key) {
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press(key);
+}
+async function chooseBoat(page, id) {
+  if (await page.locator('#boatPicker').isHidden()) await pressGameKey(page, 'KeyB');
+  await page.locator('#boatPicker [data-boat="' + id + '"]').click();
+}
+async function openWeather(page) {
+  await pressGameKey(page, 'KeyV');
 }
 
 async function dragMap(page, widthDelta, heightDelta) {
@@ -37,7 +49,7 @@ async function chooseSail(page, type) {
 // One press sets the sail or takes it down, and the menu is put away again.
 async function pressSail(page, type) {
   await openSails(page);
-  if (type === 'main') await page.keyboard.press('Digit5');
+  if (type === 'main') await page.keyboard.press('Digit4');
   else await sailDial(page, type).click();
   await closeSails(page);
 }
@@ -52,7 +64,11 @@ async function openDial(page, name) {
 // Mere, the way a player does it.
 async function chooseReef(page, level, field = 'reefSetting') {
   await openSails(page);
-  if (field === 'reefSetting') await page.keyboard.press('Digit'+(level + 1));
+  if (field === 'reefSetting') {
+    // Reb is one of 4, 5 and 6, and each press takes the next reef.
+    const key = await page.evaluate(() => TackDialMenu.state().keys.find(k => k[1] === 'Reb' || k[1] === 'Kraft')[0]);
+    for (let i = 0; i < 3 && await page.evaluate(() => +document.getElementById('reefSetting').value) !== level; i++) await page.keyboard.press('Digit'+key);
+  }
   else {
     await page.locator('#gearDials [data-dial=more]').click();
     await page.locator('.part-card [data-act="'+field+'-'+level+'"]').click();
@@ -60,4 +76,4 @@ async function chooseReef(page, level, field = 'reefSetting') {
   await page.keyboard.press('Escape');
 }
 
-module.exports = { introOption, dragMap, openSails, closeSails, sailDial, chooseSail, pressSail, openDial, chooseReef };
+module.exports = { introOption, chooseBoat, openWeather, dragMap, openSails, closeSails, sailDial, chooseSail, pressSail, openDial, chooseReef };

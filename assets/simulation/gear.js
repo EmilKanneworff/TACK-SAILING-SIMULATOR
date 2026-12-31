@@ -16,63 +16,22 @@ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),finite=Number.isFinite;
 const config=s=>root.SailingBoats.get(typeof s==='string'?s:s.boatId);
 
-const GEAR={
- laser:['board','rudder','anchor','release','vang','berth'],
- // The Optimist's rudder is a fixed blade; her daggerboard is pulled up by hand.
- optimist:['board','anchor','release','vang','berth'],
- dinghy:['anchor','release','heaveTo','vang','traveller','engine','furl','berth','fenders'],
- yacht:['anchor','release','heaveTo','vang','traveller','preventer','pilot','mooring','engine','furl','berth','fenders'],
- ac75:['anchor','release','berth'],
- ac72:['anchor','release','berth'],
- ferry:['anchor','pilot','berth','fenders'],
- rib:['anchor','berth','tube'],
- jetski:['anchor','berth','tube'],
- mahogni:['anchor','berth','fenders','tube'],
- gummi:['anchor','berth'],
- minijet:['anchor','berth'],
- speedboat:['anchor','berth','tube'],
- windsurfer:[],
- skiff:['board','anchor','release','vang','berth','balance'],
- '29er':['board','anchor','release','vang','berth','balance'],
- // The longship's oars take the engine's place: the same keys and the same lever.
- longship:['anchor','engine','berth']
-};
+const GEAR=root.SailingBoatCards.table('gear');
 const VANG=.55;
 // Anchor mass, chain and rope lengths, chain mass per metre and the pull of the
 // windlass or the crew. The stretch of the rope is its stiffness EA in newtons.
+// windlass: what hauls it in, a 'big' or a 'small' electric one, or 'hands'.
 // The AC boats carry none in a race: theirs is what a cruising boat of their
 // length and windage would carry, handled from the chase boat.
-const ANCHOR={
- laser:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:260,maxDepth:18},
- optimist:{mass:1.5,chain:1,rope:20,chainMass:.4,EA:9e3,pull:150,maxDepth:10},
- // Her line goes to a cockpit winch. Two hands alone lose to a fresh wind.
- dinghy:{mass:10,chain:6,rope:85,chainMass:1.4,EA:6e4,pull:1200,maxDepth:26},
- yacht:{mass:20,chain:60,rope:70,chainMass:2.3,EA:1.5e5,pull:5000,maxDepth:32},
- ac75:{mass:35,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
- ac72:{mass:45,chain:20,rope:100,chainMass:2.3,EA:1.8e5,pull:4000,maxDepth:30},
- ferry:{mass:70,chain:110,rope:0,chainMass:4,EA:1e7,pull:11000,maxDepth:30},
-  // A small electric windlass under the bow hatch.
-  rib:{mass:12,chain:6,rope:60,chainMass:1.6,EA:7e4,pull:1200,maxDepth:22},
-  // A small folding anchor from the locker in the bow, hauled by hand.
-  jetski:{mass:1.6,chain:1,rope:24,chainMass:.4,EA:9e3,pull:200,maxDepth:10},
-  // A bright anchor on the fore deck, with a small windlass under the hatch.
-  mahogni:{mass:14,chain:8,rope:60,chainMass:1.6,EA:7e4,pull:1400,maxDepth:24},
-  // A small folding anchor and a line in a bag, hauled by hand.
-  gummi:{mass:2.5,chain:1,rope:24,chainMass:.5,EA:9e3,pull:220,maxDepth:12},
-  // A small folding one and a line in the locker under the bow.
-  speedboat:{mass:8,chain:4,rope:40,chainMass:1.2,EA:5e4,pull:800,maxDepth:18},
-  minijet:{mass:1.6,chain:1,rope:20,chainMass:.4,EA:9e3,pull:200,maxDepth:10},
-  // As for the Laser: a small folding one, taken along for a stop.
-  skiff:{mass:2.5,chain:2,rope:48,chainMass:.7,EA:2e4,pull:300,maxDepth:18},
- '29er':{mass:2,chain:1.5,rope:40,chainMass:.6,EA:1.5e4,pull:280,maxDepth:16},
-  // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
-  longship:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24}
-};
-// How fast the line runs, in m/s. By the owner's choice this is a game's pace:
+const ANCHOR=root.SailingBoatCards.table('anchor');
+// How fast the line runs, in m/s. It runs out as fast as the anchor falls, so
+// that there is time to say stop. By the owner's choice hauling is a game's pace:
 // a yacht's windlass really makes .3 to .5 m/s, so hauling is seven to ten
 // times too quick. The pull is not, so the boat's weight on the line still slows it.
 // The fall is close to the real one for an anchor with its chain.
-const LINE_SPEED={fall:2.4,pay:3.2,haul:3.4,start:2.5};
+const LINE_SPEED={fall:2.4,pay:2.4,haul:3.4,start:2.5};
+// How much harder a dragged anchor bites per m/s the boat pulls away, and at most.
+const GRIP_SPEED=.15,GRIP_MOST=25,STRETCH_MOST=1.12;
 // Holding power as a multiple of the anchor's weight, on a level pull, and how
 // deep the flukes can dig.
 const BOTTOM={
@@ -80,7 +39,7 @@ const BOTTOM={
  weed:{name:'ålegræs',hold:10,dig:.55},stone:{name:'sten',hold:14,dig:.5}
 };
 // Mooring lines: stiffness EA and the pull of the crew that takes them in.
-const LINE={laser:[1.5e4,120],optimist:[9e3,80],dinghy:[6e4,450],yacht:[1.2e5,900],ac75:[1.6e5,1800],ac72:[1.6e5,1800],ferry:[2.4e5,1600],rib:[5e4,500],jetski:[9e3,180],mahogni:[6e4,600],gummi:[9e3,180],skiff:[1.5e4,150],'29er':[1.2e4,130],minijet:[9e3,160],speedboat:[4e4,420]};
+const LINE=root.SailingBoatCards.table('line');
 // Weight of a mooring line per metre, for each newton of its stiffness EA: a
 // 14 mm polyester rope of 1.2e5 N weighs some .15 kg a metre. An estimate.
 const LINE_WEIGHT=1.2e-5;
@@ -88,12 +47,7 @@ const LINE_WEIGHT=1.2e-5;
 // hang on each side, as a share of her length from the middle. The sizes follow
 // the usual rule, an inch of thickness for every four or five feet of boat and
 // one fender for every ten feet.
-const FENDER={
- dinghy:{across:.20,length:.58,at:[-.32,-.13,.05,.21]},
- yacht:{across:.25,length:.76,at:[-.32,-.13,.05,.21]},
- ferry:{across:.35,length:1,at:[-.36,-.14,.08,.27]},
- mahogni:{across:.20,length:.56,at:[-.30,-.07,.14]}
-};
+const FENDER=root.SailingBoatCards.table('fender');
 // How far she can stir from the quay before her lines hold, as a share of her
 // length: a hand's breadth for ten metres.
 const PLAY=.01;
@@ -123,7 +77,7 @@ const EXHAUST={yacht:{x:-6.1,y:.16,z:-1.0},dinghy:{x:-4.6,y:.16,z:-.6}};
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
 const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
- ['dyreborg-2','Dyreborg 2',-426,-701],['bjorno-1','Bjørnø 1',94,-671],['bjorno-2','Bjørnø 2',54,-621]].map(([id,name,x,y])=>({id,name,x,y}));
+ ['dyreborg-2','Dyreborg 2',-426,-701],['bjorno-1','Bjørnø 1',94,-671],['bjorno-2','Bjørnø 2',54,-621]].map(([id,name,x,y])=>({id,name,x,y})).filter(()=>!root.TackRegion?.world);
 const LIMIT={anchorSpeed:2*KNOT,mooringSpeed:1.5*KNOT,mooringReach:4,berthSpeed:1.5*KNOT,berthReach:3.5};
 
 const list=boatId=>(GEAR[config(boatId).id]||[]).slice();
@@ -146,7 +100,7 @@ function bottomAt(x,y,depth=-bedAt(x,y)){
 }
 
 // ---- Orders ---------------------------------------------------------------
-const RANGE={board:[0,1],rode:[0,200],vang:[0,1],traveller:[-1,1],engine:[-1,1],bow:[-1,1],furl:[0,1],tubeRiders:[0,3]};
+const RANGE={board:[0,1],rode:[0,200],vang:[0,1],traveller:[-1,1],engine:[-1,1],bow:[-1,1],furl:[0,1],tubeRiders:[0,3],ballast:[0,1],surf:[-1,1],wedge:[0,1]};
 const SWITCH=['rudderUp','anchor','release','heaveTo','preventer','mooring','berth','fenders','balance','tube','tubeHold'];
 // A clean copy of an order from outside, or null if any field is wrong.
 function sanitize(order){
@@ -167,7 +121,7 @@ function sanitize(order){
  return out;
 }
 const unusual=o=>o.board!=null&&o.board<1||o.rudderUp||o.anchor||o.release||o.heaveTo||o.vang!=null&&o.vang!==VANG||
- !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders||o.balance===true||!!o.tube;
+ !!o.traveller||o.preventer||o.pilot&&o.pilot.mode!=='off'||o.mooring||o.engine!=null||!!o.furl||o.berth||o.fenders||o.balance===true||!!o.tube||!!o.ballast||!!o.surf||!!o.wedge;
 // The order that keeps the boat as she is, for a player who comes back.
 function orders(s){
  const out={...(s?.gear?.ask||{})};
@@ -183,7 +137,7 @@ const overGround=s=>Math.hypot(s.vx,s.vy);
 const bowPoint=c=>({x:c.stemHead?.x??c.hullSections.at(-1)[0],y:c.stemHead?.y??c.deckY+.05,z:0});
 const depthAt=(s,c)=>{const p=root.SailPhysics.bodyPoint(s,bowPoint(c));return -bedAt(p.x,p.y);};
 // Main sheet and how far the jib is hauled to windward, in degrees.
-const HOVE={dinghy:{sheet:.55,jib:58},yacht:{sheet:.42,jib:62}};
+const HOVE=root.SailingBoatCards.table('hove');
 const no=reason=>({ok:false,reason}),yes=()=>({ok:true,reason:''});
 const deadWind=s=>!((s.wind?.tws??0)>1.5);
 function available(s,env,name){
@@ -261,6 +215,15 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
   const jammed=ask.fenders&&g.fenders>.8&&g.fenders<1&&s.ground?.fenders?.press.some(x=>x>.5);
   follow('fenders',ask.fenders?jammed?.98:1:0,0,.28);
  }
+ // A tow boat's pumps fill and empty the tanks, some quarter of a minute for all of
+ // it; the gates and the wedge swing over in a couple of seconds.
+ if(has(c,'ballast'))follow('ballast',clamp(ask.ballast||0,0,1),0,1/15);
+ if(has(c,'surf'))follow('surf',clamp(ask.surf||0,-1,1),0,.7);
+ if(has(c,'wedge'))follow('wedge',clamp(ask.wedge||0,0,1),0,.5);
+ // What the water round her is made from, by the names the wake code reads.
+ if(has(c,'ballast'))s.wakeBallast=(g.ballast||0)*c.ballast.max;
+ if(has(c,'wedge'))s.sternTrim=g.wedge||0;
+ if(has(c,'surf'))s.surfSide=Math.round(g.surf||0);
  if(has(c,'engine'))(c.oars?oarOrder:engineOrder)(g,ENGINE[c.id],down?0:ask.engine,down?0:ask.bow,dt);
  if(c.kind!=='motor')sheets(s,c,g,ask,out,down,dt);
  if(has(c,'preventer'))preventer(s,c,g,ask.preventer&&!down);
@@ -282,15 +245,20 @@ function prepare(s,c,env,dt,ctrl,order,rescue){
 // The bow thruster has power while the engine is on.
 function engineOrder(g,p,order,bow,dt){
  if(order==null&&!g.engine)return;
- const e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0};
+ const fresh=!g.engine,I=root.TackIgnition,e=g.engine??={order:0,shaft:0,thrust:0,wash:0,rpm:0};
+ // A fresh engine is started with the key, and the key stops it again.
+ if(fresh)e.key={off:false,t:0};else I.turn(e,'aux',order==null,dt,[e.rpm]);
  e.order=clamp(finite(order)?order:0,-1,1);
- const asked=Math.abs(e.order),runs=e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
+ const asked=Math.abs(e.order),runs=!e.key&&e.rpm>=p.idleRpm*.95,target=asked<.04||!runs?0:Math.sign(e.order)*mix(p.idle,1,(asked-.04)/.96),against=target*e.shaft<0;
  const pace=against?p.reverseSeconds:target&&Math.abs(e.shaft)<p.idle?p.clutchSeconds/p.idle:p.spoolSeconds;
  e.shaft=move(e.shaft,against?0:target,dt/pace);
+ // The box takes hold where the clunk is heard: at a tenth of full turns.
+ const J=root.SailingPowerboat,was=e.clutch||0,now=Math.abs(e.shaft)>=.10?Math.sign(e.shaft):0;
+ J?.age(e,dt);if(now!==was){e.clutch=now;J?.kick(e,was,now,e.rpm,p.idleRpm,1);}
  const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
- e.rpm=move(e.rpm,wanted,(wanted&&!runs?p.startRate:1400)*dt);
+ e.rpm=e.key?I.revs('aux',e.key,0,p.idleRpm):move(e.rpm,wanted,1400*dt);
  e.bow=move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35);
- if(order==null&&!e.shaft&&!e.rpm)delete g.engine;
+ if(order==null&&!e.shaft&&I.still('aux',e.key))delete g.engine;
 }
 // The oars answer the engine's orders: out, a stroke rate ahead or astern, and
 // one side backing to turn her. What they do with it is in longship.js.
@@ -574,23 +542,33 @@ function anchorLoad(s,c,g,frame,dt,pull){
  const line=catenary(k,a.rode,clamp(bow.z-a.bed,.2,a.rode*.995),X),nx=X?dx/X:0,ny=X?dy/X:0;
  const v=P.pointMotion(s,P.bodyOffset(s,point),frame),away=-(v.x*nx+v.y*ny);
  // It holds until the pull is greater than the bottom can take. Then it
- // ploughs. A slow, level pull digs it in; a fast drag tears it loose.
+ // ploughs. A slow pull digs it in, and so does a level one while she lies to
+ // it, also under full gas; a fast, steep drag tears it loose.
  const kind=BOTTOM[a.bottom],most=k.mass*G*kind.hold*angleHold(line.uplift);
  a.capacity=most*(.18+.82*a.set);
  // Hauled home at a steep angle it is not dragged but broken out.
  if(a.heave>1&&line.uplift>0&&line.H>a.capacity)a.loose=true;
- const resist=1.4*a.capacity+40,ploughs=a.capacity+1.2*resist;let speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/resist):0;
+ // Towed faster through the ground it bites harder: the boat's own pull away
+ // from it is what the flukes and chain dig against, so lying to it under gas
+ // she makes little way. Hauled home it is not held back.
+ const level=clamp(1-line.uplift/(25*DEG),0,1),grip=a.phase==='down'?1+level*Math.min(GRIP_MOST,Math.max(0,away)/GRIP_SPEED):1;
+ const resist=1.4*a.capacity+40,ploughs=(a.capacity+1.2*resist)*grip;let speed=line.H>a.capacity?Math.min(1.2,(line.H-a.capacity)/(resist*grip)):0;
  // A taut chain hardly stretches, so a wave can ask for any pull. The boat
  // never feels more than the anchor gives while it ploughs through the bottom.
  // Hauled in or towed faster than that it comes along: the line gets no longer.
- if(line.H>ploughs)speed+=Math.max(0,X-Math.sqrt(Math.max(0,a.rode**2-(bow.z-a.bed)**2))*(1+ploughs/k.EA))/dt;
- const share=line.H>a.capacity?Math.min(1,ploughs/line.H):1,HL=line.H*share,V=line.V*share;
+ // A rope stretches at most an eighth before it is the anchor that must give,
+ // so a boat that runs out to the end of it at speed tears the anchor along
+ // and is held back by all the ground can give.
+ const reach=Math.sqrt(Math.max(0,a.rode**2-(bow.z-a.bed)**2)),stretched=X>reach*STRETCH_MOST;
+ if(line.H>ploughs||stretched)speed+=Math.max(0,X-reach*Math.min(STRETCH_MOST,1+ploughs/k.EA))/dt;
+ const share=line.H>a.capacity?Math.min(1,ploughs/line.H):1,HL=stretched?Math.max(line.H*share,ploughs):line.H*share,V=line.V*share;
  const drag=HL?clamp(.25*c.mass*away*HL/(HL+.01*c.mass*G),-HL,HL):0,H=HL+drag;
  pull(point,H*nx,H*ny,-V);
  a.load=H;a.tension=Math.hypot(H,V);a.uplift=line.uplift;
  if(speed){
   a.x-=nx*speed*dt;a.y-=ny*speed*dt;a.bed=bedAt(a.x,a.y);a.bottom=bottomAt(a.x,a.y,-a.bed);
-  a.set=clamp(a.set+(speed<.35?1/1.2:-1/1.5)*speed*dt,0,BOTTOM[a.bottom].dig);
+  const digs=speed<.35||a.phase==='down'&&line.uplift<13*DEG&&speed<=1.2;
+  a.set=clamp(a.set+(digs?1/1.2:-1/1.5)*speed*dt,0,BOTTOM[a.bottom].dig);
   a.slide+=speed*dt;
  }else a.slide*=Math.exp(-dt/8);
  a.speed=speed;
@@ -691,7 +669,7 @@ function portAt(x,y){
  for(const p of root.SeaChart?.ports||[]){const distance=Math.hypot((p.cx??p.x)-x,(p.cy??p.y)-y);if(!best||distance<best.distance)best={port:p,distance};}
  return best?.port;
 }
-const portName=(x,y)=>portNames[portAt(x,y)?.id]||'Broen';
+const portName=(x,y)=>{const p=portAt(x,y);return portNames[p?.id]||p?.name||'Broen';};
 function berthOrder(s,c,g,env,order,dt){
  let b=g.berth;
  if(!b){
@@ -897,7 +875,7 @@ function fendOff(a,ca,b,cb,dt){
 // the dinghies takes least, and the ferry's strake is made for it. These are
 // estimates. Drop tests on thin glass laminate mark it from some ten joules,
 // with a much smaller thing than a quay. The RIB has none: her tubes give.
-const MARK={laser:40,skiff:40,'29er':35,dinghy:60,yacht:90,ac75:60,ac72:60,ferry:1500,mahogni:60,jetski:45,gummi:40,windsurfer:25,longship:250,minijet:35,optimist:30,speedboat:55},MOST_MARKS=10,APART=.6;
+const MARK=root.SailingBoatCards.table('mark'),MOST_MARKS=10,APART=.6;
 // Writes down that she touched something. `hit` tells what, where along the
 // hull, how fast it closed, the force and the work done on the hull itself.
 // It costs nothing until she touches, and it stays with the boat.
@@ -951,7 +929,8 @@ function load(s,c,a,env,dt,other){
  if(has(c,'tube')&&(g.ask?.tube||g.tube))root.SailingTube?.step(s,c,g,g.ask||{},a,dt,pull,env);
  if(g.engine){
   const e=g.engine,p=ENGINE[c.id],u=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
-  const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft,u);
+  root.SailingPowerboat?.jolt(e,c,out,dt);
+  const screw=root.SailingFerry.propeller(p,c.waterDensity,e.shaft*(root.SailingPowerboat?.revsOf(c)??1),u);
   // Ventilated or out of the water it only spins.
   const depth=P.waterContact(s,p.position,env).depth,wet=smooth(.02,.3,depth),J=root.SailingPowerboat;
   if(J){
@@ -1004,21 +983,24 @@ function anchorLine(s,c,a){
 // this is what they look like: made up with a little slack for the load she has
 // on board, they lift as she drifts off and hang as she comes back.
 function sternLines(s,c,id){
- const b=root.SailingFerry.berths().find(b=>b.id===id);if(!b)return [];
+ const b=root.SailingFerry.berths(c.id).find(b=>b.id===id);if(!b)return [];
  const lying={...s,x:b.x,y:b.y,theta:b.heading},lines=[];
- for(const q of world()?.mooringsNear?.(b.x,b.y)||[])if(q.ferry&&Math.hypot(q.x-b.x,q.y-b.y)<c.length){
-  const from={...c.mooringPost,z:q.ferry*c.mooringPost.z};
+ for(const q of world()?.mooringsNear?.(b.x,b.y)||[]){
+  const side=(c.carFerry&&q.carFerry)||q.ferry;if(!side||Math.hypot(q.x-b.x,q.y-b.y)>=c.length)continue;
+  const from={...c.mooringPost,z:side*c.mooringPost.z};
   lines.push({from,to:{x:q.x,y:q.y,height:q.height},tension:0,sag:lineSag(c,gapTo(lying,from,q)+.05,gapTo(s,from,q))});
  }
  return lines;
 }
 function read(s,env){
- const c=config(s),g=s.gear||{},a=g.anchor,near=has(c,'mooring')?nearestBuoy(s,c):null;
+ const P=root.SailPhysics,c=config(s),g=s.gear||{},a=g.anchor,near=has(c,'mooring')?nearestBuoy(s,c):null;
  const m=g.mooring,b=g.berth,moored=s.motor?.moored,dock=b||!has(c,'berth')?null:nearestDock(s,c);
  const kind=a&&a.fall==null?BOTTOM[a.bottom]:null,p=g.pilot,e=g.engine;
  return {
   board:g.board??1,rudderDown:g.rudderDown??1,
-  anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
+  anchor:a?{phase:a.phase,stage:anchorStage(a),tight:a.fall==null?a.tight??0:1,run:a.run??0,uplift:a.uplift??0,x:a.x,y:a.y,depth:-a.bed,rode:a.rode,wanted:a.wanted??0,
+   // Rode to the depth counted from the bow roller, as a sailor reckons it.
+   scope:a.fall==null?a.rode/Math.max(.2,P.bodyPoint(s,bowPoint(c)).z-a.bed):0,holding:a.phase==='down'&&!a.dragging&&!(a.speed>.02),
    dragging:a.dragging,load:a.load,capacity:a.capacity,bottom:a.bottom,bottomName:kind?.name??'',set:a.set,line:anchorLine(s,c,a)}
    :{phase:'stowed',stage:'stowed',tight:0,run:0,uplift:0,x:s.x,y:s.y,depth:s.ground?.depth??-bedAt(s.x,s.y),rode:0,wanted:0,holding:false,dragging:false,load:0,capacity:0,bottom:'',bottomName:'',set:0,line:[]},
   release:!!g.ask?.release&&has(c,'release'),balance:g.ask?.balance===true,
@@ -1032,7 +1014,8 @@ function read(s,env){
   berth:b?{phase:b.phase,name:b.name,distance:b.phase==='fast'?0:nearestDock(s,c)?.distance??Infinity,reason:b.reason??'',lines:b.lines.map(l=>({from:{...l.from},to:{...l.to},cleat:l.cleat&&{...l.cleat},tension:l.tension,sag:lineSag(c,l.rest,gapTo(s,l.from,l.to))}))}
    :{phase:moored?'fast':'free',name:moored?root.SailingFerry.nameOf(moored):dock?portName(dock.x,dock.y):'',distance:moored?0:dock?.distance??Infinity,reason:'',lines:moored?sternLines(s,c,moored):[]},
   fenders:{out:g.fenders??0,load:s.ground?.fenders?.load??0,side:s.ground?.fenders?.side??0,jammed:!!g.ask?.fenders&&g.fenders>=.97&&g.fenders<1,slide:s.ground?.fenders?.slide??0,press:s.ground?.fenders?.press??[]},
-  tube:root.SailingTube?.read(s)??null
+  tube:root.SailingTube?.read(s)??null,
+  ballast:g.ballast??0,surf:g.surf??0,wedge:g.wedge??0
  };
 }
 root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,

@@ -6,7 +6,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {gzipSync} = require('node:zlib');
 const {chromium} = require('@playwright/test');
-const {introOption,chooseSail,pressSail} = require('./browser-setup.cjs');
+const { chooseSail, pressSail, chooseBoat } = require('./browser-setup.cjs');
 
 const viewport = {width:1120,height:720}, framesPerSecond = 12;
 const sampleMs = 1000/framesPerSecond;
@@ -35,7 +35,7 @@ async function launch(page,url,boat,label,recorded,freeze=false) {
     if(item.type()==='error'&&/Shader|WebGL|THREE/.test(item.text()))recorded.errors.push(item.text());
   });
   const response = await page.goto(url);
-  if(boat==='yacht')await (await introOption(page,'#introBoat')).selectOption(boat);
+  if(boat==='yacht')await chooseBoat(page, boat);
   await page.selectOption('#introDifficulty','hard');
   await page.click('#startButton');
   await page.waitForFunction(()=>SAILING_GAME.scene.skyPhotoLoaded);

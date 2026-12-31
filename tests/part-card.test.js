@@ -1,7 +1,7 @@
 'use strict';
 // The boat itself as the control panel: each part lights up under the mouse,
 // a press opens its card, and the card does what it says.
-const { introOption } = require('../scripts/browser-setup.cjs');
+const { chooseBoat } = require('../scripts/browser-setup.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
@@ -11,7 +11,7 @@ test.use({ launchOptions: { executablePath: process.env.CHROME_PATH || '/Applica
 
 // What a press on each part offers. A dock tool in the card stands as its id.
 const SHEET = ['Slæk', 'Hal ind'], PILOT = ['Hold kurs', 'Hold vindvinkel', 'Slå fra'], HELM = ['Bagbord', 'Styrbord', 'Sejl ligeud'],
-  REEF = ['Fuldt sejl', 'Ét reb', 'To reb'], LEVER = ['Bak', 'Frem', 'Neutral', 'Brems'], ANCHOR = ['Kast ankeret', 'Hal 5 m ind', 'Giv 5 m line'],
+  REEF = ['Fuldt sejl', 'Ét reb', 'To reb'], LEVER = ['Bak', 'Frem', 'Neutral', 'Brems'], ANCHOR = ['Slip anker', 'Hal 5 m ind', 'Slip 5 m mere'],
   CREW = ['Bagbord', 'Styrbord', 'Agter', 'Frem'], BERTH = ['Fortøj ved broen'];
 const PARTS = {
   laser: { main: ['Rul storsejlet ind', ...REEF, ...SHEET, 'vang', 'release'], vang: [], board: ['Nede', 'Halvt', 'Oppe'], rudder: ['Løft roret op', ...HELM],
@@ -35,7 +35,7 @@ async function sail(page, boat) {
   await page.goto(game);
   await page.waitForFunction(() => window.SAILING_GAME && window.TackGear);
   await page.locator('#quality').evaluate(s => { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  await (await introOption(page, '#introBoat')).selectOption(boat);
+  await chooseBoat(page, boat);
   await page.click('#startButton');
   // The ferry lies at its berth, with the ramp down.
   if (boat === 'ferry') await page.clock.runFor(700); else await openWater(page);
@@ -181,8 +181,8 @@ test('gear, helm and crew answer from their cards', async ({ page }) => {
   await page.keyboard.press('Escape');
 
   // Too fast to anchor: the button says so, and nothing is let go.
-  await reach(page, 'anchor'); await expect(act(page, /^Kast ankeret/)).toHaveAttribute('aria-disabled', 'true');
-  await expect(card(page)).toContainText('For høj fart'); await act(page, /^Kast ankeret/).click({ force: true });
+  await reach(page, 'anchor'); await expect(act(page, /^Slip anker/)).toHaveAttribute('aria-disabled', 'true');
+  await expect(card(page)).toContainText('For høj fart'); await act(page, /^Slip anker/).click({ force: true });
   await expect(page.locator('#toast')).toContainText('For høj fart'); expect((await orders(page)).anchor).toBeUndefined();
   await page.keyboard.press('Escape');
 

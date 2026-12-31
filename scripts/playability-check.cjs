@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 const { chromium } = require('@playwright/test');
-const { introOption } = require('./browser-setup.cjs');
+const { chooseBoat, openWeather } = require('./browser-setup.cjs');
 
 const chromePath = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const presets = {
@@ -221,7 +221,7 @@ async function runPlan(page, tick, plan, snapshots, captureDir) {
     }
     if (actions.includes('@restart')) {
       await tick(200);
-      await page.keyboard.press('KeyR');
+      await page.evaluate(() => document.querySelector('#restartButton').click());
     }
     if (actions.includes('@boat')) {
       await tick(200);
@@ -267,10 +267,10 @@ async function run(browser, cfg, url, name, difficulty) {
       return { wind: e.speed, direction: e.direction, waves: e.waveHeight, difficulty: e.difficulty,
         quality: document.getElementById('quality').value };
     });
-    if (cfg.boat) await (await introOption(page, '#introBoat')).selectOption(cfg.boat);
+    if (cfg.boat) await chooseBoat(page, cfg.boat);
     await page.selectOption('#introDifficulty', difficulty);
     if (!cfg.useSaved) {
-      await (await introOption(page, '#introWeatherEdit')).click();
+      await openWeather(page);
       const weather = { windSpeed: cfg.wind ?? 5.5, windDirection: cfg.direction ?? 0,
         waveHeight: cfg.wave ?? 0, chop: 0, windGusts: 0 };
       for (const [id, value] of Object.entries(weather)) await page.locator('#' + id).fill(String(value));

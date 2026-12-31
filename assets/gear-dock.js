@@ -27,7 +27,7 @@
     // ---- Groups --------------------------------------------------------------
     families(){
       const {panel}=this;
-      return [['sail','Trim'],['foils','Sværd og ror'],['harbour','Havn']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
+      return [['sail','Trim'],['foils','Sværd og ror'],['harbour','Havn'],['leg','Vandsport']].map(([id,label])=>({id,label,tools:panel.tools(id)})).filter(f=>f.tools.length);
     }
 
     // ---- The fold-out above the dock -----------------------------------------
@@ -54,7 +54,7 @@
     foldGroup(family,button){
       if(!this.folded.hidden&&this.anchor===button){this.close();return;}
       this.open(button,family.label,make('div',{class:'gear-buttons',role:'group','aria-label':family.label,style:'--count:'+family.tools.length},...family.tools.map(t=>this.panel.button(t))));
-      this.place();
+      this.group=family.id;this.place();
     }
     // The controls of one tool: a slider, the pilot or the anchor.
     // From a button in an open group they come under the group, and from a key
@@ -74,7 +74,7 @@
     close(focus){
       if(this.folded.hidden)return false;
       const anchor=this.anchor;anchor?.setAttribute('aria-expanded','false');
-      this.panel.drop(this.folded);this.folded.hidden=true;this.anchor=this.control=this.inside=this.lowered=null;
+      this.panel.drop(this.folded);this.folded.hidden=true;this.anchor=this.control=this.inside=this.lowered=this.group=null;
       const card=this.card;this.card=null;card?.closed(focus);
       if(focus&&anchor?.getClientRects().length)anchor.focus({preventScroll:true});
       return true;

@@ -24,10 +24,69 @@
   const of=a=>STAGES[a?.stage]||STAGES.stowed;
   const word=a=>of(a)[0],sentence=a=>of(a)[1],tone=a=>of(a)[2];
 
+  // One press at a time: let go, stop, haul in. `order` is what has been asked
+  // of the boat, `a` is what she is doing about it.
+  function next(a,order){
+    if(order?.anchor){
+      const long=order.rode??a.wanted;
+      return a.stage==='stowed'||(long||Infinity)-a.rode>.6?'stop':'haul';
+    }
+    // Stop while she is being pulled up to it, but not once it is off the bottom.
+    return a.stage==='hauling'||a.stage==='breaking'?'stop':'slip';
+  }
+  const LABEL={slip:'Slip anker',stop:'Stop',haul:'Hal ind'};
+  // Gives the order for that press. `panel` is the gear panel.
+  function press(c,panel){
+    const a=c.g.anchor,step=next(a,c.command);
+    // No length asked for: the boat lets out five times the depth and stops.
+    if(step==='slip'){panel.order('rode',null);panel.order('anchor',true);panel.order('pilot',null);}
+    else if(step==='stop'){panel.order('rode',Math.max(1,a.rode));panel.order('anchor',true);}
+    else{panel.order('rode',null);panel.order('anchor',null);}
+    return step;
+  }
+  // What stands beside the button: metres out, depth and scope.
+  const comma=x=>x.toFixed(1).replace('.',',');
+  function figures(a){
+    const out=a.stage!=='stowed';
+    return {rode:out?Math.round(a.rode)+' m':'–',depth:Math.max(0,a.depth).toFixed(a.depth<9.95?1:0).replace('.',',')+' m',scope:out&&a.scope?comma(a.scope)+' ×':'–',
+      grade:!out||!a.scope?'':a.scope<3?'short':a.scope<4.95?'near':'good'};
+  }
+  const GRADE={short:'For lidt line',near:'Lidt mere line',good:'Godt med line','':''};
+  // Which of the two looks is tried out: ?anker=a is the card, ?anker=b the strip.
+  const look=new URLSearchParams(global.location?.search||'').get('anker')==='b'?'b':'a';
+
+  // Look B: one strip just above the bar, with the button on it.
+  class Strip{
+    constructor(act){
+      const make=(tag,name,text)=>{const e=document.createElement(tag);if(name)e.className=name;if(text)e.textContent=text;return e;};
+      const root=this.root=make('div','anchor-strip');root.hidden=true;root.setAttribute('role','group');root.setAttribute('aria-label','Anker');
+      const cell=label=>{const b=make('b');const span=make('span');span.append(make('small','',label),b);root.append(span);return b;};
+      this.rode=cell('Line ude');this.depth=cell('Dybde');this.scope=cell('Forhold');
+      this.say=make('span','anchor-say');root.append(this.say);
+      this.button=make('button','anchor-go');this.button.type='button';this.button.onclick=act;root.append(this.button);
+      (document.getElementById('hud')||document.body).append(root);
+    }
+    update(a,order){
+      const shown=a.stage!=='stowed'||!!order.anchor;
+      if(this.root.hidden===shown)this.root.hidden=!shown;
+      if(!shown)return;
+      const f=figures(a),set=(e,t)=>{if(e.textContent!==t)e.textContent=t;},step=next(a,order);
+      set(this.rode,f.rode);set(this.depth,f.depth);set(this.scope,f.scope);this.scope.parentNode.dataset.grade=f.grade;
+      set(this.say,word(a));this.say.dataset.tone=tone(a);
+      set(this.button,LABEL[step]);this.button.dataset.step=step;
+      // Over the dials, wherever they stand on this screen.
+      // With the dock narrow the slim one stands in its place.
+      const bar=['#sailingDock','.slim-dock'].map(q=>document.querySelector(q)?.getBoundingClientRect()).find(r=>r&&r.height);
+      const low=(bar?Math.max(8,innerHeight-bar.top+8):76)+'px';if(this.root.style.bottom!==low)this.root.style.bottom=low;
+    }
+    remove(){this.root.remove();}
+  }
+
   // What to do about it, under the picture.
   function advice(a,engine){
     if(a.stage==='slack')return engine?'Båden driver bagud, til linen strammer. Bak lidt, så går det hurtigere.':'Båden driver bagud, til linen strammer.';
-    if(a.stage==='dragging')return 'Giv mere line, så trækket bliver fladere.';
+    if(a.stage==='paying')return a.scope<4.95?'Linen stopper selv ved 5 gange dybden.':'Der er line nok.';
+    if(a.stage==='dragging')return 'Slip mere line, så trækket bliver fladere.';
     if(a.stage==='digging')return 'Det glider lidt, mens det graver sig ned.';
     if(a.stage==='holding')return a.capacity>0?'Bruger '+Math.min(999,Math.round(100*a.load/a.capacity))+' % af holdekraften i '+(a.bottomName||'bunden')+'.':'';
     return '';
@@ -43,11 +102,11 @@
       this.stage=now;
       const once=(name,text,seconds)=>{if(!this.told.has(name)){this.told.add(name);this.say(text,seconds);}};
       if(now==='falling'){this.told.clear();this.say('Ankeret falder.',3);}
-      else if(now==='paying'&&before==='falling')this.say('Ankeret er på bunden. Linen løber ud.',3);
+      else if(now==='paying'&&before==='falling')this.say('Ankeret er på bunden. Linen stopper selv ved 5 gange dybden.',4);
       else if(now==='slack')once('slack','Linen er ude, men slæk. '+(engine?'Bak lidt, så strammer den.':'Den strammer, når båden driver bagud.'),4);
       else if(now==='digging')once('digging','Linen strammer. Ankeret bider.',3);
       else if(now==='holding'){if(this.told.has('dragging')){this.told.delete('dragging');this.say('Ankeret holder igen.',4);}else once('holding','Linen er stram. Ankeret holder.',4);}
-      else if(now==='dragging')once('dragging','Ankeret drager! Giv mere line.',5);
+      else if(now==='dragging')once('dragging','Ankeret drager! Slip mere line.',5);
       else if(now==='hauling'&&before!=='breaking'){this.told.delete('loose');this.say('Båden hales op til ankeret.',3);}
       else if(now==='lifting')once('loose','Ankeret er løs af bunden.',3);
       else if(now==='stowed'&&before==='lifting')this.say('Ankeret er oppe.',3);
@@ -110,5 +169,5 @@
       set(this.length,'x',clamp(LEFT+X*k*.5,90,W-60).toFixed(1));set(this.length,'y',String(H-5));
     }
   }
-  global.TackAnchor={STAGES,word,sentence,tone,advice,Watch,Picture};
+  global.TackAnchor={STAGES,LABEL,GRADE,look,next,press,figures,Strip,word,sentence,tone,advice,Watch,Picture};
 })(globalThis);

@@ -12,7 +12,7 @@
   const garmentMeshes=new Map();
 
   class CrewRig {
-    constructor(T, material, seated) {
+    constructor(T, material, seated, plain) {
       this.T=T;
       this.down=new T.Vector3(0,-1,0);
       this.direction=new T.Vector3();
@@ -24,8 +24,9 @@
       this.chain=[];
       this.bones=[this.root,this.upperBody];
       const vertices=[], colors=[], indices=[], skinIndices=[], weights=[],uv=[];
-      const sides=12,stride=sides+1;
-      const cached=garmentMeshes.get(seated);
+      // A plain figure, one of many aboard, has coarser limbs. A number sets them.
+      const sides=typeof plain==='number'?plain:plain?8:12,stride=sides+1,shape=`${!!seated} ${sides}`;
+      const cached=garmentMeshes.get(shape);
 
       for(const limb of limbs)for(const side of [0,1]){
         const leg=limb.start==='hips';
@@ -83,7 +84,7 @@
         geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
         geometry.setIndex(indices);geometry.computeVertexNormals();
         geometry.userData.sharedGraphics=true;
-        garmentMeshes.set(seated,geometry);
+        garmentMeshes.set(shape,geometry);
       }
       this.mesh=new T.SkinnedMesh(geometry,material);
       this.mesh.name='FRI VIND · rigget sejldragt';

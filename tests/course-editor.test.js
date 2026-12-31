@@ -89,11 +89,13 @@ test('a blank chart lets the player place both lines and a mark after choosing w
  const map=page.locator('#editorMap');
  const place=(x,y)=>map.evaluate((canvas,{x,y})=>{
   const rect=canvas.getBoundingClientRect(),bounds=SailingWorld.bounds;
-  const point=ArchipelagoData.fromMetric(x,y);
+  // The chart draws to the true scale: the clicks go where it puts the places.
+  const at=(px,py)=>ArchipelagoData.chartPoint(px,py),world=ArchipelagoData.fromMetric(x,y),point=at(world.x,world.y);
+  const low=at(bounds.minX,bounds.minY),high=at(bounds.maxX,bounds.maxY);
   const w=Math.round(rect.width),h=Math.round(rect.height);
-  const scale=Math.min((w-50)/(bounds.maxX-bounds.minX),(h-91)/(bounds.maxY-bounds.minY));
-  const at={x:w/2+(point.x-(bounds.minX+bounds.maxX)/2)*scale,y:(h+7)/2-(point.y-(bounds.minY+bounds.maxY)/2)*scale};
-  return {x:at.x*rect.width/w,y:at.y*rect.height/h};
+  const scale=Math.min((w-50)/(high.x-low.x),(h-91)/(high.y-low.y));
+  const screen={x:w/2+(point.x-(low.x+high.x)/2)*scale,y:(h+7)/2-(point.y-(low.y+high.y)/2)*scale};
+  return {x:screen.x*rect.width/w,y:screen.y*rect.height/h};
  },{x,y}).then(position=>map.click({position,timeout:4000}));
  await expect(page.locator('#editorPoint')).toHaveValue('start-a');
  await place(-650,-885);
