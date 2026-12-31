@@ -315,8 +315,12 @@ function hud(s,world){
   rotor,engineRpm,manifold,starting:s.engineOn&&start<.12,clutch:s.engineOn&&start<1,onGround:s.onGround,
   load:s.load,engine:s.engineOn,collective:s.collective,vrs:s.vrs,groundEffect:s.groundEffect,crashed:s.crashed,overWater:world.ground?.(s.x,s.y)==null,
   // For the panel: the skids over the sea's mean level (the altimeter), the
-  // skids over what is under her (the radar height), the speed over the ground,
+  // skids over what is under her (the radar height), the speed through the air and over the ground,
   // fuel and oil.
+  // The airspeed is her way through the air, the wind taken off: hovering in
+  // a breeze the needle stands on the wind, flying downwind it reads less than
+  // the ground speed.
+  airspeed:(()=>{const w=world.wind?.(s.x,s.y,s.time)||[0,0];return Math.hypot(s.vx-w[0],s.vy-w[1]);})(),
   altitude:s.z+c.skids[0][2],agl:Math.max(0,s.z+c.skids[0][2]-under),groundSpeed:Math.hypot(s.vx,s.vy),
   fuel:s.fuel,fuelFlow:s.fuelFlow||0,oilTemp:s.oilTemp,oilPressure:s.oilPressure||0};
 }
