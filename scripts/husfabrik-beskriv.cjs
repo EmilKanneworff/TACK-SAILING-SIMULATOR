@@ -36,12 +36,26 @@ function check(r){
  }
  return made;
 }
+// A footprint that is all but a circle with many corners, sides alike, is a
+// round or octagonal house: eight walls, whatever the reader said of its boxes.
+function round(ring){
+ const each=ring.map((p,i)=>[p,ring[(i+1)%ring.length]]);
+ const area=Math.abs(each.reduce((s,[p,q])=>s+(p[0]-ring[0][0])*(q[1]-ring[0][1])-(q[0]-ring[0][0])*(p[1]-ring[0][1]),0))/2;
+ const around=each.reduce((s,[p,q])=>s+Math.hypot(q[0]-p[0],q[1]-p[1]),0);
+ return ring.length>=7&&4*Math.PI*area/around**2>.84;
+}
+function outlines(){
+ const dir=path.join(DIR,'..');
+ return new Map(fs.readdirSync(dir).filter(f=>f.endsWith('.json')&&f!=='beskyttet.json').flatMap(f=>(JSON.parse(fs.readFileSync(path.join(dir,f))).huse||[]).map(h=>[h.id,h.omrids.v])));
+}
 function asset(records){
- const out={};
- for(const r of records){check(r);out[r.s]=Object.fromEntries(Object.entries(r).filter(([k])=>!ABOUT.includes(k)));}
+ const out={},rings=outlines();
+ for(let r of records){
+  if(rings.has(r.i)&&r.f.length===1&&round(rings.get(r.i)))r={...r,f:[{kanter:8,...r.f[0]}]};
+  check(r);out[r.s]=Object.fromEntries(Object.entries(r).filter(([k])=>!ABOUT.includes(k)));}
  return out;
 }
-module.exports={all,check,asset};
+module.exports={all,check,asset,round};
 if(require.main===module){
  const out=asset(all());
  fs.writeFileSync(path.join(root,'assets/house-details.js'),`/* Husfabrik: what each described house looks like, house by house, in the short form.

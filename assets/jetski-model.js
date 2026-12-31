@@ -582,4 +582,5 @@
     scene.laserHullSurfaces.push(paint);scene.craft.loose=null;return {vane:false,vaneAt:[1,.40,0],vaneSize:.01};
   }
   global.TackJetski={build,update,fittings,HELM};
+  Object.assign(global.TackBoatViews??={},{jetski:global.TackJetski});
 })(globalThis);
