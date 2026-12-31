@@ -4469,6 +4469,16 @@ class SailingScene {
   }
   // The foot that gives the filled, curved cloth the sail's own area.
   clearOfMain(positions,s,m){
+    // Where the main is drawn as cloth, the other sail keeps to leeward of that very cloth.
+    const net=this.clothView(false);
+    if(net){
+      const lee=Math.sign(s.boom);
+      for(let k=0;k<positions.count;k++){
+        const x=positions.getX(k),y=positions.getY(k),z=positions.getZ(k),move=global.SailingCloth.beside(net,x,y,z,lee,.2);
+        if(move)positions.setXYZ(k,x+move.x,y,z+move.z);
+      }
+      return;
+    }
     const sg=Math.sign(s.boom),low=m.boomY??m.deckY+.8,high=this.rig.mastTop,twist=Math.abs(s.rig?.twist??m.baseTwist??.1),foot=m.sailFoot??m.boomLength;
     for(let k=0;k<positions.count;k++){
       const x=positions.getX(k),y=positions.getY(k),z=positions.getZ(k);
@@ -6986,7 +6996,7 @@ function applyLaterOrders(){
 }
 function resetGearControls(order={}){for(const key of Object.keys(gearCommand))delete gearCommand[key];Object.assign(gearCommand,order);gear?.layout?.close();engineLever?.reset();}
 const emptyRigCommand=()=>({reef:0,headsail:0,mainDown:false,jibDown:false});
-let trimSail='main',nextTrimSail=null,rigCommand=emptyRigCommand(),lastNetworkCorrection=null;
+let trimSail='main',nextTrimSail=null,rigCommand=emptyRigCommand(),jibHeld=false,lastNetworkCorrection=null;
 const keys=new Set(),pendingTaps=new Set();
 const cameraName=()=>lookBack&&canLookBack()?'Bagud':cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA&&world?.ferry?.wingName?.()||bridge?.cameraName(cameraMode)||CAMERAS[cameraMode];
 // U walks from the wheelhouse out on a bridge wing: port, starboard, in again.
@@ -7089,7 +7099,7 @@ function setPause(value,reason='Pause',source='user'){
   syncPause();
 }
 function resetRigControls(){
-  trimSail='main';nextTrimSail=null;rigCommand=emptyRigCommand();resetGearControls();
+  trimSail='main';nextTrimSail=null;rigCommand=emptyRigCommand();jibHeld=false;resetGearControls();
   $('reefSetting').value='0';$('headsailSetting').value='0';
 }
 function releaseRigControls(){
@@ -8327,6 +8337,16 @@ function createGearPanel(){
     sheet:type=>{const line=trimLineOf(type),applied=appliedTrimLine(line);return {can:canTrimSail(type)&&!R.active(state)&&!state.capsized,chosen:type===trimSail,value:line==='extra'?applied:P.trimFromSheet(applied,P.configFor(state))};}});
   return panel;
 }
+// The crew rolls the jib in and out as the other headsails come and go.
+function oneHeadsail(){
+  const model=P.configFor(state);
+  if(!model.extraSails||!model.jibArea||state.capsized||R.active(state))return;
+  const next=B.headsailRule({down:!!rigCommand.jibDown,held:jibHeld},state.spinnaker?.hoist??0,spinCommand);
+  rigCommand.jibDown=next.down;jibHeld=next.held;
+  if(!next.change)return;
+  const extra=B.cruiserSails[state.spinnaker?.type??spinType].name;
+  toast(next.change==='in'?'Fokken rulles ind, mens '+extra+' står':'Fokken rulles ud igen',next.change==='in'?4:3);
+}
 // Under engine the sails come down, and the ones that stood go up again after.
 function createEngineLever(){
   // A boat with no jib has none to take down.
@@ -8337,9 +8357,10 @@ function createEngineLever(){
     command:()=>isFerry()?null:globalThis.TackGear.command.engine??null,
     set:v=>gear.setEngine(v),thrust:v=>gear.setBow(v),stop:()=>gear.stopEngine(),lowering:()=>!down(),oars:()=>!!P.configFor(state).oars,
     lowerSails(){
-      const model=P.configFor(state),stood={main:!rigCommand.mainDown&&!model.rigidWing,jib:!!model.jibArea&&!rigCommand.jibDown,extra:spinCommand?spinType:null};
+      const model=P.configFor(state),stood={main:!rigCommand.mainDown&&!model.rigidWing,jib:!!model.jibArea&&(!rigCommand.jibDown||jibHeld),extra:spinCommand?spinType:null};
       if(!down())toast(model.oars?'Sejlet tages ned, og årerne lægges ud':'Motoren starter, og sejlene tages ned',4);
       if(stood.jib)rigCommand.jibDown=true;
+      jibHeld=false;
       spinCommand=false;nextTrimSail=null;for(const name of ['heaveTo','release','preventer'])globalThis.TackGear.order(name,null);
       // Under engine they sit inside, and the bow thruster has Q and E.
       const {pose,foreAft}=selectedCrew();if(!model.oars){engineCrew={pose,foreAft};requestCrew({pose:1,foreAft:0});}
@@ -8360,6 +8381,7 @@ function createEngineLever(){
 const helmStays=()=>personal.helmLock&&!bridge?.springs;
 function input(){
   const difficulty=env.difficulty;
+  oneHeadsail();
   const power=Number(haulPressed())-Number(easePressed()),underEngine=engineLever.step(state.capsized||R.active(state)?0:power,Sim.fixedDt,state);
   if(R.active(state)||state.capsized)heldHelm.centre();
   gear?.hands(steeringInput(),!underEngine&&(haulPressed()||easePressed()||sheetPointer!==null));
@@ -8790,8 +8812,13 @@ function toggleSail(type){
   if(B.cruiserSails[type]){
     if(!work.ordered)delete rigCommand.extraSheet;
     spinCommand=!work.ordered;spinType=type;
+  }else if(type==='jib'&&!work.ordered&&model.extraSails&&(spinCommand||state.spinnaker?.hoist>.001)){
+    // Asked for again while another headsail is up: that one comes down first.
+    spinCommand=false;jibHeld=true;
+    if(globalThis.TackGear?.command.furl>.995)globalThis.TackGear.order('furl',null);
+    toast(B.cruiserSails[state.spinnaker?.type??spinType].name+' tages ned, og så rulles fokken ud',4);
   }else{
-    rigCommand[type+'Down']=work.ordered;
+    rigCommand[type+'Down']=work.ordered;if(type==='jib')jibHeld=false;
     if(type==='jib'&&!work.ordered&&globalThis.TackGear?.command.furl>.995)globalThis.TackGear.order('furl',null);
   }
   // The sheet stays with the sail the sailor holds. The crew tends a new sail
