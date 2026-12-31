@@ -117,6 +117,11 @@ uden frit vand. Ser en havn alligevel forkert ud, så sæt `shoreParts:false` p�
 Koden: `TackShoreParts` nederst i `assets/harbour-close.js`. Læg nye småting i `layout` og tegn dem som en af de
 fem samlede meshes. Test: `tests/shore-parts.test.js`.
 
+Det, som kun ét sted har, står som data i `SHORE` i `assets/harbour-close.js`
+(eller `port.shore`): `boats`, `lots` (bart sand med tømmer), `beaches`
+(to punkter: ral, tang, joller, skure, flag) og `promenades` (to punkter: pæle
+og gule pullerter). Strand og promenade finder selv vandkanten.
+
 ## Sådan får et område veje
 
 `assets/roads.js` lægger alle byers veje, fortov, kantsten og parkeringspladser i husenes mesh
