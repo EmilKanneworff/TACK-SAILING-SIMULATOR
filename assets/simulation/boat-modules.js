@@ -4,4 +4,4 @@
 (function(names){
  if(typeof module!=='undefined'&&module.exports)module.exports=names;
  else globalThis.TackBoatModules=names;
-})(['boat-cards','wakes','powerboat-lines','minijet','speedboat','sportsfisker','racerkat','wakeboard','optimist','skiff','longship','folkboat','hobie16','tolvmeter']);
+})(['boat-cards','wakes','rotor-wash','powerboat-lines','minijet','speedboat','sportsfisker','racerkat','wakeboard','optimist','skiff','longship','folkboat','hobie16','tolvmeter']);

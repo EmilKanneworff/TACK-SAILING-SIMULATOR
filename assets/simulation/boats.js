@@ -478,6 +478,8 @@
  // The same boat with fuel, gear and people for the published speed test.
  CONFIGS.rib.loads={full:powerboat('full')};
  CONFIGS.windsurfer.loads={};
+// Air tubes, drawn on her likeness where she lies asleep (sleepers.js).
+CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
  for(const [area] of root.PowerboatLines.SAILS)for(const foil of [false,true])if(area!==8||foil)CONFIGS.windsurfer.loads[(foil?'foil':'fin')+area]=windsurfer(area,foil);
  // Scale the explicit wing outline once to its stated projected area. Physics
  // and the two-element render mesh use this exact, inspectable table.
@@ -493,7 +495,16 @@
   for(const m of add)addPointInertia(inertia,m,m.mass);
   return own[steps]={...c,water:extra,mass:c.mass+extra,hullRigMass:c.hullRigMass+extra,massPoints:[...c.massPoints,...add],originInertia:inertia,rollInertia:inertia.roll,pitchInertia:inertia.pitch,yawInertia:inertia.yaw};
  }
- function get(id){let guests;if(id&&typeof id==='object'){if(id.hullSections)return id;guests=id.guests&&root.TackGuests.aboard(id);id=id.boatId||id.id;}const c=CONFIGS[id]||CONFIGS.laser;return guests?root.TackGuests.load(c,guests):c;}
+ function get(id){let guests,state;if(id&&typeof id==='object'){if(id.hullSections)return id;state=id;guests=id.guests&&root.TackGuests.aboard(id);id=id.boatId||id.id;}const c=CONFIGS[id]||CONFIGS.laser;const laden=guests?root.TackGuests.load(c,guests):c;return state?.ashore?ashore(laden):laden;}
+ // The boat without the one at the helm, who is walking about on land: never
+ // quite nothing is left, so that sums over the crew still work.
+ const lightened=new WeakMap();
+ function ashore(c){
+  if(c.ashore)return c;
+  let v=lightened.get(c);
+  if(!v){const helm=Math.max(0,Math.min(80,c.crewMass-(c.sail?.rig||0)-.5));v={...c,ashore:true,crewMass:c.crewMass-helm,mass:c.mass-helm};lightened.set(c,v);}
+  return v;
+ }
  // One column of a measured hull at x, from the even rows of its fair table.
  function lineAt(p,x,column){
   const a=p.lines,last=a.length-1,at=clamp((x-a[0][0])/(a[last][0]-a[0][0]),0,1)*last,i=Math.min(last-1,Math.floor(at));
@@ -896,6 +907,12 @@
   return {pelvis,chest,head,hips,knees,feet,shoulders,elbows,hands,cg,segments,lean:0,degree:1,side:1};
  }
  function crewPoseAt(s,advanceDuck){
+  const pose=crewAboard(s,advanceDuck);if(!s.ashore)return pose;
+  // Those left aboard weigh what they did; the helm's share is gone.
+  const own=get(s.boatId),share=ashore(own).crewMass/own.crewMass;
+  return {...pose,segments:pose.segments.map(v=>({mass:v.mass*share,p:v.p}))};
+ }
+ function crewAboard(s,advanceDuck){
   // A rider sits astride and has a body of its own.
   const p=get(s.boatId);if(p.helmSeat)return seated(p);if(p.rider&&root.SailingJet)return root.SailingJet.body(s,p);if(p.sailboard&&root.SailingBoard)return root.SailingBoard.body(s,p);
   return crewPose(s.boatId,s.crewPoseBlend??s.crewPose??1,s.crewSideBlend??s.crewSide??-1,s.crewSwim||0,0,false,s,advanceDuck);
@@ -976,6 +993,6 @@
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45,folkboat:42,'12metre':40}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={ballasted,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia};
+ root.SailingBoats={ballasted,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia,ashore};
 
 });

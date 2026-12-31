@@ -364,13 +364,14 @@
  // A house with a description of its own (house-details.js). From afar it is
  // the same walls, roof and openings without the small things, so that little
  // changes when the close one takes its place; `list` notes how. On Low, which
- // never shows the close one, it stays the cheap simple house (`lean`).
+ // never shows the close one, it stays the cheap simple house (`lean`), and so
+ // do the slight ones until the player is near.
  function described(T,solid,extra,house,heightAt,cx,cy,town,list,lean){
   const [id,,,eaves,angle,...parts]=house,record=g.HouseDetails?.[id];
   if(!record||!g.TackHouseParts){building(solid,extra,house,heightAt,cx,cy,town);return;}
   const own=g.TackHouseParts.unpack(record),from=solid.mark(),boxes=Array.from({length:parts.length/4},(_,k)=>[cx+parts[k*4],cy+parts[k*4+1],parts[k*4+2],parts[k*4+3]]);
   const draw=(out,far)=>g.TackHouseParts.house(out,CELL,own,boxes,angle,{eaves:eaves/10,ridge:g.HouseFactory?.[id]?.ridge,level:(x,y,w,d)=>level(heightAt,0,0,x,y,w,d,angle),far});
-  if(lean){
+  if(lean||g.TackHouseParts.slight(record,parts)){
    const openings=notes?.openings.length,roofs=notes?.roofs.length;
    building(solid,{face(){},spar(){},box(){},moor(){}},house,heightAt,cx,cy,town);
    // The close detail along the quays must not frame windows that are replaced.
@@ -802,6 +803,9 @@
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGround;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGround=vec3(position.x,position.z,0.);').replace('#include <project_vertex>','#include <project_vertex>\nvGround.z=-mvPosition.z;');
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGround;uniform sampler2D grain;').replace('#include <map_fragment>','#include <map_fragment>\nfloat close=1.-smoothstep(25.,110.,vGround.z);if(close>0.){vec3 fine=texture2D(grain,vGround.xy/3.1).rgb*texture2D(grain,vGround.yx/2.3).rgb;diffuseColor.rgb*=mix(vec3(1.),fine*1.06,close*.6);}');
   };
+  // Where the landscape's own ground lies at the same height, the harbour's
+  // picture is the one seen (`port.over`).
+  if(port.over)Object.assign(material,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
   const mesh=new T.Mesh(geometry,material);
   mesh.name='Havneplads';mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;return mesh;
  }
@@ -925,12 +929,15 @@
   // Small parts of the houses are recorded now and written later.
   const later={face:(...a)=>near(o=>o.face(...a)),spar:(...a)=>near(o=>o.spar(...a)),box:(...a)=>near(o=>o.box(...a)),moor:(...a)=>near(o=>o.moor(...a))};
   const drawnClose=notes={openings:[],roofs:[],hulls:[]},details=[];
+  // A roughly read house keeps the plain one in the harbour's solid at every
+  // level, so that it costs triangles only close by, where its own takes over.
+  const plainly=b=>detail===0||!!g.HouseDetails?.[b[0]]?.k;
   for(const b of port.buildings){
    if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
    else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
-   else described(T,solid,later,b,heightAt,cx,cy,town,details,detail===0);
+   else described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   }
-  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,detail===0);
+  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   // A castle's walls, grass banks and moats, each along its line at its height above the sea.
   for(const [kind,top,...line] of port.ramparts||[]){
    const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
@@ -1081,7 +1088,7 @@
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
    for(const [i,b] of port.boats.entries()){
     const at=[cx+b[0],-(cy+b[1]),b[3]];out.moor(at);later.moor(at);
-    boat(out,later,cx,cy,b,i+port.radius);
+    if(b[5])sleeper(out,cx,cy,b,i+port.radius);else boat(out,later,cx,cy,b,i+port.radius);
     out.moor(null);later.moor(null);
    }
    for(const [i,b] of (F.ashore||[]).entries())stands(cx+b[0],cy+b[1],b[2]*PI/180,b[3]/2,b[3]*.16),boat(out,later,cx,cy,b,i+3.5,heightAt(cx+b[0],cy+b[1])+.95);
@@ -1096,6 +1103,7 @@
   const close=()=>{
    const nothing={face(){},skin(){},box(){},spar(){},solid(){},moor(){}};
    const boats=port.boats.map((b,i)=>{
+    if(b[5])return null;
     const hulls=[];notes={openings:[],roofs:[],hulls};boat(nothing,nothing,cx,cy,b,i+port.radius);notes=null;
     return hulls[0]&&{...hulls[0],kind:b[4],seed:i+port.radius,moored:[cx+b[0],-(cy+b[1]),b[3]]};
    }).filter(Boolean);
@@ -1108,19 +1116,14 @@
   };
   return {parts,middle,small,streets,trees,close,details,solid:parts[1]};
  }
- // The streets, hedges and garden trees round a village, in the same mesh as
+ // The jetties, hedges and garden trees round a village, in the same mesh as
  // its houses so that they cost no more draw calls.
- function grounds(out,{roads=[],hedges=[],trees=[],piers=[]},heightAt){
+ function grounds(out,{hedges=[],trees=[],piers=[]},heightAt){
   // Plank jetties on posts.
   for(const [ax,ay,bx,by] of piers){
    const length=Math.hypot(bx-ax,by-ay),angle=Math.atan2(by-ay,bx-ax),u=(bx-ax)/length,v=(by-ay)/length;
    out.box((ax+bx)/2,.55,-(ay+by)/2,length,.14,1.7,angle,'#8b8172',CELL.concrete,true);
    for(let t=2;t<=length;t+=3.5)for(const side of [-.7,.7])out.box(ax+u*t-v*side,-2,-(ay+v*t+u*side),.2,2.95,.2,angle,'#5f564a');
-  }
-  for(const [width,gravel,...line] of roads)for(let k=2;k<line.length;k+=2){
-   const [ax,ay,bx,by]=line.slice(k-2,k+2),length=Math.hypot(bx-ax,by-ay)||1,nx=(ay-by)/length*width/2,ny=(bx-ax)/length*width/2;
-   const at=(x,y)=>[x,heightAt(x,y)+(gravel?.1:.16),-y];
-   out.face([at(ax-nx,ay-ny),at(bx-nx,by-ny),at(bx+nx,by+ny),at(ax+nx,ay+ny)],gravel?'#978b70':'#5f605e',CELL.concrete);
   }
   for(const line of hedges)for(let k=2;k<line.length;k+=2){
    const [ax,ay,bx,by]=line.slice(k-2,k+2),x=(ax+bx)/2,y=(ay+by)/2;
@@ -1145,10 +1148,28 @@
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
   const details=[];
   for(const house of town.houses)if(far)building(solid,later,house,heightAt,0,0,false,far);else described(T,solid,later,house,heightAt,0,0,false,details,lean);
-  grounds(solid,town,heightAt);
+  // The streets and parking places, and the hedges and trees off them.
+  const laid=g.TackRoads.of(town);
+  g.TackRoads.lay(T,solid,laid,town.houses,heightAt,lean||!!far);
+  grounds(solid,g.TackRoads.clear(town,laid),heightAt);
   const small=()=>{const out=writer(T);for(const make of fittings)make(out);fittings.length=0;return out.mesh(shared,'Kviste og gavle i '+town.id);};
   return {solid:solid.mesh(shared,'Huse i '+town.id),small,details};
  }
- g.TackHarbourModel={wet,build,village,FURNITURE,
+ // A boat of the game asleep (sleepers.js), in the same mesh as the others.
+ function sleeper(out,cx,cy,[x,y,bearing,,,id],seed){
+  const a=bearing*PI/180,c=Math.cos(a),s=Math.sin(a);
+  g.TackSleepers.draw(out,(u,v,h)=>[cx+x+u*c-v*s,h,-(cy+y+u*s+v*c)],id,seed);
+ }
+ // The sleepers of a harbour that has no mesh of its own, as one.
+ function sleeping(T,port){
+  if(!(port.boats||[]).some(b=>b[5]))return null;
+  shared||=atlasMaterial(T);
+  const out=writer(T),{cx=0,cy=0}=port;
+  for(const [i,b] of port.boats.entries())if(b[5]){
+   out.moor([cx+b[0],-(cy+b[1]),b[3]]);sleeper(out,cx,cy,b,i+1);out.moor(null);
+  }
+  return out.mesh(shared,'Sovende både');
+ }
+ g.TackHarbourModel={wet,build,village,sleeping,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);

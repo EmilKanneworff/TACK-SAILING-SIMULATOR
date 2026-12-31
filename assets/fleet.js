@@ -130,7 +130,7 @@ class Fleet {
   // the tiller a little in every step. Sixty messages a second of that queue up
   // at a busy server, and the helm then arrives there seconds late.
   const changed=!old||old.crewInput?.order!==control.crewInput?.order||old.crewInput?.epoch!==control.crewInput?.epoch||
-   ['steerDigital','trimKey','crewPose','crew','spinnaker','downwindType','guests'].some(key=>old[key]!==control[key])||
+   ['steerDigital','trimKey','crewPose','crew','spinnaker','downwindType','guests','ashore'].some(key=>old[key]!==control[key])||
    ['steer','sheetTarget'].some(key=>old[key]!==control[key]&&!(Math.abs(old[key]-control[key])<.2&&old[key]*control[key]>0));
   if(changed||now-this.lastInput>=50){
    this.lastInput=now;

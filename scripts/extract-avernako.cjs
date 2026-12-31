@@ -2,8 +2,8 @@
 // node scripts/extract-avernako.cjs avernako-osm.json
 // The marina of Avernakø in full size, as Faaborg's harbours are drawn: moles,
 // pontoons and berths from OpenStreetMap, the houses round them placed by hand
-// after oblique photographs. The ferry pier, its berth and whatever else the
-// chart holds for the harbour are kept. Run it again after extract-harbours.cjs.
+// after GeoDanmark's footprints and the vertical photograph of 2025. The ferry
+// pier, its berth and whatever else the chart holds for the harbour are kept. Run it again after extract-harbours.cjs.
 // Overpass query: way[building], way[man_made] and node["seamark:type"] in
 // 55.000,10.230,55.055,10.340 with "out body geom".
 const fs=require('node:fs'),path=require('node:path');
@@ -17,7 +17,7 @@ const metric=p=>[(p.lon-10.2402)*63703.5624,(p.lat-55.09265)*111325];
 // there a metre of the harbour is a metre in the game.
 const AT=[191.4,-1473.8],FROM=[765.8,-5895.3];
 const game=([x,y])=>[AT[0]+x-FROM[0],AT[1]+y-FROM[1]];
-const CENTRE=[215,-1495],RADIUS=105;
+const CENTRE=[215,-1495],RADIUS=150;
 const local=([x,y])=>[round(x-CENTRE[0]),round(y-CENTRE[1])];
 const way=id=>elements.find(e=>e.type==='way'&&e.id===id).geometry.map(metric).map(game);
 const segment=([x,y],[a,b],[u,v])=>{const dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));return [Math.hypot(x-a-t*dx,y-b-t*dy),a+t*dx,b+t*dy];};
@@ -57,17 +57,17 @@ port.piles=piles.map(local);
 const house=(id,wall,roof,eaves,angle,...parts)=>[id,wall,roof,eaves,angle,...parts.flatMap(([x,y,w,d])=>[...local([x,y]),w,d])];
 port.buildings=[
  // The red house with two tiled gables, and the café with its solar panels.
- house(93978018,5,0,27,-1.06,[185.5,-1494,9.5,5.6],[190.4,-1496.7,9.5,5.6]),
- house(93978412,5,5,29,-.68,[200,-1510.5,11.7,6.4],[204,-1505,5.5,4.6]),
- // Sheds along the west side of the road from the ramp.
- house(93978263,5,0,24,-1.06,[160.5,-1484,5.7,3.9]),
- house(448846329,5,5,23,-1.01,[159,-1493.5,8.9,5.2]),
- house(448846332,5,5,22,-1.01,[164.5,-1501,4.8,3]),
+ house(93978018,5,0,27,-1.06,[129.8,-1497.5,9.5,5.6],[134.7,-1500.2,9.5,5.6]),
+ house(93978412,5,5,29,-.68,[143,-1514.6,11.7,6.4],[147,-1509.1,5.5,4.6]),
+ // Sheds west of the road from the ramp.
+ house(93978263,5,0,24,-.63,[86.7,-1473.8,5.7,3.9]),
+ house(448846329,5,5,23,-1.02,[89.3,-1483,8.9,5.2]),
+ house(448846332,5,5,22,.51,[94.2,-1490.8,4.8,3]),
  // Three small huts for those sleeping ashore, and the red toilet house.
- house(1558472813,6,5,17,.65,[210,-1509.5,3.6,3.5]),
- house(1558472814,6,5,17,.65,[214.5,-1517,3.6,3.6]),
- house(1558472815,6,5,17,.65,[219,-1525.5,3.6,3.6]),
- house(1558472816,5,5,21,.78,[218,-1509,2.4,1.8])
+ house(1558472813,6,5,17,.65,[186.3,-1508.4,3.6,3.5]),
+ house(1558472814,6,5,17,.65,[191.7,-1516.1,3.6,3.6]),
+ house(1558472815,6,5,17,.65,[199,-1525.8,3.6,3.6]),
+ house(1558472816,5,5,21,.78,[200.8,-1511,2.4,1.8])
 ];
 port.town=[];
 port.houses=[];
@@ -84,9 +84,13 @@ const area=(kind,...p)=>[kind,...p.flatMap(local)];
 // Gravel and sand: the harbour ground, and the beach at the head of the basin.
 port.areas=[
  area(2,[172,-1477],[191,-1474],[205,-1485],[216,-1496],[233,-1512],[247,-1531],[246,-1542],[232,-1536],[214,-1520],[196,-1516],[180,-1500]),
- area(1,[158,-1466],[171,-1469],[176,-1475],[170,-1484],[156,-1478])
+ area(1,[158,-1466],[171,-1469],[176,-1475],[170,-1484],[156,-1478]),
+ // West of the road: the café's yard, the sheds' gravel and the beach.
+ area(2,[170,-1498],[141,-1534],[134,-1528],[117,-1498],[135,-1488]),
+ area(1,[118,-1504],[107,-1506],[78,-1476],[70,-1455],[97,-1451],[105,-1459],[123,-1464],[118,-1487]),
+ area(2,[172,-1483],[149,-1490],[118,-1487],[121,-1477],[150,-1482],[171,-1479])
 ];
-Object.assign(port,{scale:1,cx:CENTRE[0],cy:CENTRE[1],radius:RADIUS,deck:1.25});
+Object.assign(port,{scale:1,cx:CENTRE[0],cy:CENTRE[1],radius:RADIUS,deck:1.25,over:true});
 
 // The two buoys off the entrance and the leading line go round the new moles.
 const BUOYS={1815255317:[383,-1436],865381652:[318,-1352]};

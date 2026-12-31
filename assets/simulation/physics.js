@@ -20,7 +20,7 @@ if(!SEA)throw Error('Havet er ikke indlæst.');
 const PI=Math.PI,DEG=PI/180,EPS=1e-8,CONFIG=B.get('laser');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),wrap360=x=>((x%360)+360)%360;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
-const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;if(c.ballast&&s?.wakeBallast)c=B.ballasted(c,s.wakeBallast/c.ballast.max);const guests=s?.guests&&root.TackGuests.aboard(s);return guests?root.TackGuests.load(c,guests):c;};
+const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;if(c.ballast&&s?.wakeBallast)c=B.ballasted(c,s.wakeBallast/c.ballast.max);const guests=s?.guests&&root.TackGuests.aboard(s);if(guests)c=root.TackGuests.load(c,guests);return s?.ashore?B.ashore(c):c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
 const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:c.azimuth?root.SailingAzimuth:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
@@ -191,17 +191,24 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   }
   const openWind=root.TackFieldSamplers?.wind??root.SailingWind.at;
   // `lee` lists the sails to windward that take some of the wind.
-  const windAt=(x,y,time,env,z)=>{const w=openWind(x,y,time,env,z);return env?.lee?.length?root.SailingCloth.inLee(w,env.lee,x,y,z??2,time):w;};
+  const windAt=(x,y,time,env,z)=>{let w=openWind(x,y,time,env,z);if(env?.lee?.length)w=root.SailingCloth.inLee(w,env.lee,x,y,z??2,time);
+    // A rotor near (rotor-wash.js) blows on everything but the craft that carries it.
+    return washed(env,time)?root.TackRotorWash.wind(w,x,y,z??2,time):w;};
+  const washed=(env,time)=>!env?.noWash&&root.TackRotorWash?.sources.size>0&&root.TackRotorWash.live(time);
+  // The water the hulls have made, with a rotor's on it.
+  const feltWater=(env,time)=>washed(env,time)?root.TackRotorWash.join(env?.hullWater,time):env?.hullWater;
   const injectedWater=root.TackFieldSamplers?.water;
   const seaAt=injectedWater??analyticWaveAt;
   // The sea with the waves and currents of the hulls on it (boat-water.js).
   // `env.hullWater` reads them for one boat, and is absent where there are none.
   const waveAt=(x,y,time,env,depth,...rest)=>{
-    const sea=seaAt(x,y,time,env,depth,...rest),hulls=env?.hullWater?.(x,y);
+    const sea=seaAt(x,y,time,env,depth,...rest),hulls=feltWater(env,time)?.(x,y);
     return hulls?root.SailingBoatWater.add(sea,hulls):sea;
   };
-  const waveHeightAt=(x,y,time,env,depth)=>(injectedWater
-    ?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(env?.hullWater?hullRise(env.hullWater,x,y):0);
+  const waveHeightAt=(x,y,time,env,depth)=>{
+    const hulls=feltWater(env,time);
+    return (injectedWater?injectedWater(x,y,time,env,depth).height:analyticWaveAt(x,y,time,env,0,true))+(hulls?hullRise(hulls,x,y):0);
+  };
   // How much higher the water stands for the hulls' waves.
   function hullRise(hulls,x,y){return hulls.height?hulls.height(x,y):hulls(x,y)?.height??0;}
   function withHulls(water,hulls){
@@ -710,7 +717,7 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   let latest=null;
   function waterForInstant(time,env){
     if(injectedWater)return null;
-    const water=seaForInstant(time,env),hulls=env?.hullWater;
+    const water=seaForInstant(time,env),hulls=feltWater(env,time);
     return hulls?withHulls(water,hulls):water;
   }
   function seaForInstant(time,env){
@@ -1494,7 +1501,10 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  // A sailor in the water or climbing the hull pushes on the sea, not on the
  // boat. Their weight still counts, but their movement gives it no speed.
  const own=configFor(s),adrift=own.sailboard||s.crewSwim>.02&&own.crewSlipAngle;
- const previous=adrift?null:s.massMotion,oldCg=adrift?cg:previous?.cg??s.hydro?.cg??cg;
+ // The helm gone ashore or back aboard moves the centre of mass at once. Nothing
+ // moved across the boat, so it is no movement and no momentum.
+ const switched=!s.massMotion?.ashore!==!s.ashore;
+ const previous=adrift||switched?null:s.massMotion,oldCg=adrift||switched?cg:previous?.cg??s.hydro?.cg??cg;
  const rate={x:(cg.x-oldCg.x)/dt,y:(cg.y-oldCg.y)/dt,z:(cg.z-oldCg.z)/dt};
  const axis=axes(s.theta),oldOffset=bodyOffset(s,oldCg),oldDrift=bodyOffset(s,previous?.rate??{x:0,y:0,z:0});
  const velocity=pointMotion(s,oldOffset,axis);
@@ -1566,7 +1576,7 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  s.vx=endVelocity.x-nextVelocity.x-nextDrift.f*nextAxis.fx-nextDrift.r*nextAxis.rx;
  s.vy=endVelocity.y-nextVelocity.y-nextDrift.f*nextAxis.fy-nextDrift.r*nextAxis.ry;
  s.heaveVelocity=endVelocity.z-nextVelocity.z-nextDrift.up;
- s.massMotion={cg,rate,inertia,internalMomentum:internal};
+ s.massMotion={cg,rate,inertia,internalMomentum:internal,...s.ashore&&{ashore:true}};
 }
 const hullCache=new Map();
 function hullSamples(model){
