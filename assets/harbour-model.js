@@ -107,6 +107,8 @@
        vec2 slope=vec2(east-west,south-north)/(2.*reach)*2.;
        float above=max(transformed.y,0.);
        float fade=smoothstep(8.,20.,within);slope*=fade*${(g.SailingBoatWater?.TUNE.roll??1).toFixed(2)};
+       // A steep short wake tips her no further than a real hull is tipped.
+       float tilt=length(slope);if(tilt>${(g.SailingBoatWater?.MOORED_TILT??.21).toFixed(3)})slope*=${(g.SailingBoatWater?.MOORED_TILT??.21).toFixed(3)}/tilt;
        transformed.y+=(east+west+north+south)*.25*fade+dot(slope,transformed.xz-vec2(moored.x,moored.y))*.5;
        transformed.xz-=slope*above;
       }
