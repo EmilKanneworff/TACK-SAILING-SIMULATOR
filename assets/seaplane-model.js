@@ -3,7 +3,8 @@
  * floats (no maker's name or marks). Everything that does not move is merged
  * into a few meshes (paint, metal, glass); the propeller, flaps, ailerons,
  * elevator, rudder and water rudders are their own and follow the physics.
- * Spray and a wake from the floats are drawn here too.
+ * Spray from the floats is drawn here too; their wake is the game's shared one
+ * (float-wake.js), laid from the wetted lengths the physics reports.
  *
  * Model space: x forward, y up, z to the right (body y is -z), centre of mass at 0. */
 (function(global){
@@ -179,11 +180,11 @@ function build(scene){
  const limb=(m,r)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r*.9,1,8),m);group.add(o);return o;};
  const arms=[1,-1].map(side=>({side,upper:limb(sleeve,.036),fore:limb(sleeve,.03),hand:(()=>{const h=new T.Mesh(new T.SphereGeometry(.03,10,8),skin);group.add(h);return h;})()}));
  group.traverse(o=>{if(o.isMesh&&o!==disc&&o!==tipRing&&o!==glassMesh)o.castShadow=o.receiveShadow=true;});
- const wake=makeWake(scene),sheets=makeSheets(T,group,f);
+ const sheets=makeSheets(T,group,f);
  const sprayFx=makeSpray(scene);
- // Spray and wake lie in the scene, not on the plane: take them away with her.
- group.addEventListener('removed',()=>{for(const o of [sprayFx.points,wake.mesh]){o.parent?.remove(o);o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
- return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,tipRing,yoke,wheel,throttle,arms,wake,spray:sprayFx,shell:shellMesh,inside:insideMesh,glass:glassMesh,sheets};
+ // The spray lies in the scene, not on the plane: take it away with her.
+ group.addEventListener('removed',()=>{for(const o of [sprayFx.points]){o.parent?.remove(o);o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}});
+ return {group,flaps,ailerons,elevator,rudder,waterRudders,prop,bladeMesh,disc,tipRing,yoke,wheel,throttle,arms,spray:sprayFx,shell:shellMesh,inside:insideMesh,glass:glassMesh,sheets};
 }
 
 function update(model,s,dt,mode){
@@ -256,22 +257,6 @@ function laySheet(sheet,f,{x0,length,width,height,waterY,strength,t}){
  p.needsUpdate=true;sheet.mat.uniforms.strength.value=strength;sheet.mesh.visible=strength>.02;
 }
 
-// The floats' wake: two foam strips laid on the water behind them.
-function makeWake(scene){
- const T=scene.T,n=80,pos=new Float32Array(n*2*2*3),alpha=new Float32Array(n*2*2),idx=[];
- for(const f of [0,1])for(let i=0;i<n-1;i++){const a=(f*n+i)*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
- // Each strip has a side 0 and a side 1: foam is thickest down its middle,
- // fades to its edges, and breaks up in patches, as foam does on the water.
- const side=new Float32Array(n*2*2);for(let i=0;i<side.length;i++)side[i]=i%2;
- const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('alpha',new T.BufferAttribute(alpha,1));g.setAttribute('side',new T.BufferAttribute(side,1));g.setIndex(idx);
- const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},
-  vertexShader:'attribute float alpha;attribute float side;varying float a;varying float v;varying vec2 w;void main(){a=alpha;v=side;w=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float a;varying float v;varying vec2 w;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}'+
-   'void main(){float e=1.-pow(abs(v*2.-1.),1.6);float b=n(w*1.7)*.6+n(w*5.3)*.4;float k=a*e*smoothstep(.25,.75,b);if(k<.01)discard;gl_FragColor=vec4(.95,.97,.98,k*.6);}'});
- const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;scene.scene.add(mesh);
- return {mesh,pos,alpha,n,trail:[[],[]],last:0};
-}
-
 function spray(scene,s,world,env,model,boat){
  if(!model)return;
  const A=global.TackAir,sp=model.spray,c=s.card,f=c.floats,dt=1/60;
@@ -328,19 +313,6 @@ function spray(scene,s,world,env,model,boat){
  for(let i=0;i<sp.n;i++){if(sp.life[i]<=0){sp.pos[i*3+1]=-999;continue;}sp.life[i]-=dt;sp.vel[i*3+1]-=9.81*dt;
   for(let k=0;k<3;k++)sp.pos[i*3+k]+=sp.vel[i*3+k]*dt;}
  sp.points.geometry.attributes.position.needsUpdate=true;
- // Wake: a point behind each float's step every few metres while it is wet.
- const wk=model.wake;
- for(const [fi,side] of [[0,1],[1,-1]]){
-  const p=A.pointWorld(s,[f.step-.6,side*f.y,f.keel]),wet=s.wet>0&&p[2]<world.water(p[0],p[1],s.time)+.15,tr=wk.trail[fi],last=tr[tr.length-1];
-  if(!last||Math.hypot(p[0]-last.x,p[1]-last.y)>1.2){tr.push({x:p[0],y:p[1],t:s.time,wet,theta:A.angles(s.q).theta,v:speed});if(tr.length>wk.n)tr.shift();}
-  for(let i=0;i<wk.n;i++){const q=tr[Math.max(0,tr.length-1-i)],k=((fi*wk.n+i)*2);
-   const age=q?s.time-q.t:99,half=q?.35+age*.35:0,nx=q?-Math.sin(q.theta):0,ny=q?Math.cos(q.theta):0,h=q?world.water(q.x,q.y,s.time)+.03:-999;
-   const a=q&&q.wet?clamp(1-age/14,0,1)*clamp(q.v/6,0,1):0;
-   wk.pos[k*3]=q?q.x+nx*half:0;wk.pos[k*3+1]=h;wk.pos[k*3+2]=q?-(q.y+ny*half):0;
-   wk.pos[k*3+3]=q?q.x-nx*half:0;wk.pos[k*3+4]=h;wk.pos[k*3+5]=q?-(q.y-ny*half):0;
-   wk.alpha[k]=a;wk.alpha[k+1]=a;}
- }
- wk.mesh.geometry.attributes.position.needsUpdate=true;wk.mesh.geometry.attributes.alpha.needsUpdate=true;
 }
 
 function readings(h){
