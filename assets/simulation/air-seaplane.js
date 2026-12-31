@@ -312,9 +312,13 @@ function judge(s,world,t){
  if(gn!=null&&nose[2]<gn)return crash(s,'fløj ind i land');
  if(world.obstacles){const hit=world.obstacles(s.x,s.y,s.z,c.span/2);if(hit)return crash(s,hit);}
 }
-function crash(s,why){if(s.crashed)return;s.crashed=why;s.events.push('havari');s.engineOn=false;s.throttle=0;s.airspeed=0;s.stall=false;}
+function crash(s,why){if(s.crashed)return;s.crashed=why;s.events.push('havari');s.engineOn=false;s.throttle=0;s.airspeed=0;s.stall=false;s.phase='havari';
+ s.wreck={speed:Math.hypot(s.vx,s.vy,s.vz),roll:(A.angles(s.q).roll>=0?1:-1)*14*D};}
 function settleWreck(s,world,dt){
- const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),floor=g!=null&&g>water?g+.3:water-.4;
+ // In the water the wreck goes down by the nose with a float under and a wing in; on land she stays as she lies.
+ const water=world.water(s.x,s.y,s.time),g=world.ground?.(s.x,s.y),dry=g!=null&&g>water,floor=dry?g+.3:water-.85;
+ if(!dry){const want=A.Q.fromEuler(A.angles(s.q).theta,-18*D,s.wreck?.roll??14*D),k=Math.min(1,dt*.6);let q=s.q;
+  if(q[0]*want[0]+q[1]*want[1]+q[2]*want[2]+q[3]*want[3]<0)q=q.map(v=>-v);s.q=A.Q.norm(q.map((v,i)=>v+(want[i]-v)*k));}
  s.vx*=.95;s.vy*=.95;s.vz=0;s.w=[0,0,0];s.rpm*=.9;s.airspeed=0;s.alpha=0;s.stall=false;s.spray=0;s.z+=(floor-s.z)*Math.min(1,dt*.8);s.time+=dt;
 }
 

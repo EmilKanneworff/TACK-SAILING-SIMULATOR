@@ -183,6 +183,12 @@ function makeWake(scene){
 function spray(scene,s,world,env,model){
  if(!model)return;
  const A=global.TackAir,sp=model.spray,c=s.card,f=c.floats,dt=1/60;
+ // A crash in the water throws up one big splash, as hard as she hit.
+ if(s.crashed&&!sp.burst&&s.phase==='havari'){sp.burst=true;const hard=Math.min(1,(s.wreck?.speed||10)/30),base=world.water(s.x,s.y,s.time);
+  if(!world.ground?.(s.x,s.y))for(let i=0;i<sp.n*.7;i++){const k=sp.next,a=Math.random()*Math.PI*2,r=Math.random()*3,out=2+Math.random()*6*hard;
+   sp.pos[k*3]=s.x+Math.cos(a)*r;sp.pos[k*3+1]=base+.1;sp.pos[k*3+2]=-(s.y+Math.sin(a)*r);
+   sp.vel[k*3]=Math.cos(a)*out;sp.vel[k*3+1]=3+Math.random()*9*hard;sp.vel[k*3+2]=-Math.sin(a)*out;sp.life[k]=1+Math.random()*1.2;sp.next=(k+1)%sp.n;}}
+ if(!s.crashed)sp.burst=false;
  // New drops where the floats meet the water, more with speed.
  const speed=Math.hypot(s.vx,s.vy);
  sp.acc+=s.spray*(speed>3?140:30)*dt;
