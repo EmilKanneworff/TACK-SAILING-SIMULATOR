@@ -227,6 +227,7 @@
       this.notes=this.items.note(kind);this.line=make('p',{class:'dial-note'},...this.notes.map(()=>make('span')));
       this.root.dataset.rows=list.length>6?2:1;this.root.style.setProperty('--across',list.length>6?Math.ceil(list.length/2):list.length);
       this.root.toggleAttribute('data-tight',list.length>10);
+      this.root.toggleAttribute('data-crowded',list.length>12);
       this.root.replaceChildren(make('div',{class:'dial-row'},...this.views.map(v=>v.root)),...(this.notes.length?[this.line]:[]));
     }
     update(c){
