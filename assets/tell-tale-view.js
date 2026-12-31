@@ -81,7 +81,7 @@
       const helm=this.api.helm(),seen=helm?.seen;if(!seen)return;
       const c=P.configFor(state),line=this.api.line(),fresh=helm.heard(state)!==undefined&&Math.abs(state.time-helm.toldAt)<1&&helm.toldLine===line;
       const chosen=line==='jib'?'jib':'main',word=fresh?helm.told:global.TackTellTales.say(seen,chosen);
-      const how={heeled:fresh&&helm.heeled,rigid:!!c.rigidWing,limit:fresh?helm.limit:null};
+      const how={heeled:fresh&&helm.heeled,rigid:!!c.rigidWing,limit:fresh?helm.limit:null,turning:fresh&&helm.turning};
       this.api.setText(this.tip,global.TackTellTales.advice(seen,line,word,how));
       this.seen=seen;this.draw(seen,c,Math.min(dt,.1),{name:chosen,word,...how});
     }
@@ -181,7 +181,7 @@
     chip(g,sail,seen,hand,x,y){
       const mine=sail.name===hand.name,word=mine?hand.word:sail.word;
       const [text,colour]=seen.quiet?['ingen hjælp','#9fb6bb']:mine&&hand.limit?[hand.limit==='out'?'LUV OP':'FALD AF','#ffad76']
-        :mine&&hand.heeled&&word<0?['BÅDEN KRÆNGER · slæk','#ffad76']:sail.aback?['står bak','#ffad76']
+        :mine&&hand.heeled&&word<=0?['BÅDEN KRÆNGER'+(word?' · slæk':''),'#ffad76']:sail.aback?['står bak','#ffad76']
         :word>0?['HAL IND','#ffad76']:word<0?['SLÆK','#ffad76']:word===0?['GODT','#92eddb']:['blafrer','#ffad76'];
       g.font='700 10px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=colour;g.fillText(text,x,y);
     }

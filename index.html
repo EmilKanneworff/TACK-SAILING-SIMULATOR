@@ -8968,7 +8968,7 @@ function coachText(instruments){
   if(state.boatId==='laser'&&Math.abs(instruments.leeway)>27*DEG&&instruments.waterSpeed*Math.abs(Math.sin(instruments.leeway))>.32)
     return ['Jollen skrider sidelæns','Hold roret roligt, og byg fart fremad',true];
   if(sheetTouched&&downwind&&a>135*DEG&&state.sheet>.45)return ['Slæk på læns','Giv bommen plads til at åbne med ↓',false];
-  if(helmView?.heard(state)&&helmView.heeled)return ['Båden krænger','Slæk lidt med ↓ · snorene kan godt strømme imens',true];
+  if(helmView?.heard(state)<0&&helmView.heeled)return ['Båden krænger','Slæk lidt med ↓ · snorene kan godt strømme imens',true];
   if(s.flow==='running')return ['Læns · sejlet trækker','Hold en rolig kurs og ret med små rorudslag',false];
   if(told>0)return ['Sejlet blafrer','Hal forsigtigt ind, eller fald lidt af',true];
   if(told<0)return sheetTouched?['For stor angrebsvinkel','Prøv at slække storskødet',true]:['Sejlet er sat','Prøv skødet med ↑ og ↓',false];

@@ -141,19 +141,21 @@
   }
   // The one line of advice, for the sail the sheet key works. `word` is the word
   // the dock stands by; `limit` says the sheet can go no further that way.
-  function advice(seen,name,word,{heeled=false,rigid=false,limit=null}={}){
+  function advice(seen,name,word,{heeled=false,rigid=false,limit=null,turning=false}={}){
     const sail=pick(seen,name);if(!sail)return '';
     const label=name==='jib'?'Forsejl':name==='extra'?'Ekstrasejl':rigid?'Vinge':'Storsejl';
     const forces=word===1?' Sejlets kraft siger: hal ind':word===-1?' Sejlets kraft siger: slæk':'';
     if(seen.quiet==='over')return 'Båden ligger ned: snorene viser intet';
     if(heeled&&word===-1)return 'Båden krænger · slæk lidt';
+    if(heeled&&word===0)return 'Båden krænger: hal ikke mere ind';
     if(seen.quiet==='hang')return 'Svag vind: snorene hænger og viser intet.'+forces;
     if(seen.quiet==='none')return 'Platlæns: snorene er ikke til hjælp.'+forces;
     if(limit==='out')return 'Skødet er helt ude: luv, hvis læ skal strømme';
     if(limit==='in')return 'Skødet er helt inde: fald af';
     if(sail.aback)return label+' står bak, til sejlet går over';
-    if(word===1)return label+': hal ind, eller fald af';
-    if(word===-1)return label+': slæk, eller luv';
+    // In a turn the course is the helm's business, and only the sheet is spoken of.
+    if(word===1)return label+': hal ind'+(turning?'':', eller fald af');
+    if(word===-1)return label+': slæk'+(turning?'':', eller luv');
     if(seen.sails.every(s=>s.rows.every(r=>r.flog>.6)))return 'Alt blafrer: fald af, så sejlet fylder';
     return other(seen,name)||(word===0?'Godt trim':'');
   }

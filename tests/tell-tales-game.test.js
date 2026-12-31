@@ -86,3 +86,23 @@ test('going into the sails leaves the chart where it is', async ({ page }) => {
   }
   expect(page.errors).toEqual([]);
 });
+
+// The sheet right home and the yarns still asking for more: settled she is told
+// to fall off; in a turn, with the helm held, never to fall off or luff up.
+test('the word never says to fall off in the middle of a turn', async ({ page }) => {
+  test.setTimeout(200000);
+  await sail(page, 'laser');
+  await page.evaluate(() => { TackTellTales.say = () => 1; });
+  await place(page, 55); await page.evaluate(() => { SAILING_GAME.env.speed = 3; SAILING_GAME.state.windClimate.speed = 3; });
+  await page.locator('#sheetControl').fill('100'); await page.clock.runFor(3000);
+  await expect(page.locator('#trimWord')).toHaveText('Fald af');
+  await page.locator('#sea').focus(); await page.keyboard.down('d');
+  const said = [];
+  for (let i = 0; i < 40; i++) {
+    await page.clock.runFor(200);
+    said.push(await page.locator('#trimWord').textContent());
+  }
+  await page.keyboard.up('d');
+  expect(said.filter(word => /Fald af|Luv op/.test(word)), said.join(', ')).toEqual([]);
+  expect(said).toContain('Båden drejer');
+});

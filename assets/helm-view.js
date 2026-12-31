@@ -114,20 +114,25 @@
       const chosen=this.line==='main'||this.line==='jib'?this.line:null;
       this.look(state,env,chosen,range);
       const told=chosen&&this.seen?global.TackTellTales.say(this.seen,chosen):null;
-      // `heeled`: it is the heel that asks to ease, not the tell tales.
-      this.heeled=!!(range?.over&&advised<0&&told!==-1);if(told!=null&&!this.heeled)advised=told;
+      // `heeled`: she lies over too far, and the heel has the last word wherever the
+      // tell tales ask for more sheet than it allows: ease, or haul no more.
+      this.heeled=!!(range?.over&&advised<=0&&(told==null?advised<0:told>advised));if(told!=null&&!this.heeled)advised=told;
       // A sheet that is all the way out cannot be eased, nor one right in hauled.
       if(this.heeled&&trim<.015)this.heeled=false;
-      this.limit=advised<0&&trim<.015?'out':advised>0&&trim>.985?'in':null;
+      const end=advised<0&&trim<.015?'out':advised>0&&trim>.985?'in':null;
+      // While she is turning, with the helm held or still swinging, the end of the
+      // sheet says nothing of the course she should take.
+      this.turning=Math.abs(state.steerIntent||0)>.05||Math.abs(state.omega||0)>.08;
+      this.limit=this.turning?null:end;
       this.told=advised;this.toldAt=state.time;this.toldLine=this.line;
       // At the start the card does not say "Slæk": the sheet is as she was given it.
-      const hush=fresh&&advised<0,say=hush||this.limit?null:advised;
+      const hush=fresh&&advised<0,say=hush||end?null:advised;
       if(this.say!==say||this.card.dataset.trim==null){this.say=say;this.card.dataset.trim=say==null?'':say>0?'haul':say<0?'ease':'good';}
-      if(!engine)setText(this.word,reason??(this.limit?this.limit==='out'?'Luv op':'Fald af':hush?'Skøde':this.heeled?'Båden krænger · slæk':say==null?(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05?'Hold roret, båden drejer':'Fald af, så sejlet fylder'):say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
+      if(!engine)setText(this.word,reason??(end?this.limit?this.limit==='out'?'Luv op':'Fald af':'Båden drejer':hush?'Skøde':this.heeled&&say<0?'Båden krænger · slæk':say==null?(Math.abs(state.steerIntent||0)>.5&&Math.abs(state.omega||0)>.05?'Hold roret, båden drejer':'Fald af, så sejlet fylder'):say>0?'Hal ind':say<0?'Slæk':'Rigtigt'));
       // The hint stays until the player has moved a sheet.
       if(hands&&this.line)this.touched=true;
       if(!this.touched&&this.line)setText(this.hint,'Træk i '+(line!=='main'?'sejlet':this.P.configFor(state).rigidWing?'vingen':'bommen'));
-      if(this.word.classList.contains('heeled')!==(this.heeled&&!hush))this.word.classList.toggle('heeled',this.heeled&&!hush);
+      const long=this.heeled&&advised<0&&!hush;if(this.word.classList.contains('heeled')!==long)this.word.classList.toggle('heeled',long);
       // Once the hint is gone its place tells what the other sail asks for.
       const beside=this.touched&&chosen&&advised===0&&this.seen?global.TackTellTales.other(this.seen,chosen):'';
       if(beside)setText(this.hint,beside);
