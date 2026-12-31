@@ -446,15 +446,15 @@ test('the people on the quays are drawn with the small things of the harbour, an
       // A jacket stands about 1.2 m over the deck of the quay where the first of them is placed.
       const at = ([x, y]) => { if (!small) return 0; const p = small.geometry.attributes.position; let n = 0; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) - port.cx - x, p.getZ(i) + port.cy + y) < .45 && p.getY(i) > 1.6 && p.getY(i) < 3.4) n++; return n; };
       const squares = shown.filter(o => o.name === 'Nærdetaljer').length;
-      out[quality] = { meshes: shown.length - squares, squares, there: people.map(at) };
+      out[quality] = { meshes: shown.length - squares, squares, there: people.map(at), names: shown.map(o => o.name) };
     }
     return out;
   });
   for (const level of ['minimum', 'low']) expect(seen[level].there.every(n => n === 0)).toBe(true);
   for (const level of ['balanced', 'high']) {
     expect(seen[level].there.every(n => n > 200), JSON.stringify(seen)).toBe(true);
-    // Trees, ground, streets, buildings, moored boats and one mesh with everything small.
-    expect(seen[level].meshes).toBe(6);
+    // Trees, ground, streets, buildings, moored boats, one mesh with everything small and one with the close houses.
+    expect(seen[level].meshes, JSON.stringify(seen[level].names)).toBe(7);
   }
   // Only High adds the close detail, square by square.
   expect(seen.balanced.squares).toBe(0);
