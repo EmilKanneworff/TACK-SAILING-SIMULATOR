@@ -166,6 +166,29 @@ test('the mapped reefs and shoals are shallow water and the beacons stand ashore
   for(const [id,x,y] of shoreMarks){const p=map.grown(x,y);assert.ok(W.heightAt(p.x,p.y)>0,String(id));}
 });
 
+test('no harbour building stands in the water',()=>{
+  for(const p of chart.ports)for(const [id,,,,,...parts] of [...p.buildings||[],...p.town||[]])
+    for(let k=0;k<parts.length;k+=4)assert.ok(W.heightAt(p.cx+parts[k],p.cy+parts[k+1])>0,`${p.id} ${id}`);
+});
+
+test('no moored boat and no ferry berth lies on land',()=>{
+  for(const p of chart.ports){
+    for(const [x,y] of p.boats||[])assert.ok(W.heightAt(p.cx+x,p.cy+y)<0,`${p.id} moored boat ${x},${y}`);
+    for(const b of [p.ferryBerth,p.carBerth])if(b)assert.ok(W.heightAt(b.x,b.y)<0,`${p.id} berth`);
+  }
+});
+
+test('Avernakø\'s houses west of the mole stand where the photograph shows them, on a shore that reaches them',()=>{
+  const p=port('avernako-havn');
+  // GeoDanmark's footprints in game metres: the café, the red house, the big shed.
+  for(const [id,x,y] of [[93978412,144,-1513],[93978018,132,-1499],[448846329,89,-1483]]){
+    const [,,,,,...parts]=p.buildings.find(b=>b[0]===id);let u=0,v=0,a=0;
+    for(let k=0;k<parts.length;k+=4){const area=parts[k+2]*parts[k+3];u+=(p.cx+parts[k])*area;v+=(p.cy+parts[k+1])*area;a+=area;}
+    assert.ok(Math.hypot(u/a-x,v/a-y)<3,`${id} is ${Math.hypot(u/a-x,v/a-y).toFixed(1)} m off`);
+    assert.ok(W.sample(u/a,v/a).distance<-6,`${id} is too near the water`);
+  }
+});
+
 test('the few people on the quays stand on firm ground, or sit on something that is there',()=>{
   require('../assets/harbour-model');
   const {FURNITURE}=globalThis.TackHarbourModel;
