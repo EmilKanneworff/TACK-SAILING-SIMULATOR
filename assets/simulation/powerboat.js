@@ -84,7 +84,12 @@ function prepare(s,c,control,dt){
  // light boat heavy aft climbs her bow wave steeper than that, and he holds on.
  m.aloft=m.bottom&&m.wetArea<.05?m.aloft+dt:0;
  const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>(c.bottom?.climb??.26)||Math.abs(s.heel)>.85;
- m.hand=move(m.hand,easy&&flying?.25:1,dt*(easy&&flying?5:.55));
+ // On either level he eases the throttle as the bow climbs towards where a
+ // boat with too much engine for her goes over backwards, quickly, and opens
+ // it again slowly as she comes down. Short of that, on Hard, it is up to the
+ // player.
+ const upright=1-smooth(18*D,26*D,s.pitch||0),hand=Math.min(upright,easy&&flying?.25:1);
+ m.hand=move(m.hand,hand,dt*(upright<1&&hand<m.hand?10:easy&&flying?5:.55));
  age(m,dt);
  // In a hard turn he keeps her at a speed where she grips, and meets the
  // stern with the wheel before it slides away.
@@ -122,7 +127,9 @@ function prepare(s,c,control,dt){
  root.TackIgnition.turn(m,root.TackIgnition.kindOf(c.id),ask.off,dt,m.engines.map(e=>e.rpm));
  if(m.key){m.order=0;m.bow=0;}
  m.throttle=m.order;
- trim(m,p.trim,ask,way,steer,dt);
+ // The bow he trims by is the one that stays up, not one thrown up by a wave.
+ m.bowHeld=(m.bowHeld??0)+((s.pitch||0)-(m.bowHeld??0))*Math.min(1,dt/.8);
+ trim(m,p.trim,ask,way,steer,dt,m.bowHeld);
  if(s.tow&&push)s.tow.tilted=m.trim>(p.trim.out+.5)*D;
  if(s.tow&&!s.tow.tilted&&m.trimAuto&&m.trim>p.trim.out*D)m.trim=move(m.trim,p.trim.out*D,20*D*dt);
  return m;
@@ -131,7 +138,7 @@ function prepare(s,c,control,dt){
 // up. The trim range is for planing. Beyond it they are tilted up for shallow
 // water, and stay there until they are lowered. Only way on presses a powered
 // tilt back down.
-function trim(m,t,ask,way,steer,dt){
+function trim(m,t,ask,way,steer,dt,bowUp=0){
  const push=Math.abs(ask.trim)>.02?clamp(ask.trim,-1,1):0;
  m.trimAuto=ask.trimAuto!==false;
  // A tap moves them a little. Held, they soon run at full pace.
@@ -141,7 +148,10 @@ function trim(m,t,ask,way,steer,dt){
   // the driver keeps the engines in below that: `high` is the most trim, in
   // degrees, for each speed in m/s.
   const best=Math.min(mix(t.start,t.best,smooth(8,17,way)),t.high?curve(t.high,way):Infinity);
-  m.trim=move(m.trim,(way>13?mix(best,t.turn,steer):best)*D,t.rate*(m.trim>t.out*D?1:.45)*D*dt);
+  // With the bow standing high at speed he trims them in, before he eases the
+  // throttle.
+  const most=mix(best,t.start,smooth(12*D,20*D,bowUp)*smooth(8,17,way));
+  m.trim=move(m.trim,(way>13?mix(most,t.turn,steer):most)*D,t.rate*(m.trim>t.out*D?1:.45)*D*dt);
  }else if(push){
   // The switch stops at the end of the trim range. Held on, it tilts them up.
   const end=t.out*D,held=m.trim>=end-1e-6&&push>0;m.trimStop=held?m.trimStop+dt:0;
