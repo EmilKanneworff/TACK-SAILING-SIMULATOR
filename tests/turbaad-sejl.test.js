@@ -220,7 +220,8 @@ test('Gennaker and four crew are synchronised between two live browser clients',
  await chooseReef(g,2);
  await chooseReef(g,1,'headsailSetting');
  await g.waitForFunction(()=>SAILING_GAME.state.spinnaker?.hoist===0);
- await g.keyboard.press('Escape');
+ // chooseReef has closed its card. Another Esc would step the dock away (whole,
+ // narrow, hidden), and the sheet's sail buttons with it.
  await chooseSail(g,'jib');
  await g.evaluate(()=>{
   const sheet=document.getElementById('sheetControl');
