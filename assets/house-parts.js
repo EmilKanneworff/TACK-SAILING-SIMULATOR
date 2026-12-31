@@ -438,6 +438,52 @@
   const p=side.p(1,0,0),q=side.p(0,0,0),dir={N:[0,1],E:[1,0],S:[0,-1],W:[-1,0]}[letter];
   return (p[0]-q[0])*dir[0]-(p[2]-q[2])*dir[1]>0?1:-1;
  }
+ // A house read only roughly (data/husfabrik/grov) says what kind it is, its
+ // colours, storeys and how many chimneys, dormers, roof windows and gates it
+ // has. Where the openings sit is guessed from the kind and the real length of
+ // each wall. `gap` is metres between windows along the long sides and the
+ // ends (0: none); `w` is a window: width, height, sill (from the eaves if
+ // negative); `every` is metres between doors.
+ const KINDS={
+  hus:{gap:[2.6,3.4],w:[1.1,1.2,.9]},sommer:{gap:[2.9,3.6],w:[1.6,1.4,.6]},
+  blok:{gap:[2.3,4],w:[1.1,1.3,.9],every:11},laenge:{gap:[3.8,6],w:[.8,.7,1.1],every:16},
+  butik:{gap:[3.2,5],w:[2.2,1.8,.5]},hal:{gap:[6,0],w:[1.6,.6,-1.1]},
+  skur:{gap:[0,0],w:null},blind:{gap:[0,0],w:null}
+ };
+ const along=(n,from=0,to=1)=>Array.from({length:n},(_,i)=>Math.round((from+(to-from)*(i+.5)/n)*1000)/1000);
+ // The guessed openings, wing by wing, from the boxes the game builds.
+ function rules(house,boxes,angle,eaves){
+  const r=house.grov,kind=KINDS[r.k],out={...house,floeje:[],skorstene:[],kviste:[],ovenlys:[]};
+  boxes.forEach(([,,w,d],index)=>{
+   let turn=angle;if(d>w){[w,d]=[d,w];turn+=PI/2;}
+   const c=Math.cos(turn),s=Math.sin(turn),sides={},keys=[[s,-c],[c,s],[-s,c],[-c,-s]].map(v=>faces(...v));
+   // The long walls are the first and third.
+   const front=[0,2].find(k=>keys[k]===r.do)??0;
+   keys.forEach((key,k)=>{
+    const long=k%2===0,L=long?w:d,side=sides[key]={},gap=kind.gap[long?0:1];
+    const doors=index===0&&k===front&&r.k!=='blind'?Math.max(1,Math.round(L/(kind.every||99))):0;
+    const gates=index===0?r.p?.[key]||0:0;
+    if(gates){const h=Math.max(1.8,Math.min(3.2,eaves-.4)),b=Math.min(3,L/gates*.6);side.porte=along(gates).map(x=>({x,b,h}));}
+    if(doors&&!gates&&L>2)side.doere=along(doors,.06,.94).map(x=>({x,b:1,h:Math.min(2.1,eaves-.2)}));
+    if(!kind.w||!gap||L<2.4||gates)return;
+    let [b,h,z]=kind.w;
+    const floors=z<0?1:Math.max(1,Math.min(Math.floor(r.e),Math.round(eaves/2.2))),storey=eaves/floors;
+    if(z<0)z+=eaves;else{z=Math.min(z,storey*.35);h=Math.min(h,storey-z-.25);}
+    if(h<.4||z<0)return;
+    const n=Math.max(1,Math.round(L/gap)),x=along(n);
+    side.vinduer=Array.from({length:floors},(_,f)=>({x:f||!side.doere?x:x.filter(t=>side.doere.every(q=>Math.abs(t-q.x)*L>(b+q.b)/2+.2)),b,h,z:f*storey+z,fag:b>.9?2:1}));
+   });
+   // A gable window under the ridge of a house with a storey and a half.
+   if(r.e%1&&(kind===KINDS.hus||kind===KINDS.sommer))for(const k of [1,3]){const side=sides[keys[k]];(side.vinduer||=[]).push({x:[.5],b:.9,h:.9,z:eaves+.2,fag:2});}
+   out.floeje.push({sider:sides});
+   if(index)return;
+   const long=key=>[0,2].some(k=>keys[k]===key)?key:keys[front];
+   for(const [n,x] of along(r.sk||0,.08,.92).entries())out.skorstene.push({floej:0,side:keys[front],x,ind:r.t[0]==='fladt'?.5:.97,b:.6,h:n?.8:.9,farve:'#96695a'});
+   for(const [key,n] of Object.entries(r.kv||{}))for(const x of along(n,.08,.92))out.kviste.push({floej:0,side:long(key),x,b:Math.min(1.5,w/n*.7),h:1.1,type:'flad',vinduer:1});
+   for(const [key,n] of Object.entries(r.ov||{}))out.ovenlys.push({floej:0,side:long(key),x:along(n,.1,.9),ind:.45,b:.8,h:1});
+  });
+  return out;
+ }
  // The whole house. `boxes` are [x,y,w,d] in the writer's own metres.
  function house(out,CELL,description,boxes,angle,{eaves,ridge,level,far=false}){
   plain=far;
@@ -447,6 +493,7 @@
    const [x,y,w,d]=boxes[0],c=Math.cos(angle),s=Math.sin(angle);
    boxes=description.floeje_rammer.map(([u,v,p,q])=>[x+u*w*c-v*d*s,y+u*w*s+v*d*c,p*w,q*d]);
   }
+  if(description.grov)description=rules(description,boxes,angle,eaves);
   const main=Math.max(...boxes.map(([,,w,d])=>Math.min(w,d)));
   boxes.forEach(([x,y,w,d],index)=>wing(out,CELL,description,index,{x,y,w,d,angle,main,eaves,ridge,...level(x,y,w,d)},counts));
   return counts;
@@ -465,6 +512,7 @@
   return out;
  }
  function unpack(r){
+  if(r.k)return {vaeg:{farve:r.v[0],materiale:r.v[1]},sokkel:{h:.3,farve:'#6f6a62'},etager:r.e,tag:{form:r.t[0],farve:r.t[1],materiale:r.t[2]},floeje:[],grov:r};
   const out={vaeg:{farve:r.v[0],materiale:r.v[1]},sokkel:{h:r.so[0],farve:r.so[1]},etager:r.e,tag:{form:r.t[0],farve:r.t[1],materiale:r.t[2],...r.th},
    floeje:r.f.map(wing=>{const {N,NE,E,SE,S,SW,W,NW,...rest}=wing,sider={};for(const [key,v] of Object.entries({N,NE,E,SE,S,SW,W,NW}))if(v)sider[key]=side(v);return {...rest,sider};})};
   out.skorstene=(r.sk||[]).map(([floej,side,x,ind,b,h,farve])=>({floej,side,x,ind,b,h,farve}));
@@ -518,6 +566,6 @@
   mesh.name='Huse tæt på';mesh.castShadow=shown[0].castShadow;mesh.receiveShadow=shown[0].receiveShadow;
   mesh.layers.mask=simple.layers.mask;group.add(mesh);
  }
- g.TackHouseParts={house,parts,near,unpack,REACH:110};
+ g.TackHouseParts={house,parts,near,unpack,rules,KINDS,REACH:110};
  if(typeof module!=='undefined'&&module.exports)module.exports=g.TackHouseParts;
 })(typeof globalThis!=='undefined'?globalThis:this);
