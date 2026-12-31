@@ -136,7 +136,10 @@
   // rail, the edge of the quay and the spot stand at sR, sE and sL on it. D is
   // the height of the deck and Q of the quay. Returns where he is and his joints.
   function climb(k,{D,Q,sR,sE,sL}){
-    const {body,mix,smooth}=global.TackCraftKit,rail=D+.25,top=Math.max(rail,Q);
+    // His legs reach about LEG from the hips. From a low boat to a high quay he
+    // cannot stand up onto it: he pushes up on his arms with his waist at the
+    // edge and brings a knee up, as filmed; the foot left behind comes with him.
+    const {body,mix,smooth}=global.TackCraftKit,rail=D+.25,top=Math.max(rail,Q),LEG=.9;
     // When, hips, right foot, left foot, hands and how far he bends.
     const keys=[
       [0,[0,D+.98],[0,D+.06],[0,D+.06],[.06,D+.84],.02],
@@ -145,7 +148,7 @@
       // A foot up on the rail or tube, and the hands on the edge of the quay.
       [.45,[sR-.08,D+.93],[sR,rail+.06],[sR-.36,D+.06],[sE+.12,Q+.08],.55],
       // Pushing up.
-      [.62,[sR+.12,top+.68],[sR,rail+.06],[sR-.08,D+.40],[sE+.16,Q+.06],.62],
+      [.62,[sR+.12,Math.min(top+.68,rail+.06+LEG)],[sR,rail+.06],[sR-.08,D+.40],[sE+.16,Q+.06],.62],
       // The other foot onto the quay, and up after it.
       [.78,[sE-.02,Q+.66],[sR+.06,rail+.08],[sE+.18,Q+.06],[sE+.30,Q+.42],.52],
       [.90,[sE+.24,Q+.87],[sE+.30,Q+.06],[sE+.20,Q+.06],[sE+.34,Q+.82],.20],
@@ -154,7 +157,8 @@
     const a=keys[i-1],b=keys[i],u=smooth(0,1,(k-a[0])/(b[0]-a[0])),at=n=>[mix(a[n][0],b[n][0],u),mix(a[n][1],b[n][1],u)];
     const [s,hips]=at(1),h=hips-.95,own=(point,z,lift=0)=>({x:point[0]-s,y:point[1]-h+lift,z});
     // A foot that moves is lifted over what lies between.
-    const foot=(n,z)=>own(at(n),z,Math.hypot(b[n][0]-a[n][0],b[n][1]-a[n][1])>.08?.14*Math.sin(Math.PI*u):0);
+    const foot=(n,z)=>{const f=own(at(n),z,Math.hypot(b[n][0]-a[n][0],b[n][1]-a[n][1])>.08?.14*Math.sin(Math.PI*u):0),far=Math.hypot(f.x,f.y-.95);
+      if(far>LEG){f.x*=LEG/far;f.y=.95+(f.y-.95)*LEG/far;}return f;};
     const bend=mix(a[5],b[5],u),hand=at(4);
     const pose=body({pelvis:{x:0,y:.95,z:0},up:{x:0,y:1,z:0},feet:[foot(2,.13),foot(3,-.13)],hands:[own(hand,.22),own(hand,-.22)],bow:bend,lookDown:.1+bend*.5,spread:.3});
     pose.side=0;pose.bootPitch=[0,0];return {s,h,pose};
