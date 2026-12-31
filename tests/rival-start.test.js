@@ -56,7 +56,7 @@ test('every computer boat has her own lane on the line, all on one tack', () => 
 // Four have a lane each in the front row. Eight on this short line wait in
 // three rows; the last row has the others' wind shadow to sail through.
 for (const [count, limit] of [[4, 12], [8, 40]]) for (const direction of [225, 270]) {
-  test(`${count} computer boats in wind from ${direction}°: all over the line within ${limit} s of the gun, none early`, () => {
+  test(`${count} computer boats in wind from ${direction}°: all over the line within ${limit} s of the gun, none early and none touching`, () => {
     const { fleet, early, crossed } = start({ count, direction, seed: 1 });
     assert.equal(early.size, 0, 'over the line early: ' + [...early].join(', '));
     const late = fleet.boats.filter(b => !(crossed[b.id] <= limit)).map(b => `${b.id} ${crossed[b.id]?.toFixed(1) ?? 'never'}`);
@@ -64,5 +64,8 @@ for (const [count, limit] of [[4, 12], [8, 40]]) for (const direction of [225, 2
     // The front row is there at the gun.
     const first = Math.min(...Object.values(crossed));
     assert.ok(first < 4, `first over after ${first.toFixed(1)} s`);
+    // No two boats touch from the countdown to a quarter of a minute after the gun.
+    const touched = fleet.fouled.filter(f => f.rule !== '31' && f.time < GUN + 15).map(f => `${f.pair.join('/')} at ${(f.time - GUN).toFixed(1)} s, rule ${f.rule}`);
+    assert.deepEqual(touched, [], 'touched at the start: ' + touched.join('; '));
   });
 }
