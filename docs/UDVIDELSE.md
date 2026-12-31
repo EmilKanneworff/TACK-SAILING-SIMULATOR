@@ -124,6 +124,9 @@ Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-lan
 
 **Fysik**
 - NaN/Infinity: del aldrig med en fart, der kan være næsten 0. `(v||1)` redder ikke `1e-316`; brug `Math.max(v,1e-6)`.
+- Vægt, der forsvinder eller kommer i ét trin (føreren i land, `ashore`), flytter tyngdepunktet uden bevægelse: `integrateMass` må
+  ikke regne det som fart, ellers eksploderer en let båd (Hobie 16). Test: `tests/walk.test.js`, alle både.
+- Gå i land (`assets/walk.js`) virker for alle både uden egne tal; en ny båd får det gratis.
 - Ryk (gear, bump) må ikke give gratis fart: det skal gå ud og tilbage til nul, ellers driver havnetest.
 - Anker: forhøj ikke bundens holdekræfter; styr med greb på vandret træk. Prøv en hurtig båd, der når enden af kæden.
 - Kæntring ved start: `tests/all-boats-start.test.js`. Prøv flere steder i bølgerne og mål mod main, før noget kaldes en ny fejl.

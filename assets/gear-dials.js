@@ -81,7 +81,7 @@
     // fenders, lines and anchor are one press away. The most used come first.
     atHand(){
       const rank=['fenders','berth','anchor','mooring','pilot','land','tube'];
-      return this.panel.tools('harbour').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>this.gearDial(tool)).concat(this.play());
+      return this.panel.tools('harbour').filter(t=>t.id!=='ashore').sort((a,b)=>rank.indexOf(a.id)-rank.indexOf(b.id)).map(tool=>this.gearDial(tool)).concat(this.play());
     }
     // The toys that are towed have a group of their own, Vandsport, behind one dial.
     play(){

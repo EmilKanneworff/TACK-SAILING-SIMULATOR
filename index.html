@@ -1656,6 +1656,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/launch-hand.js"></script>
 <script src="assets/town-drive.js"></script>
 <script src="assets/launch.js"></script>
+<script src="assets/walk.js"></script>
 <script src="assets/outboard-audio.js"></script>
 <script src="assets/windsurf-audio.js"></script>
 <script src="assets/skiff-audio.js"></script>
@@ -5150,7 +5151,7 @@ class SailingScene {
   sailPoint(u,v,s){this.sailView.read(s,null,0,true);return this.sailView.at(u,v,this.V(0,0,0));}
   updateBoat(s,env,dt){
     global.TackCharacterView.update(this);
-    this.updateBoatModel(s,env,dt);
+    this.updateBoatModel(s,env,dt);globalThis.TackWalk?.unmanned(this,s);
     global.TackGuestsView.update(this,s);
     if(this.isMotor||s.gear?.engine)(this.race??=new global.TackPropRace.Race(this)).update(s);
     global.SailingGearView?.update(this,s,env);
@@ -6400,6 +6401,7 @@ class SailingScene {
   // top of it afterwards and taken off again before the next picture.
   updateCamera(s,dt,mode,reset,env={},look=null){
     if(this.lookRest){this.camera.position.copy(this.lookRest);this.lookRest=null;}
+    if(this.afoot?.camera(this,s,dt,look))return;
     this.followCamera(s,dt,mode,reset,env);
     look?.settle(dt);
     const rest=this.camera.position.clone();
@@ -6717,7 +6719,7 @@ class SailingScene {
     if(this.rudderDebug)this.rudderDebug.visible=false;
     this.hullWater.reflect(s,env);
     this.updateRudderDebug(s,env,options.rudderDebug);
-    this.jolt.shake(this.camera,this.boatRoot.position);this.render();this.jolt.still(this.camera);
+    const jolt=this.afoot?.on?null:this.jolt;jolt?.shake(this.camera,this.boatRoot.position);this.render();jolt?.still(this.camera);
     this.releaseRetiredBoat();
   }
   draw(){
@@ -7017,7 +7019,7 @@ window.addEventListener('error',e=>{
 window.addEventListener('unhandledrejection',e=>survive(e.reason));
 
 const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet;return fleet?.inWorld?fleet.boats:null;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
-let bridge=null,gear=null,engineLever=null,helmView=null,tellView=null,launch=null,surf=null;
+let bridge=null,gear=null,engineLever=null,helmView=null,tellView=null,launch=null,walker=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
   bridge?.release();engineLever?.release();
@@ -8350,7 +8352,7 @@ function waters(){
   return mode==='course'&&course?.model?{...env,marks:course.model.buoys,boatWater}:{...env,boatWater};
 }
 function fixedStep(stepNowMs=performance.now()){
-  syncGuests();const control=input();if(state.guests)control.guests=state.guests;pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
+  syncGuests();const control=input();if(state.guests)control.guests=state.guests;if(state.ashore){control.ashore=true;if(state.foot)control.foot=state.foot;}pendingTaps.clear();pendingTouchSteer=null;previous=snapshot(state);
   const live=globalThis.FriVindLobby;
   if(!keepIfWhole())return;
   globalThis.TackHandling?.frame(state.boatId,live?.online);
@@ -8420,7 +8422,7 @@ function saveGame(clean=false,force=false){
   try{
     const whole=lastGood?.boatId===state.boatId?lastGood.state:state;
     if(resumable()&&!whole.tow&&!brokenNumber(whole)){
-      settingsStorage?.setItem(RESUME_KEY,JSON.stringify({v:1,revision,at:Date.now(),clean,boat:whole.boatId,state:whole}));
+      settingsStorage?.setItem(RESUME_KEY,JSON.stringify({v:1,revision,at:Date.now(),clean,boat:whole.boatId,state:{...whole,ashore:undefined,foot:undefined}}));
     }else if(clean&&started){
       const saved=readResume();
       if(saved&&!saved.clean)settingsStorage?.setItem(RESUME_KEY,JSON.stringify({...saved,clean:true}));
@@ -8549,7 +8551,7 @@ function frame(now){
     // The old level is drawn until the next one's programs are built.
     const level=globalThis.TackShaderAhead.level(world,effectiveQuality);world.setGraphicsProfile(level);world.setCpuDetail(cpuDetail);
     globalThis.FriVindLobby?.render(renderDt);
-    launch.draw(world,render);
+    launch.draw(world,render);(world.afoot=walker).frame(world,render,renderDt,active);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     if(loading)globalThis.TackLoader.before(world);
     world.timedDraw(()=>world.update(render,weather,course,renderDt,{cameraMode:launch.on?0:cameraMode,lookBack:!launch.on&&lookBack,quality:level,helpers:env.helpers,windArrows:personal.windArrows,crestSpray:personal.crestSpray,motionBlur:personal.motionBlur,rudderDebug:debug,look,paused:!active}),auto);
@@ -9370,6 +9372,14 @@ try{
     restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!globalThis.TackRegion?.world&&!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
     lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
     choose:value=>{personal.launch=value;savePreferences();syncSettings();}});
+  // Going ashore from a boat that is made fast (assets/walk.js). Not in a race,
+  // and not while the car still has the keys.
+  walker=new globalThis.TackWalk.Walker({state:()=>state,toast,setText,focusSea:()=>$('sea').focus({preventScroll:true}),
+    ready:()=>started&&mode==='free'&&!waveTrial&&!windTrial&&!launch.on,
+    keys:()=>!gamePanels.some(id=>!$(id).hidden)&&!document.activeElement?.matches?.('input, select, textarea, [contenteditable=true]'),
+    // Where E at the helm already goes to the car, it still does.
+    free:()=>!paused&&!modalPaused&&!(launch.near&&globalThis.SailingTow.offer(state)),
+    leave:()=>{clearInput();bridge.now.neutral?.();gear.escape();globalThis.TackKeyGroups?.now?.close();globalThis.TackDialMenu?.close();}});
   // The pickup's bar, and the cards of the gear, stand at the bottom too.
   standsAtBottom(launch.box);standsAtBottom($('gearFold'));
   surf=new globalThis.TackWindsurfChoice({saved:personal.surf,wind:()=>env.speed,toast,store:kit=>{personal.surf=kit;savePreferences();},
@@ -9508,7 +9518,7 @@ try{
       mode:[mode,paused?'pause':'',started?'':'startskærm',graphicsUnavailable?'uden grafikkort':'',launch?.on?'søsætning':''].filter(Boolean).join(', '),
       speed:+Math.hypot(s.vx,s.vy).toFixed(1),heel:+(+s.heel||0).toFixed(2),camera:cameraMode,debt:+acc.toFixed(2)};
   });
-  window.SAILING_GAME={get audio(){return audio;},get helm(){return bridge?.now;},get state(){return state;},get sound(){return audio;},get water(){return boatWater;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
+  window.SAILING_GAME={get walker(){return walker;},get audio(){return audio;},get helm(){return bridge?.now;},get state(){return state;},get sound(){return audio;},get water(){return boatWater;},standings:raceStandings,get env(){return env;},get course(){return course;},get scene(){return world;},get map(){return raceMap;},get previewMap(){return previewMap;},get startLocationMap(){return startLocationMap;},get track(){return track;},get networkView(){return {...networkView};},get simulationDebt(){return acc;},get performanceBudget(){return {fps,tier:effectiveQuality,cpuDetail,sharp:quality!=='auto'||autoLevel.sharp,load:autoLevel.load,gpuMs:world.gpuMs};},get steeringDiagnostics(){return {step:state.forces?.steering??null,network:lastNetworkCorrection};},get sheetDiagnostics(){return sheetDiagnostics();},get seaDiagnostics(){return seaDiagnostics();},measureSeaAtBoat(){return seaDiagnostics(true);},get paused(){return paused||modalPaused;},selfTests};
   gameRunning=true;requestAnimationFrame(frame);
 }catch(e){fatal(e);}
 })();
