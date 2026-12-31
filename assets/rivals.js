@@ -13,23 +13,35 @@
   // What another boat must be told of her: where she is and how she lies.
   const POSE = ['x', 'y', 'vx', 'vy', 'theta', 'heel', 'pitch', 'heave', 'omega'];
 
-  // Behind the line, on both sides of the player, in rows where the line is short.
+  /* The start: a fixed place on the line for every boat, all on the player's
+   * tack, so their tracks to the line run side by side and never cross. Each
+   * waits where a close-hauled run of some seconds takes her to her place;
+   * where the line is too short for all, a second row waits a few lengths
+   * behind the first in the same lanes and starts a few seconds later. */
   function grid(model, boat, count) {
     const line = model.startLine, width = Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y);
     const along = { x: (line.b.x - line.a.x) / width, y: (line.b.y - line.a.y) / width };
-    // Room to wait in without drifting into each other.
-    const spacing = Math.max(9, boat.beam * 3.5, boat.length * 2.2);
-    const own = (model.spawn.x - line.centre.x) * along.x + (model.spawn.y - line.centre.y) * along.y;
-    const back = -((model.spawn.x - line.centre.x) * line.normal.x + (model.spawn.y - line.centre.y) * line.normal.y);
-    const places = [];
-    for (let row = 0; places.length < count && row < 8; row++) {
-      for (let i = 1; places.length < count && i <= 8; i++) for (const side of [1, -1]) {
-        const lateral = own + side * i * spacing + (row % 2) * spacing / 2;
-        if (places.length >= count || Math.abs(lateral) > Math.max(width * .45, spacing * 1.6)) continue;
-        const setback = back + row * Math.max(12, boat.length * 1.8);
-        places.push({ x: line.centre.x + along.x * lateral - line.normal.x * setback,
-          y: line.centre.y + along.y * lateral - line.normal.y * setback, theta: model.spawn.theta, vx: 0, vy: 0 });
-      }
+    const axis = Math.atan2(model.axis.y, model.axis.x);
+    const tack = Math.sign(Math.atan2(Math.sin(model.spawn.theta - axis), Math.cos(model.spawn.theta - axis))) || 1;
+    // The track to the line, close-hauled, and how much of it gains on the line.
+    const track = axis + tack * (boat.kind === 'foiler' ? 58 : 51) * Math.PI / 180;
+    const dir = { x: Math.cos(track), y: Math.sin(track) }, rise = Math.cos(track - axis);
+    // Lanes far enough apart, square to the tracks, that two side by side do not touch.
+    const apart = Math.max(boat.beam * 3, boat.length * 1.1) / Math.max(.3, rise);
+    const reach = width * .38, lanes = Math.max(1, Math.floor(2 * reach / apart) + 1);
+    const step = lanes > 1 ? 2 * reach / (lanes - 1) : 0;
+    // The middle lanes first, then outwards.
+    const order = Array.from({ length: lanes }, (_, i) => -reach + i * step).sort((a, b) => Math.abs(a) - Math.abs(b));
+    const run = Math.max(25, boat.length * 6), gap = Math.max(12, boat.length * 3);
+    const clear = Math.max(10, boat.length * 2.5), places = [];
+    for (let row = 0; places.length < count && row < 8; row++) for (const lane of order) {
+      if (places.length >= count) break;
+      const back = run + row * gap;
+      const place = { x: line.centre.x + along.x * lane - dir.x * back, y: line.centre.y + along.y * lane - dir.y * back,
+        theta: track, vx: 0, vy: 0, slot: { lane, row, tack, gap } };
+      // Not on top of the player.
+      if (Math.hypot(place.x - model.spawn.x, place.y - model.spawn.y) < clear) continue;
+      places.push(place);
     }
     return places;
   }
@@ -50,7 +62,7 @@
     const places = grid(model, boat, count), ghost = { boatId, buoys: undefined };
     const fouled = [];
     const boats = places.map((place, i) => {
-      const initial = { ...place, time: world.time, crewPose: 2 };
+      const { slot, ...pose } = place, initial = { ...pose, time: world.time, crewPose: 2 };
       initial.crewSide = P.windwardCrewSide(P.windForState(initial, field)) || -1;
       const state = sim.createBoat(boatId, initial, field);
       sim.placeAtSafeSpawn(state);
@@ -60,7 +72,7 @@
       course.storage = false;
       course.beginCountdown((gunTime - 30) * 1000, state);
       const mine = typeof skill === 'function' ? skill(i) : level;
-      const helm = Helm.createHelm({ sim, boatId, course, level: mine, seed: seed * 16 + i + 1 });
+      const helm = Helm.createHelm({ sim, boatId, course, level: mine, seed: seed * 16 + i + 1, slot });
       return { id: 'rival' + (i + 1), name: NAMES[i], colour: COLOURS[i], level: mine, state, course, helm, time: null, control: null };
     });
     let ticks = 0, measured = !measure;

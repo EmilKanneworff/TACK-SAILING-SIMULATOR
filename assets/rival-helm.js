@@ -155,7 +155,7 @@
     return { points, ranges };
   }
 
-  function createHelm({ sim, boatId, course, level = 'medium', seed = 1, numbers }) {
+  function createHelm({ sim, boatId, course, level = 'medium', seed = 1, numbers, slot = null }) {
     const P = sim.physics, c = sim.profiles.get(boatId), L = LEVELS[level] || LEVELS.medium, terrain = sim.terrain;
     let random = seed * 2654435761 >>> 0;
     const next = () => (random = (random * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -167,7 +167,7 @@
     let lane = null, returning = false, wasReturning = false, spot = null, irons = 0, stalled = 0, held = 0;
     // Turns still owed for a foul: how far round, which way, and since when.
     let owed = 0, round = 0, way = 0, last = 0, since = 0;
-    let wide = 1, rounding = -1, know = numbers || guess(c), target = 0, tack = favourite, thought = -Infinity, heading = null;
+    let wide = 1, rounding = -1, know = numbers || guess(c), target = 0, tack = slot?.tack ?? favourite, thought = -Infinity, heading = null;
     let turnedAt = -Infinity, slow = 0, escape = 0, escapeSide = 1, escapeFrom = null, bestDistance = Infinity, progressAt = 0, lastTarget = -1;
     const margin = Math.max(.7, (c.hullDepth || .5) + .9);
     const deep = (x, y) => !terrain || -terrain.heightAt(x, y) > margin;
@@ -194,7 +194,7 @@
       const width = Math.hypot(b.x - a.x, b.y - a.y), tx = (b.x - a.x) / width, ty = (b.y - a.y) / width;
       const over = (s.x - centre.x) * axis.x + (s.y - centre.y) * axis.y;
       const across = (s.x - centre.x) * tx + (s.y - centre.y) * ty;
-      if (lane === null) lane = clamp(across, -width * .35, width * .35);
+      if (lane === null) lane = slot ? slot.lane : clamp(across, -width * .35, width * .35);
       const lateral = across - lane, gate = { x: centre.x + tx * lane, y: centre.y + ty * lane };
       const bearing = Math.atan2(gate.y - s.y, gate.x - s.x);
       const fetching = side => {
@@ -209,7 +209,8 @@
       if (returning && over < -c.length - 2 && (free || side) &&
           (over < -run * .5 || Math.hypot(s.x - back.x, s.y - back.y) < Math.max(10, c.length * 2))) returning = false;
       if (returning) return back;
-      if (side) tack = side;
+      if (side && !(slot && side !== slot.tack && fetching(slot.tack))) tack = side;
+      else if (slot && fetching(slot.tack)) tack = slot.tack;
       // Behind the line and able to fetch it: straight across.
       return { x: gate.x, y: gate.y, heading: free ? bearing : origin + tack * know.up };
     }
@@ -473,7 +474,9 @@
         if (now < course.gunAtMs / 1000) {
           // Behind the line: hold her head to the start and ease until it is time.
           const goal = aim(s, origin), away = -((s.x - course.model.startLine.centre.x) * course.model.axis.x + (s.y - course.model.startLine.centre.y) * course.model.axis.y);
-          const left = course.gunAtMs / 1000 - now, going = left < away / Math.max(.6, know.upSpeed * .7) + 1 && away > c.length * .9;
+          // Close-hauled she gains on the line only the share of her track that points at it.
+          const rise = Math.max(.3, Math.cos(know.upTrack)), row = slot ? slot.row * slot.gap * rise : 0;
+          const left = course.gunAtMs / 1000 - now, going = left < (away - row) / Math.max(.6, know.upSpeed * rise) + 4 && away > c.length * .9;
           const want = goal.heading ?? Math.atan2(goal.y - s.y, goal.x - s.x);
           const held = Math.abs(wrap(want - origin)) < know.up ? origin + (wrap(want - origin) >= 0 ? 1 : -1) * know.up : want;
           const ruled = sailByRules(s, held, origin, others, null);
