@@ -92,6 +92,8 @@ function padNear(world,x,y){
 function enter(id,game){
  const craft=CRAFT[id];if(!craft)return false;
  if(global.FriVindLobby?.fleet?.inWorld){message('Fly og helikopter kan ikke bruges i multiplayer endnu.');return false;}
+ // From one craft straight to another: the first is put away and the boat given back first.
+ if(mode.active)exit();
  const st=game.state,world=worldFor(game.env(),st);
  let at={x:st.x,y:st.y,theta:st.theta||0};
  if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06,theta:pad.theta};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
@@ -217,7 +219,9 @@ function hud(show){
  if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
   const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:16px;bottom:16px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;background:rgba(10,22,30,.62);border-radius:14px;padding:12px 14px;min-width:230px;pointer-events:none;backdrop-filter:blur(6px)}
 .air-hud b{font-size:22px;font-weight:600}.air-hud .row{display:flex;gap:16px}.air-hud .row div{min-width:64px}.air-hud small{opacity:.75}.air-hud .warn{color:#ffcf6b}.air-hud .bad{color:#ff7a6b}.air-hud .keys{margin-top:8px;opacity:.85;font-size:12px}
-body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-on .touch-controls{display:none!important}.air-group{grid-column:1/-1}`;document.head.appendChild(css);}
+body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-on .touch-controls{display:none!important}.air-group{grid-column:1/-1}`;document.head.appendChild(css);
+  // The game lifts its messages above whatever stands at the bottom; the panel is one of them.
+  mode.game?.bottom?.(el);}
  el.hidden=false;const craft=CRAFT[mode.id],h=craft.physics.hud(mode.s,mode.world);
  const n=(v,d=0)=>(Math.round(v*10**d)/10**d).toLocaleString('da-DK',{minimumFractionDigits:d,maximumFractionDigits:d});
  el.innerHTML=`<div class="row"><div><small>Fart</small><br><b>${n(h.speed*KNOT)}</b> kn</div><div><small>Højde</small><br><b>${n(Math.max(0,h.height))}</b> m</div><div><small>Stig</small><br><b>${n(h.climb,1)}</b> m/s</div></div>`

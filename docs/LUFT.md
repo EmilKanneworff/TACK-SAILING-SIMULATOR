@@ -11,6 +11,7 @@ Helikopteren "Libel" ligger her nu. Vandflyveren "Terne" er beskrevet nedenfor. 
 | `assets/heli-model.js` | Helikopterens 3D-model, instrumenttal, lyd og rotorsprøjt. Registrerer `TackAirCraft.libel`. |
 | `assets/rotor-voice.js` | Lyd til rotorfartøjer ud fra deres egne tal. |
 | `tests/air.test.js`, `tests/air-helicopter.test.js` | Kernen og helikopteren fløjet efter et manuskript. |
+| `tests/air-models.test.js` | Bygger, flytter og fjerner hvert fartøjs model med den rigtige three.js i node: ingen NaN, et loft for trekanter, og scenen ser ud som før. Et nyt fartøj i `TackAirCraft` skal også bestå den. |
 
 ## Et nyt fartøj
 Et fartøj er data plus ét register. `air-mode.js` kender ikke noget fartøj ved navn.
@@ -35,7 +36,10 @@ TackAirCraft.<id> = {
   - collective sættes af musehjulet på Svær
   - engine er `'start'` eller `'stop'`
 - **Fly er ikke både.** De ligger ikke i `SailingBoats.CONFIGS`. Derfor er bådtests, bådregister og multiplayer-serveren uændrede.
-- **Vand og sprøjt** kommer fra spillets egen kode, nemlig `SailingPhysics.waveHeightAt`, `waveAt` og `scene.shedDrops`. Ingen kopi af havet.
+- **Vand og sprøjt** kommer fra spillets egen kode, nemlig `TackSimulation.physics.waveHeightAt`, `waveAt` og `scene.shedDrops`. Ingen kopi af havet.
+- **`step` får `env`** med `difficulty` (`'easy'` eller `'hard'`), `waveHeight` (m) og `wind` (m/s) fra spillets valgte vejr.
+- **Instrumentpanelet** meldes til spillets egen placering af beskeder (`standsAtBottom`), så beskeder står over det, som de står over bådenes bjælke.
+- **Skift** fra ét fartøj til et andet lægger det første væk og giver båden tilbage først.
 
 ## Helikopterens fysik
 Forlægget er en Robinson R22 Beta II, men uden navn og mærker.
@@ -56,7 +60,7 @@ Forlægget er en Robinson R22 Beta II, men uden navn og mærker.
 | W/S beder om stig- og synkefart, og pilene om stilling. | Collectiven bliver, hvor man slipper den, og pinden fjedrer tilbage. Ingen hjælp. |
 | Ved lav fart synker den langsomt, så den ikke kommer i vortex ring. | Den kan komme i vortex ring. |
 | A/D krænger den ind i et koordineret sving, når den har fart. | |
-| Ved motorstop flyver den selv autorotationen: glid ved 28 m/s, flare og pude ved jorden. | Autorotationen er pilotens opgave. |
+| Ved motorstop flyver den selv autorotationen: glid ved 28 m/s, opfangning fra 20 m, hvor den beder om mindre fart for hver meter lavere, og pude det sidste stykke. I opfangningen hæves collectiven ikke, så omdrejningerne stiger i stedet for at løfte den i en ballon. Den sætter ned med ca. 12 m/s og løber ud. | Autorotationen er pilotens opgave. |
 
 Testene viser:
 - autorotation ved 7,4 m/s synk og 26 m/s fart; en rigtig R22 synker cirka 8,5 m/s ved 33 m/s
