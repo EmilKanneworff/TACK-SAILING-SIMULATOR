@@ -193,7 +193,8 @@ function tap(code){
 // The mouse: drag on the picture is the stick (up is forward), the wheel moves
 // the lever on Hard and climbs or sinks a little on Easy. Caught before the
 // boats' camera drag, and only while a craft flies.
-const onSea=e=>e.target?.id==='sea'||e.target?.id==='lensDrops';
+// With the binoculars up a drag turns them, not the stick.
+const onSea=e=>(e.target?.id==='sea'||e.target?.id==='lensDrops')&&!global.TackBinoculars?.on;
 addEventListener('pointerdown',e=>{
  if(!mode.active||e.button!==0||!onSea(e))return;
  e.stopImmediatePropagation();mode.stick={x:e.clientX,y:e.clientY,pitch:0,roll:0,id:e.pointerId};

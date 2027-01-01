@@ -22,6 +22,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Former til både | `craft-kit.js` (bløde kasser, loft, bøjede rør, `sweep`: bjælke der bliver smallere langs en kurve) |
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
+| Kikkert med pejling (tast Ø) | `binoculars.js`: øje og nærklip kommer af bådens `length` og `deckY`; nye både får den af sig selv |
 
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
