@@ -12,7 +12,7 @@ test('solo sliders preserve exact values and hold the simulated weather until re
   steer:g.state.steerIntent,env:{...g.env},actual:SailingSettings.live(g.env,g.state),
   rain:g.state.atmosphere.rain,clouds:g.state.atmosphere.clouds,fog:g.state.atmosphere.fog,warmth:g.state.atmosphere.sunWarmth};});
  const before=await read();
- await expect(page.locator('#weatherControls input[type=range]')).toHaveCount(9);
+ await expect(page.locator('#weatherControls input[type=range]')).toHaveCount(10);
  for(const [id,value,label] of [['waveHeight','0.45','0,45 m'],['chop','0.64','64 %'],['windGusts','0.23','23 %'],['cloudCover','0.37','37 %'],
   ['rainLevel','0.20','20 %'],['fogLevel','0.10','10 %'],['eveningLight','0.40','40 %']]){
   await page.locator('#'+id).fill(value);

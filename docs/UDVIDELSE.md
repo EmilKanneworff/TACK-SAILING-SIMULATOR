@@ -22,6 +22,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Former til både | `craft-kit.js` (bløde kasser, loft, bøjede rør, `sweep`: bjælke der bliver smallere langs en kurve) |
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
+| Nat: lanterner, fyr, sømærker, kajlamper | `night-lights.js` (`lanterns` følger bådens `length`, `deckY`, `mastTop`, `kind`, `sailboard`, `oars`; nye både lyser af sig selv), fyrenes karakter i `night-lights-data.js` (`scripts/extract-night-lights.cjs`, OpenStreetMap). Vejret `night` 0–1 er fælles for alle |
 
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
