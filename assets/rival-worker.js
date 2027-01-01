@@ -19,7 +19,7 @@ async function handle(data) {
   if (precomputed) await self.TackArchipelagoFieldsReady;
   if (data.action === 'start') {
     run = data.run; world = data.world; coarse = false; behind = 0;
-    fleet = self.TackRivals.create({ sim: Sim, env: data.env, model: data.model, boatId: data.boatId, count: data.count, level: data.level, world, gunTime: data.gunTime });
+    fleet = self.TackRivals.create({ sim: Sim, env: data.env, model: data.model, boatId: data.boatId, count: data.count, level: data.level, world, gunTime: data.gunTime, numbers: data.numbers });
     publish();
     return;
   }
@@ -39,14 +39,17 @@ async function handle(data) {
     // What a step of the computer boats takes, smoothed, in milliseconds.
     cost += (performance.now() - before - cost) * .02;
   }
-  // What the boat can do is measured a little at a time.
-  while (!fleet.measured && performance.now() - started < 14) fleet.learn(20);
+  // What the boat can do is measured a little at a time. A slow machine whose
+  // fleet takes the whole slice still gives the measuring some, so that the
+  // boats know her before long and not never.
+  const until = Math.max(started + 14, performance.now() + 8);
+  while (!fleet.measured && performance.now() < until) fleet.learn(4);
   publish();
 }
 
 function publish() {
   postMessage({
-    type: 'rivals', run, time: world.time, coarse, cost, measured: fleet.measured,
+    type: 'rivals', run, time: world.time, coarse, cost, measured: fleet.measured, numbers: fleet.measured ? fleet.numbers : undefined,
     boats: Object.fromEntries(fleet.boats.map(b => [b.id, fleet.pack(b.state)])),
     races: Object.fromEntries(fleet.boats.map(b => [b.id, { index: b.course.index, started: b.course.started, finished: b.course.finished, time: b.time }]))
   });

@@ -29,6 +29,11 @@
   const guess = c => ({ up: c.kind === 'foiler' ? 55 * D : 46 * D, upTrack: c.kind === 'foiler' ? 58 * D : 51 * D,
     down: c.kind === 'foiler' ? 140 * D : 155 * D, downTrack: c.kind === 'foiler' ? 138 * D : 155 * D,
     upSpeed: 1.5, attack: 16 * D });
+  // Numbers kept from an earlier race are only used when every one is a sane
+  // angle or speed: an old or broken copy is measured again instead.
+  const ANGLES = ['up', 'upTrack', 'down', 'downTrack'];
+  const usable = n => !!n && typeof n === 'object' && ANGLES.every(k => Number.isFinite(n[k]) && n[k] > 0 && n[k] <= Math.PI)
+    && Number.isFinite(n.attack) && n.attack > 0 && n.attack < Math.PI / 2 && Number.isFinite(n.upSpeed) && n.upSpeed > 0 && n.upSpeed < 40;
 
   // Sheet for the apparent wind: the boom a sail's angle of attack inside it.
   function sheetFor(c, awa, tws, attack) {
@@ -619,5 +624,5 @@
     };
   }
 
-  return { LEVELS, calibrate, createHelm, waypoints, sheetFor };
+  return { LEVELS, calibrate, createHelm, waypoints, sheetFor, usable };
 });

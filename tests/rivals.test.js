@@ -212,6 +212,34 @@ test('none, four and eight can be chosen, and never more', () => {
   }
 });
 
+// A slow machine measures the boat for longer than the countdown, so what was
+// measured in an earlier race in this wind is given to the next one.
+test('numbers from an earlier race are used at once, and measuring is skipped', () => {
+  const env = weather('laser'), model = sim.Course.geometry.makeModel(env, sim.profiles.get('laser'), 'gates');
+  const world = { time: 0, boatId: 'laser', seaState: P.seaTarget(env) };
+  P.advanceWaveProfile(world, env);
+  const first = Rivals.create({ sim, env, model, boatId: 'laser', count: 2, world, gunTime: 30 });
+  assert.equal(first.measured, false);
+  while (!first.learn(400));
+  const numbers = JSON.parse(JSON.stringify(first.numbers));
+  assert.ok(numbers.upSpeed > 0 && numbers.up > 0);
+  const next = Rivals.create({ sim, env, model, boatId: 'laser', count: 2, world, gunTime: 30, numbers });
+  assert.equal(next.measured, true);
+  assert.deepEqual(next.numbers, numbers);
+  for (const b of next.boats) assert.deepEqual(b.helm.numbers, numbers);
+  // Broken or old copies are measured again, and the boats sail on finite numbers.
+  const broken = [{ ...numbers, up: null }, { ...numbers, upSpeed: -1 }, { ...numbers, upTrack: 'wide' }, { ...numbers, down: 9 },
+    { ...numbers, attack: 2 }, { ...numbers, upSpeed: 1e9 }, { up: numbers.up }, [], 'x', 7, JSON.parse(JSON.stringify({ ...numbers, up: NaN }))];
+  for (const bad of broken) {
+    const fleet = Rivals.create({ sim, env, model, boatId: 'laser', count: 2, world: { ...world }, gunTime: 30, numbers: bad });
+    assert.equal(fleet.measured, false, JSON.stringify(bad));
+    for (const b of fleet.boats) assert.ok(Object.values(b.helm.numbers).every(Number.isFinite), JSON.stringify(bad));
+    const at = { ...world };
+    for (let i = 0; i < 120; i++) { at.time += sim.fixedDt; fleet.step(sim.fixedDt, { world: at, gunTime: 30, env }); }
+    for (const b of fleet.boats) for (const k of ['x', 'y', 'vx', 'vy', 'theta', 'heel']) assert.ok(Number.isFinite(b.state[k]), `${JSON.stringify(bad)} ${k}`);
+  }
+});
+
 test('the helm gives only what a player gives and leaves the boat alone', () => {
   const Helm = require('../assets/rival-helm.js'), env = weather('laser');
   const model = sim.Course.geometry.makeModel(env, sim.profiles.get('laser'), 'gates');
