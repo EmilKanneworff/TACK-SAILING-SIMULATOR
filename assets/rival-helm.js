@@ -512,7 +512,8 @@
             // Not round after a long try: the other way.
             held += dt;
             if (held > 7) { irons = -irons; held = 0; }
-            order.sheet = .65; order.noExtra = true;
+            // Going ahead the sheet is eased, or the sail turns her back into the wind.
+            order.sheet = forward > .1 ? .25 : .65; order.noExtra = true;
             order.steer = (forward < -.05 ? -1 : 1) * -irons;
             return controls(P, c, s, env, order);
           }

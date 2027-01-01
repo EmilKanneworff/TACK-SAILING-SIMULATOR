@@ -252,3 +252,27 @@ test('the helm gives only what a player gives and leaves the boat alone', () => 
   assert.equal(JSON.stringify([state.x, state.y, state.theta, state.vx, state.vy, state.rudder, state.sheet]), before);
   assert.ok(Math.abs(control.steer) <= 1 && Math.abs(control.trim) <= 1);
 });
+
+// Stopped close to the wind with a little way on, she must fall off and get
+// going. With the sheet held in, the sail turned her back up each time she was
+// nearly round, and she lay there for ten seconds and more (1 Jan).
+test('a boat stopped close to the wind falls off and gets going', () => {
+  const Helm = require('../assets/rival-helm.js'), env = { ...weather('laser'), gusts: 0, waveHeight: 0, chop: 0 };
+  const model = sim.Course.geometry.makeModel(env, sim.profiles.get('laser'), 'gates');
+  const origin = (90 - env.direction) * P.DEG;
+  for (const side of [1, -1]) {
+    const course = new sim.Course(env, 'course', 'gates', model);
+    course.storage = false;
+    const theta = origin + side * 35 * P.DEG;
+    const state = sim.createBoat('laser', { x: model.spawn.x, y: model.spawn.y, theta, vx: .3 * Math.cos(theta), vy: .3 * Math.sin(theta), sheet: .9, crewSide: -side }, env);
+    course.beginCountdown(-60000, state);
+    const helm = Helm.createHelm({ sim, boatId: 'laser', course });
+    let t = 60, free = null;
+    for (; t < 80 && free === null; t += dt) {
+      sim.stepBoat(state, helm.control(state, env, { now: t, dt }), env, dt);
+      const forward = state.vx * Math.cos(state.theta) + state.vy * Math.sin(state.theta);
+      if (forward > 1.2) free = t - 60;
+    }
+    assert.ok(free !== null && free < 10, `side ${side}: fri efter ${free?.toFixed(1) ?? 'aldrig'} s`);
+  }
+});
