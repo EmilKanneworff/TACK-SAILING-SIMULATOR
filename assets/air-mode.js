@@ -23,6 +23,8 @@ function worldFor(env,boat){
  const now={env,boat};
  const P=global.TackSimulation.physics,W=global.TackSimulation.terrain??global.SailingWorld,T=global.SailingTown,bounds=W?.bounds;
  let seaOf=null,seaKey=null;const sea=()=>{const e=now.env,b=now.boat;if(seaKey!==e||seaOf?.waveCurrent!==b?.seaState){seaKey=e;seaOf={...e,noWash:true,waveCurrent:b?.seaState??e.waveCurrent,waveProfile:b?.waveProfile??e.waveProfile};}return seaOf;};
+ // The land itself, and the town's quays and streets, without what stands on it.
+ const terrain=(x,y)=>{const h=W?.shownHeight?W.shownHeight(x,y):W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null;return Math.max(h??-99,town??-99);};
  const world=A.world({
   water:(x,y,t)=>P.waveHeightAt(x,y,t,sea()),
   sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea());return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
@@ -30,14 +32,14 @@ function worldFor(env,boat){
   // on) and roofs. Below the water line nothing is ground: there it is water.
   // The land as it is drawn (shownHeight): away from the harbours the boats' own
   // terrain (heightAt) stands up to tens of metres higher, and she would land in the air.
-  ground:(x,y)=>{const h=W?.shownHeight?W.shownHeight(x,y):W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null,roof=T?.roof?.(x,y);const top=Math.max(h??-99,town??-99,roof??-99);return top>.05?top:null;},
+  ground:(x,y)=>{const top=Math.max(terrain(x,y),T?.roof?.(x,y,true)??-99,houseTop(x,y,terrain));return top>.05?top:null;},
   obstacles:null,
   // The craft's own sea and wind leave out her own rotor's wash.
   wind:(x,y,t)=>{const w=P.windAt(x,y,t,sea(),10);return [w.vx,w.vy];},
   edge:bounds?(x,y)=>{const m=250,d=[[x-bounds.minX,1,0],[bounds.maxX-x,-1,0],[y-bounds.minY,0,1],[bounds.maxY-y,0,-1]].sort((a,b)=>a[0]-b[0])[0];return d[0]<m?{nx:d[1],ny:d[2],depth:m-d[0],zone:m}:null;}:null,
   ceiling:1200
  });
- world.obstacles=obstacles(world.ground);world.solid=solid(world.ground);world.now=now;
+ world.obstacles=obstacles(world.ground,terrain);world.solid=solid(world.ground,terrain);world.now=now;
  return world;
 }
 
@@ -50,18 +52,21 @@ function houses(){
  if(houseGrid)return houseGrid;houseGrid=new Map();
  const lists=[...(global.SeaChart?.ports||[]).flatMap(p=>[[p.buildings||[],p.cx||0,p.cy||0],[p.town||[],p.cx||0,p.cy||0]]),...(global.IslandTowns||[]).map(t=>[t.houses,0,0])];
  for(const [list,ox,oy] of lists)for(const h of list){if(!Array.isArray(h)||h.length<9)continue;const eaves=(+h[3]||30)/10,a=+h[4]||0,c=Math.cos(a),sn=Math.sin(a);
-  for(let k=5;k+3<h.length;k+=4){const box={x:ox+h[k],y:oy+h[k+1],l:h[k+2]/2,w:h[k+3]/2,c,s:sn,top:eaves+Math.min(h[k+2],h[k+3])*.45};
+  for(let k=5;k+3<h.length;k+=4){const box={x:ox+h[k],y:oy+h[k+1],l:h[k+2]/2,w:h[k+3]/2,c,s:sn,top:eaves+Math.min(h[k+2],h[k+3])*.45,id:h[0]};
    const r=Math.hypot(box.l,box.w);for(let i=Math.floor((box.x-r)/50);i<=Math.floor((box.x+r)/50);i++)for(let j=Math.floor((box.y-r)/50);j<=Math.floor((box.y+r)/50);j++){const key=i+':'+j;(houseGrid.get(key)||houseGrid.set(key,[]).get(key)).push(box);}}}
  return houseGrid;
 }
-function houseAt(x,y,z,ground){
+// The top of the house over (x,y), in metres over the sea, or -Infinity: as it
+// is drawn (house-tops.js), and reckoned from its eaves only until it has been.
+function houseTop(x,y,terrain){
+ const H=global.TackHouseTops;let top=H?.at(x,y)??-Infinity;
  for(const b of houses().get(Math.floor(x/50)+':'+Math.floor(y/50))||[]){const u=x-b.x,v=y-b.y;
-  if(Math.abs(u*b.c+v*b.s)<b.l&&Math.abs(v*b.c-u*b.s)<b.w&&z<(ground(b.x,b.y)??0)+b.top)return true;}
- return false;
+  if(Math.abs(u*b.c+v*b.s)<b.l&&Math.abs(v*b.c-u*b.s)<b.w&&!H?.drawn(b.id))top=Math.max(top,Math.max(0,terrain(b.x,b.y))+b.top);}
+ return top;
 }
 // What the craft hits: houses, and quays, piles, bridges and beacons from the
 // boats' own contact shapes. Tried at the middle and at the rotor tips or wing tips.
-function obstacles(ground){
+function obstacles(ground,terrain){
  const C=global.SailingContact;
  const ring=[[0,0]];for(let k=0;k<8;k++){const a=k*Math.PI/4;ring.push([Math.cos(a),Math.sin(a)],[Math.cos(a)*.5,Math.sin(a)*.5]);}
  return (x,y,z,r=0)=>{
@@ -72,7 +77,7 @@ function obstacles(ground){
   if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&q.low<z+1.6){const d=Math.hypot(q.x-x,q.y-y)-(q.r||.15);
    if((q.high>z+.4&&d<r)||(q.high>z-1.1&&d<1.3))return q.high-Math.max(0,q.low)>6?'ramte en mast':'ramte en pæl';}
   for(const [ux,uy] of ring){const px=x+ux*r,py=y+uy*r;
-   if(houseAt(px,py,z,ground))return 'ramte et hus';
+   if(z<houseTop(px,py,terrain))return 'ramte et hus';
    const hit=C?.solidAt?.(px,py,z);if(hit)return 'ramte '+(hit.id==='bridge'||hit.kind==='bridge'?'broen':'en kaj eller pæl');}
   return null;
  };
@@ -97,12 +102,12 @@ function markAt(x,y,z,ground,spare=0){
 // the moored and sleeping boats), a house, a quay or a bridge, and trees and the
 // rest of what is drawn, from the cameras' own map of heights (camera-clear.js),
 // which is filled about the craft while she flies.
-function solid(ground){
+function solid(ground,terrain){
  const C=global.SailingContact;
  // spare: room to keep from thin things, when a place to stand her is sought.
  return (x,y,z,spare=0)=>{
   if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&z>q.low-.1&&z<q.high+.1&&Math.hypot(q.x-x,q.y-y)<(q.r||.15)+.12+spare)return q.high-Math.max(0,q.low)>6?'en mast':'en pæl';
-  if(houseAt(x,y,z,ground))return 'et hus';
+  if(z<houseTop(x,y,terrain))return 'et hus';
   const mark=markAt(x,y,z,ground,spare);if(mark)return mark;
   const hit=C?.solidAt?.(x,y,z);if(hit)return hit.id==='bridge'||hit.kind==='bridge'?'broen':'en kaj';
   const top=mode.clear?.built(x,-y)??-Infinity;if(top>z&&top>(ground(x,y)??0)+1.5)return 'et træ eller et tag';

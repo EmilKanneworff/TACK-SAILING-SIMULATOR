@@ -83,9 +83,11 @@ function survey(){
  const W=g.SailingWorld,island=W.ISLANDS.find(i=>i.id==='fyn'),lands=W.ISLANDS.filter(i=>i.id==='fyn'||i.id==='faaborg-havnekvarter'),cells=new Map(),streets=new Map(),nodes=new Map();
  const file=(map,x,y,r,item)=>{for(let i=Math.floor((x-r)/CELL);i<=Math.floor((x+r)/CELL);i++)for(let j=Math.floor((y-r)/CELL);j<=Math.floor((y+r)/CELL);j++){const k=i*4096+j;let list=map.get(k);if(!list)map.set(k,list=[]);list.push(item);}};
  // Boxes and poles are filed by the squares they touch, with room for the car.
- const box=([x,y,a,l,w],roof=0)=>file(cells,x,y,Math.hypot(l,w)+9,{x,y,c:Math.cos(a),s:Math.sin(a),l,w,r:Math.hypot(l,w),roof});
+ const box=([x,y,a,l,w],roof=0,house=false)=>file(cells,x,y,Math.hypot(l,w)+9,{x,y,c:Math.cos(a),s:Math.sin(a),l,w,r:Math.hypot(l,w),roof,house});
  // Houses know how high their ridge is, so that a camera can keep clear of them.
- for(const [id,,,eaves,angle,...parts] of [...P.buildings,...P.town])if(id!==KANALVEJ&&!TIMBER.includes(id))for(let k=0;k<parts.length;k+=4)box([parts[k],parts[k+1],angle,parts[k+2]/2,parts[k+3]/2],eaves+.42*Math.min(parts[k+2],parts[k+3]));
+ // The eaves are in decimetres: added as metres they put an unseen roof up to
+ // 140 m over the town.
+ for(const [id,,,eaves,angle,...parts] of [...P.buildings,...P.town])if(id!==KANALVEJ&&!TIMBER.includes(id))for(let k=0;k<parts.length;k+=4)box([parts[k],parts[k+1],angle,parts[k+2]/2,parts[k+3]/2],eaves/10+.42*Math.min(parts[k+2],parts[k+3]),true);
  for(const q of WORKSHOP)box(q,5.4);for(const [q,high] of WALK)box(q,high);for(const q of STANDING.things)box(q);
  for(const [x,y,r] of STANDING.poles)file(cells,x,y,r+9,{x,y,r,pole:true});
  for(const [width,...p] of P.roads)for(let k=2;k<p.length;k+=2){
@@ -156,10 +158,12 @@ function hit(box,half=box.half){
  }
  return worst;
 }
-// The top of the house over a point, or nothing where there is none.
-function roof(x,y){
+// The top of the house over a point, or nothing where there is none. With
+// `yard` only what stands about the houses: flying reads the houses themselves
+// as they are drawn (house-tops.js).
+function roof(x,y,yard=false){
  const {P,cells}=map();if(!P)return -Infinity;const u=x-P.cx,v=y-P.cy;
- for(const q of at(cells,u,v)||[])if(q.roof&&Math.abs((u-q.x)*q.c+(v-q.y)*q.s)<q.l+.4&&Math.abs((v-q.y)*q.c-(u-q.x)*q.s)<q.w+.4)return height(q.x+P.cx,q.y+P.cy)+q.roof;
+ for(const q of at(cells,u,v)||[])if(q.roof&&!(yard&&q.house)&&Math.abs((u-q.x)*q.c+(v-q.y)*q.s)<q.l+.4&&Math.abs((v-q.y)*q.c-(u-q.x)*q.s)<q.w+.4)return height(q.x+P.cx,q.y+P.cy)+q.roof;
  return -Infinity;
 }
 // Where on the way down a point is: metres left, how far aside, and the next

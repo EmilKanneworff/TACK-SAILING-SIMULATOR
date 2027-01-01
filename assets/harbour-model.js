@@ -153,6 +153,11 @@
    if(!cache.has(hex)){tint.set(hex);cache.set(hex,[tint.r,tint.g,tint.b].map(v=>Math.round(255*v)));}
    return cache.get(hex);
   };
+  // The triangles written since index `from`, each as three corners.
+  function triangles(from,each){
+   const at=i=>[positions[i*3],positions[i*3+1],positions[i*3+2]];
+   for(let i=from;i<indices.length;i+=3)each(at(indices[i]),at(indices[i+1]),at(indices[i+2]));
+  }
   // Corners run anticlockwise seen from the front, starting low on the left.
   // `directions` replaces the flat normal for rounded shapes; `shade` scales the tint.
   function face(points,color,cell=0,directions=null,shade=1){
@@ -223,7 +228,7 @@
    geometry.computeBoundingSphere();
    return result;
   }
-  return {face,skin,box,spar,solid,mesh,moor,mark:()=>indices.length};
+  return {face,skin,box,spar,solid,mesh,moor,triangles,mark:()=>indices.length};
  }
 
  // Ridge height above ground in metres and special traits per building,
@@ -387,6 +392,11 @@
   }});
  }
  // The belfry and the houses built one by one (TackLandmarks).
+ // How high a house stands as it is drawn is noted for what flies (house-tops.js).
+ function topped(out,house,draw){
+  const from=out.mark();draw();
+  g.TackHouseTops?.note(house[0],each=>out.triangles(from,each));
+ }
  function special(out,extra,b,heightAt,cx,cy){
   if(b[0]===586254782)belfry(out,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
   else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out,extra,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
@@ -953,9 +963,9 @@
   // level, so that it costs triangles only close by, where its own takes over.
   const plainly=b=>detail===0||!!g.HouseDetails?.[b[0]]?.k;
   for(const b of port.buildings){
-   if(!special(solid,later,b,heightAt,cx,cy))described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
+   topped(solid,b,()=>special(solid,later,b,heightAt,cx,cy)||described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b)));
   }
-  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
+  for(const b of port.town)if(!g.TackLandmarks?.[b[0]])topped(solid,b,()=>described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b)));
   // A castle's walls, grass banks and moats, each along its line at its height above the sea.
   for(const [kind,top,...line] of port.ramparts||[]){
    const p=pairs(line).map(([x,y])=>[cx+x,cy+y]);
@@ -1169,7 +1179,7 @@
   const solid=writer(T),fittings=[],heightAt=(x,y)=>g.SailingWorld.shownHeight(x,y);
   const later=Object.fromEntries(['face','spar','box'].map(name=>[name,(...a)=>fittings.push(out=>out[name](...a))]));
   const details=[];
-  for(const house of town.houses)if(far)building(solid,later,house,heightAt,0,0,false,far);else described(T,solid,later,house,heightAt,0,0,false,details,lean);
+  for(const house of town.houses)topped(solid,house,()=>far?building(solid,later,house,heightAt,0,0,false,far):described(T,solid,later,house,heightAt,0,0,false,details,lean));
   // The streets and parking places, and the hedges and trees off them.
   const laid=g.TackRoads.of(town);
   g.TackRoads.lay(T,solid,laid,town.houses,heightAt,lean||!!far);
