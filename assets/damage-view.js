@@ -352,8 +352,9 @@ function boatBlow(s,speedBefore){
  // itself meets counts (a boom tip sweeps much faster than the boat goes).
  if(t&&t.n>r.n){r.n=t.n;const l=t.last;if(l&&!SPARS.has(l.part))blow={speed:l.speed,soft:l.soft,along:t.slide||0,target:l.against,x:l.x,side:l.side,nx:l.nx,ny:l.ny};}
  // Running onto the shore or a rock: no knock is written, only the bed is met.
+ // Sand is soft and stone is not (damage.js).
  const bed=!!(s.ground?.contact&&!s.ground.dockId);
- if(!blow&&bed&&!r.bed&&!s.tow){const a=Math.atan2(s.vy,s.vx);blow={speed:speedBefore,target:'stone',x:r.card.length*.35,side:1,nx:-Math.cos(a),ny:-Math.sin(a)};}
+ if(!blow&&bed&&!r.bed&&!s.tow)blow=dmg.bedBlow(s,speedBefore,r.card.length);
  r.bed=bed;
  if(!blow)return;
  const stage=dmg.stageFor(r.d.cls,{...blow,mass});
