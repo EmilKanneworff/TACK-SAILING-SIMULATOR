@@ -109,6 +109,24 @@ function swap(port,row,left){
  g.SailingWorld?.reberth?.(port,row,next);g.SailingContact?.rebuild?.();
  return true;
 }
+// In multiplayer the host says who took which sleeper, in turn, and every window
+// does the same swaps in the same order. `list` is the room's takes, each
+// {port, i (her place in the harbour's list), left:{id,x,y,theta}}. Only the
+// ones not yet done are done. Returns them, each with its harbour.
+const taken=[];
+function follow(list){
+ const done=[];
+ if(!Array.isArray(list))return done;
+ for(let k=taken.length;k<list.length;k++){
+  const take=list[k],port=chart.ports.find(p=>p.id===take?.port),row=port?.boats?.[take.i];
+  taken.push(take);
+  if(row&&take.left&&boats.get(take.left.id)&&swap(port,row,take.left))done.push({take,port});
+ }
+ return done;
+}
+// How often the place of this sleeper has been taken so far: the host grants a
+// take only when the asker counted as it did, so two cannot take the same boat.
+const times=(port,row)=>{const i=(port.boats||[]).indexOf(row);return taken.filter(t=>t.port===port.id&&t.i===i).length;};
 // Her simple likeness, from her own measures. `out` is the harbour's writer,
 // `at(u,v,h)` a point of hers in the scene.
 const HULLS=['#eceae3','#e7e5dc','#f0eee8','#22395a','#6b2926','#d8d2bd','#2e5146'],COVERS=['#2d4f7e','#8a2f2c','#3b6a55','#c9c3b0'];
@@ -167,5 +185,5 @@ function draw(out,at,id,seed){
   out.face([at(L*.08,B*.16,deck+up),at(L*.08,-B*.16,deck+up),at(L*.04,-B*.14,deck+up*1.45),at(L*.04,B*.14,deck+up*1.45)],'#35464e');
  }
 }
-g.TackSleepers={of,swap,draw};
+g.TackSleepers={of,swap,follow,times,draw};
 });
