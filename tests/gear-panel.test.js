@@ -300,14 +300,15 @@ test('a knock is told once and leaves scratches in the side; fenders are squeeze
   test.setTimeout(150000);
   await sail(page, 'dinghy');
   const toast = page.locator('#toast');
-  // Drifts broadside into the quay in Faaborg at two knots.
+  // Drifts broadside into the quay in Faaborg at two knots, the sheet in so the
+  // boom stays over her: this is about the hull, not the boom.
   const quay = { x: 111.08, y: -65.09, theta: -1.5273, n: { x: .9991, y: .0434 } };
   // The tyres on that quay save the paint as well. The piles of this jetty do not.
   const jetty = { x: 210.48, y: -99.74, theta: -1.7462, n: { x: .9847, y: -.1745 } };
   const knock = async (fenders, spot) => {
     await page.evaluate(({ out, spot: { n, ...at } }) => {
       const { state, env } = SAILING_GAME, P = SailPhysics;
-      env.speed = 0; Object.assign(state, P.createState({ boatId: 'dinghy', ...at, time: state.time, vx: 0, vy: 0, sheet: 0 }, env), { touch: undefined });
+      env.speed = 0; Object.assign(state, P.createState({ boatId: 'dinghy', ...at, time: state.time, vx: 0, vy: 0, sheet: 1 }, env), { touch: undefined });
       state.gear = out ? { fenders: 1 } : undefined; TackGear.order('fenders', out || null);
       const gap = SailingGear.nearestDock(state, SailingBoats.get('dinghy')).distance - .45;
       state.x += n.x * gap; state.y += n.y * gap; state.vx = n.x; state.vy = n.y;

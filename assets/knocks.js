@@ -7,6 +7,7 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),KNOT=1.94384;
   const AGAINST={quay:'kajen',mole:'molen',pier:'broen',pile:'pælen',moored:'en fortøjet båd',boat:'en anden båd',beacon:'fyrpælen',buoy:'bøjen',stone:'en sten',car:'bilen',trailer:'traileren'};
   const WHO={mast:'Masten',boom:'Bommen',sprit:'Bovsprydet',keel:'Kølen',daggerboard:'Sværdet',rudder:'Roret',foil:'Foilen',beam:'Bjælken',arch:'Bøjlen',windscreen:'Ruden',console:'Pulten',tower:'Overbygningen'};
+  const SPARS=new Set(['mast','boom','sprit']);
   const knots=speed=>(speed*KNOT).toFixed(1).replace('.',',')+' knob';
 
   // ---- Messages ------------------------------------------------------------
@@ -27,8 +28,12 @@
         this.seen=t.n;
         // The hull right after the fenders is the same blow, only worse.
         const after=this.blow||(s.time-this.soft<1.5?{speed:this.softSpeed,soft:true}:null),last=t.last;
-        if(!this.blow||last.energy>this.blow.energy||this.blow.soft&&!last.soft)
-          this.blow={at:s.time,against:last.against,speed:Math.max(last.speed,after?.speed||0),energy:last.energy,soft:last.soft,part:last.part,flat:!last.soft&&!!after?.soft};
+        // A spar that swings against the quay is told as itself only when the
+        // hull meets nothing: what the hull meets comes first, and a spar never
+        // says the fenders went flat.
+        const spar=SPARS.has(last.part),overHull=spar&&this.blow&&!SPARS.has(this.blow.part),overSpar=!spar&&this.blow&&SPARS.has(this.blow.part);
+        if(!overHull&&(!this.blow||overSpar||last.energy>this.blow.energy||this.blow.soft&&!last.soft))
+          this.blow={at:s.time,against:last.against,speed:Math.max(last.speed,after?.speed||0),energy:last.energy,soft:last.soft,part:last.part,flat:!spar&&!last.soft&&!!after?.soft};
       }
       // Wait for the blow to be over, so that the words tell how it went.
       if(this.blow&&s.time-this.blow.at>.45)this.tell(t);
