@@ -14,8 +14,8 @@
       steps:[
         {text:'På sejlet sidder små tråde. Ligger de fladt bagud, trækker sejlet godt.'},
         {text:'Se dem tæt på. Tryk Æ eller knappen Tell tails.',point:['#tellButton'],until:{tells:true}},
-        {text:'Slæk helt ud: hold S eller ↓. Se tråden blafre. Sejlet vil hales ind.',point:['.helm-keys','#bridgeThrottle','#tellView'],until:{trim:[0,.15],word:'haul',hold:1.5}},
-        {needs:'overhaul',text:'Hal helt ind: hold W eller ↑. Nu hænger tråden i læ. Sejlet vil slækkes.',point:['.helm-keys','#bridgeThrottle','#tellView'],until:{trim:[.85,1],word:'ease',hold:1.5}},
+        {text:'Slæk helt ud: hold S eller ↓. Se tråden blafre. Sejlet vil hales ind.',point:['.helm-keys','#bridgeThrottle','#tellView'],until:{trim:[0,.25],word:'haul',hold:1.5}},
+        {needs:'overhaul',text:'Hal helt ind: hold W eller ↑. Nu hænger tråden i læ. Sejlet vil slækkes.',point:['.helm-keys','#bridgeThrottle','#tellView'],until:{trim:[.75,1],word:'ease',hold:1.5}},
         {text:'Find midten. Slæk og hal, til der står GODT over storsejlet.',point:['#tellView'],until:{word:'good',hold:2}},
         {title:'Prøv selv',text:'Drej båden med A eller D. Trim så til, til trådene strømmer igen, og hold det i 3 sekunder.',point:['#tellView'],until:{turned:25,word:'good',hold:3}}
       ]},
@@ -98,7 +98,6 @@
       this.next.hidden=over||!!step.until;this.skip.hidden=over||!step.until;
       this.again.hidden=this.more.hidden=!over;
       this.point(step?.point||[]);
-      if(over)this.api.calm();
     }
     // A pulsing frame round each thing the step speaks of.
     point(targets){

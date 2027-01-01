@@ -86,9 +86,11 @@ for (const boat of SAILING) {
     expect(await trimUntil(page, await step(page)), 'no good trim after the turn: ' + JSON.stringify(await facts(page))).toBe(true);
     await expect(page.locator('#lessonCard h3')).toHaveText('Godt klaret');
     if (film) await shot(page, '8-klaret');
-    // The player's own weather is back.
-    expect(await page.evaluate(() => [SAILING_GAME.env.speed, SAILING_GAME.env.gusts, SAILING_GAME.env.helmHold])).toEqual(weather);
+    // The wind does not jump under her while the card is up; closing it gives
+    // the player's own weather back.
+    expect(await page.evaluate(() => SAILING_GAME.env.speed)).toBe(5);
     await page.locator('#lessonClose').click();
+    expect(await page.evaluate(() => [SAILING_GAME.env.speed, SAILING_GAME.env.gusts, SAILING_GAME.env.helmHold])).toEqual(weather);
     await expect(page.locator('#lessonCard')).toBeHidden();
     await expect(page.locator('.lesson-mark')).toHaveCount(0);
     expect(page.errors).toEqual([]);
