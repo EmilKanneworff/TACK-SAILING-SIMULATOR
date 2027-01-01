@@ -53,7 +53,13 @@ function config(){
   cockpitMinX:-2.45,cockpitMaxX:.55,cockpitHalfWidth:.95,cockpitFloorY:.26,cockpitRadius:.15,crewX:.10,crewFloatVolume:.08,
   hydroNx:18,hydroNz:12,hydroNy:5,mastFloatVolume:.01,rigDragLinear:10,rigDragQuadratic:6,rigRollDamping:300,rigPitchDamping:500,rigYawDamping:220,capsizeAngle:104*D,
   propulsion:{idle:650,limit:4800,astern:2800,gear:1.50,diameter:.36,pitch:.52,inertia:.75,
-   kt:.45,advance:1.48,kq0:.1165,kq1:.0778,blade:.0765,cavitation:.0725,reverse:.55,twist:{ahead:.18,astern:.50},
+   // A duoprop: two propellers turning against each other on one leg, as the
+   // sterndrives of Scandinavian day cruisers have. Together they carry some
+   // 1.6 times the blade of one outboard propeller, so she lifts onto the
+   // plane in about five seconds, as a bowrider of her size does on film,
+   // instead of standing on her tail with the propeller blown out. Their
+   // pitch sets where the thrust runs out: some 39 knots at full revs.
+   kt:.45,advance:1.35,kq0:.1165,kq1:.0778,blade:.12,cavitation:.0725,reverse:.55,twist:{ahead:.18,astern:.50},
    torque:[[0,190],[650,290],[1500,375],[2500,408],[3200,405],[4000,372],[4600,335],[4800,305],[5000,0]],
    load:[[650,30],[1000,45],[1500,80],[2000,125],[2500,170],[3000,215],[3500,255],[4000,295],[4500,330],[4800,345]],droop:1.5,
    gearcase:.14,air:.5,bounce:.955,airFrom:6,airTo:13,

@@ -31,6 +31,16 @@ test('full throttle: she planes within fourteen seconds and runs at some 38 knot
   assert.ok(knots(s) > 35 && knots(s) < 41, `top ${knots(s)}`);
 });
 
+// A 5.5 m bowrider of 150 hp on film: on the plane in 3.2 s, 20 mph (17 knots)
+// in 4.8 s and 30 mph (26 knots) in 7.5 s. She has more engine and more weight.
+test('full throttle: 17 knots in some five seconds and 26 in some eight, as a bowrider on film', () => {
+  const s = boat();let seventeen = null, twentySix = null;
+  for (let i = 0; i < 12 * 60; i++) { run(s, 1 / 60, { steer: 0, motor: { throttle: 1 } }); const t = (i + 1) / 60;
+    if (seventeen == null && knots(s) >= 17) seventeen = t; if (twentySix == null && knots(s) >= 26) twentySix = t; }
+  assert.ok(seventeen > 3.5 && seventeen < 6.5, `17 knots after ${seventeen} s`);
+  assert.ok(twentySix > 6 && twentySix < 9.5, `26 knots after ${twentySix} s`);
+});
+
 test('more throttle is always more speed', () => {
   let last = 0;
   for (const throttle of [.3, .5, .7, 1]) { const v = knots(run(boat(), 30, { steer: 0, motor: { throttle } })); assert.ok(v > last + 2, `${throttle}: ${v} after ${last}`); last = v; }
