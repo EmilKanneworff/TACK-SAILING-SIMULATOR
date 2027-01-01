@@ -358,11 +358,11 @@ function message(text){const t=document.getElementById('toast');if(t){t.textCont
 function picker(choose){
  const list=document.getElementById('boatPicker');if(!list||document.getElementById('airGroup'))return;
  const box=list.querySelector('.boat-list,.boat-options')||list.querySelector('.boat-option')?.parentElement||list;
- const head=document.createElement('div');head.id='airGroup';head.className='air-group';head.innerHTML='<h3 style="margin:14px 0 6px;font-size:14px;letter-spacing:.04em;opacity:.8">LUFT</h3>';
+ const head=document.createElement('div');head.id='airGroup';head.className='air-group';head.style.gridColumn='1/-1';head.innerHTML='<h3 style="margin:14px 0 6px;font-size:14px;letter-spacing:.04em;opacity:.8">LUFT</h3>';
  box.appendChild(head);
  for(const [id,craft] of Object.entries(CRAFT)){
   const b=document.createElement('button');b.className='boat-option air-option';b.dataset.air=id;b.type='button';
-  b.innerHTML=`<strong>${craft.physics.CARD.name}</strong><span>${craft.about||''}</span>`;
+  b.innerHTML=`<img fetchpriority="low" src="assets/model-${id}.webp" alt=""><strong>${craft.physics.CARD.name}</strong><span>${craft.about||''}</span>`;
   b.onclick=()=>choose(id);box.appendChild(b);
  }
 }
