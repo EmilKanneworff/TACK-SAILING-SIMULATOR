@@ -43,6 +43,25 @@ function stop() {
 const pose = s => ({ x: s.x, y: s.y, vx: s.vx, vy: s.vy, theta: s.theta, heel: s.heel, pitch: s.pitch || 0, heave: s.heave || 0, omega: s.omega, boatId: s.boatId });
 const worldOf = s => ({ time: s.time, boatId: s.boatId, seaState: s.seaState, seaStateRate: s.seaStateRate, waveProfile: s.waveProfile, windClimate: s.windClimate });
 const gunOf = (s, course) => course.phase === 'countdown' || course.time <= 0 ? s.time + course.countdown : s.time - course.time;
+// What the boat was measured to do in a wind, kept for the next race in that
+// wind: measuring takes a slow machine longer than the countdown. A new
+// release measures again.
+const NUMBERS = 'tack.rivals.numbers';
+// The release's revision is a hash of the page and all its files; a page
+// without one (opened from disk) keeps nothing.
+const numbersKey = (boatId, env) => {
+  const revision = globalThis.document?.querySelector?.('meta[name="fri-vind-revision"]')?.content;
+  return revision ? [revision, boatId, Math.round(Math.max(2, env.speed || 6) * 2) / 2].join('|') : null;
+};
+function readNumbers(key) { try { return key && JSON.parse(localStorage.getItem(NUMBERS) || '{}')[key] || null; } catch { return null; } }
+function keepNumbers(key, numbers) {
+  if (!key) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(NUMBERS) || '{}'), rev = key.split('|')[0];
+    for (const old of Object.keys(all)) if (old.split('|')[0] !== rev) delete all[old];
+    all[key] = numbers; localStorage.setItem(NUMBERS, JSON.stringify(all));
+  } catch {}
+}
 // What the worker needs of the weather, without what cannot be sent.
 const weather = env => { const { lee, marks, boatWater, hullWater, sharedSea, ...plain } = env; return plain; };
 
@@ -62,7 +81,7 @@ function start(bridge, course) {
   const url = new URL('rival-worker.js', script);
   if (globalThis.TackRequireArchipelagoFields) url.searchParams.set('fields', 'precomputed');
   try { worker = new Worker(url); } catch { return; }
-  const id = run;
+  const id = run, key = numbersKey(state.boatId, bridge.env());
   fleet = new globalThis.FriVindFleet({ scene: bridge.scene, env: bridge.env, state: bridge.state, lee: bridge.lee,
     limit: bridge.limit, results() {}, weather() {}, race() {}, free() {}, correct() {}, wait() {}, enter() {}, lobby() {} }, () => {});
   const { NAMES, COLOURS } = globalThis.TackRivals;
@@ -72,6 +91,7 @@ function start(bridge, course) {
   worker.onmessage = ({ data }) => {
     if (id !== run) return;
     if (data.type === 'rivals-failed') { globalThis.TackCrashLog?.record('contained', data.message, { part: 'computerbåde' }); stop(); return; }
+    if (data.numbers && !info?.measured) keepNumbers(key, data.numbers);
     info = data; last = performance.now();
     fleet.receive({ time: data.time, serial: 1, mode: 'course', boats: data.boats, races: data.races, acks: {}, results: [] });
   };
@@ -79,7 +99,7 @@ function start(bridge, course) {
   sentAt = state.time;
   gun = gunOf(state, course);
   worker.postMessage({ action: 'start', run: id, boatId: state.boatId, count: choice.count, level: choice.level,
-    env: weather(bridge.env()), model: course.model, world: worldOf(state), gunTime: gun });
+    env: weather(bridge.env()), model: course.model, world: worldOf(state), gunTime: gun, numbers: readNumbers(key) });
 }
 
 // After each step of the player's boat.

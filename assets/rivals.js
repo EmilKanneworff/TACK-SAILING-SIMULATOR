@@ -55,10 +55,12 @@
     return out;
   }
 
-  function create({ sim, env, model, boatId, count = 4, level = 'medium', world, gunTime, calibrate = true, skill, seed = 0 }) {
+  function create({ sim, env, model, boatId, count = 4, level = 'medium', world, gunTime, calibrate = true, skill, seed = 0, numbers = null }) {
     const P = sim.physics, boat = sim.profiles.get(boatId), field = { ...env, boatId };
     count = Math.max(0, Math.min(MAX, Math.floor(count) || 0));
-    const measure = calibrate && count ? Helm.calibrate({ sim, boatId, env: field }) : null;
+    numbers = Helm.usable(numbers) ? { up: numbers.up, upTrack: numbers.upTrack, down: numbers.down, downTrack: numbers.downTrack, upSpeed: numbers.upSpeed, attack: numbers.attack } : null;
+    // Numbers measured in an earlier race in this wind are used as they are.
+    const measure = calibrate && count && !numbers ? Helm.calibrate({ sim, boatId, env: field }) : null;
     const places = grid(model, boat, count), ghost = { boatId, buoys: undefined };
     const fouled = [];
     const boats = places.map((place, i) => {
@@ -72,7 +74,7 @@
       course.storage = false;
       course.beginCountdown((gunTime - 30) * 1000, state);
       const mine = typeof skill === 'function' ? skill(i) : level;
-      const helm = Helm.createHelm({ sim, boatId, course, level: mine, seed: seed * 16 + i + 1, slot });
+      const helm = Helm.createHelm({ sim, boatId, course, level: mine, seed: seed * 16 + i + 1, slot, numbers: numbers || undefined });
       return { id: 'rival' + (i + 1), name: NAMES[i], colour: COLOURS[i], level: mine, state, course, helm, time: null, control: null };
     });
     let ticks = 0, measured = !measure;
@@ -169,7 +171,7 @@
       }
     }
 
-    return { boats, fouled, learn, step, pack, get measured() { return measured; }, get numbers() { return measure?.result(); } };
+    return { boats, fouled, learn, step, pack, get measured() { return measured; }, get numbers() { return numbers || measure?.result(); } };
   }
 
   return { create, grid, pack, MAX, FAR, COLOURS, NAMES, POSE };
