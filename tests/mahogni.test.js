@@ -59,7 +59,7 @@ test('she starts calmly, lifts her bow, and then runs level on the plane', () =>
   between(early, .5, 5, 'knots after the first second');
   between(twenty, 5.5, 8, 'seconds to 20 knots');
   between(thirty, 8, 12, 'seconds to 30 knots');
-  between(bow, 5, 9, 'greatest bow-up angle');
+  between(bow, 7, 11, 'greatest bow-up angle');
   between(at, 8, 16, 'and where she has it');
   assert.ok(s.pitch / D < bow - 1.2, 'the bow comes down again');
 });
@@ -93,7 +93,8 @@ test('she leans into a wide, even turn at every speed, and comes upright again',
     drive(s, 5, { throttle }, { env, steer, each: b => { least = Math.min(least, b.heel * steer / D); most = Math.max(most, b.heel * steer / D); } });
     between(least, 6, 24, 'least lean at ' + what);
     between(most, 8, 26, 'most lean at ' + what);
-    between(Math.hypot(s.vx, s.vy) / Math.abs(s.omega), 18, 60, 'radius at ' + what);
+    // Was 18 to 60 m; the owner asked for a sharper wheel on 31 Dec 2026.
+    between(Math.hypot(s.vx, s.vy) / Math.abs(s.omega), 11, 40, 'radius at ' + what);
     drive(s, 5, { throttle }, { env });
     between(Math.abs(s.heel / D), 0, 4, 'heel after the turn at ' + what);
   }

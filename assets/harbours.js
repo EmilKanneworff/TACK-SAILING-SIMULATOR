@@ -51,6 +51,13 @@
    }
    for(const [,stone,pts,width] of port.docks)chart._line(pts.map(screen),lineStyle[stone],Math.max(1,scale*(width||(stone?1.45:.85))));
   }
+  // The landing places for helicopters.
+  if(scale>.12)for(const pad of g.TackHelipads?.list()||[]){
+   const p=chart.worldToScreen(pad);
+   if(p.x<rect.left-6||p.x>rect.right+6||p.y<rect.top-6||p.y>rect.bottom+6)continue;
+   c.save();c.beginPath();c.arc(p.x,p.y,6,0,7);c.fillStyle='rgba(9,36,50,.8)';c.fill();c.lineWidth=1;c.strokeStyle='#eceade';c.stroke();
+   c.fillStyle='#eceade';c.font='bold 9px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('H',p.x,p.y+.5);c.restore();
+  }
   for(const [,x,y,type] of marks){
    const p=chart.worldToScreen({x,y});
    if(p.x<rect.left-6||p.x>rect.right+6||p.y<rect.top-6||p.y>rect.bottom+6)continue;
@@ -258,6 +265,8 @@
       if(built.mirrored!==mirrored||built.middleMesh&&built.middleMesh.layers.isEnabled(layer)!==mirrored){
        built.mirrored=mirrored;group.traverse(mesh=>{if(mesh.isMesh&&mesh!==built.smallMesh)mirrored?mesh.layers.enable(layer):mesh.layers.disable(layer);});
       }
+      // Stone banks, mole stones, jetty fittings: never on Low (shore-parts in harbour-close.js).
+      if(g.TackShoreParts){built.shore||=g.TackShoreParts.plan(T,port);built.shore.show(group,s.x,s.y,!simple&&(away<60||g.TackShoreParts.near(port,s.x,s.y)));}
       continue;
      }
      const distance=Math.hypot(port.x-s.x,port.y-s.y)-40;
@@ -326,7 +335,15 @@
     if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
    }
   }
-  return {update,landmarks,villages,cylinders,tops,near};
+  // A moored boat has changed places: her harbour's boats are made again.
+  function refresh(port){
+   for(const {group,parts,port:at} of landmarks){
+    const built=at===port&&parts[0];if(!built?.middleMesh)continue;
+    group.remove(built.middleMesh);built.middleMesh.geometry.dispose();built.middleMesh=undefined;
+   }
+   lastX=Infinity;
+  }
+  return {update,refresh,landmarks,villages,cylinders,tops,near};
  }
  g.TackHarbours={draw,makeScene};
 })(globalThis);

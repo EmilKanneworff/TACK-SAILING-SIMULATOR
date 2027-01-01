@@ -73,7 +73,7 @@ class ShoreDetail{
   // In a harbour, by a jetty or with a quay within a stone's throw, the shore is built.
   built(x,y){
     if((g.ArchipelagoData?.harbours||[]).some(p=>(x-p.x)**2+(y-p.y)**2<p.radius**2))return true;
-    for(const port of g.SeaChart?.ports||[])for(const [,,path] of port.docks||[])for(let i=1;i<path.length;i++){
+    for(const port of g.SeaChart?.ports||[])for(const [,,path,,,,mapped] of port.docks||[])for(let i=mapped?path.length:1;i<path.length;i++){
       const [ax,ay]=path[i-1],[bx,by]=path[i],dx=bx-ax,dy=by-ay,u=x-(port.cx??port.x),v=y-(port.cy??port.y);
       const t=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy||1)));
       if(Math.hypot(u-ax-t*dx,v-ay-t*dy)<30)return true;

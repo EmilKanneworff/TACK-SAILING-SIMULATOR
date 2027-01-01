@@ -20,7 +20,7 @@ if(!SEA)throw Error('Havet er ikke indlæst.');
 const PI=Math.PI,DEG=PI/180,EPS=1e-8,CONFIG=B.get('laser');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)),wrap360=x=>((x%360)+360)%360;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);},move=(a,b,d)=>a+clamp(b-a,-d,d);
-const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;if(c.ballast&&s?.wakeBallast)c=B.ballasted(c,s.wakeBallast/c.ballast.max);const guests=s?.guests&&root.TackGuests.aboard(s);if(guests)c=root.TackGuests.load(c,guests);return s?.ashore?B.ashore(c):c;};
+const configFor=s=>{let c=B.get(typeof s==='string'?s:s?.boatId||s?.id);if(c.loads&&s.load)c=c.loads[s.load]??c;if(c.ballast&&s?.wakeBallast)c=B.ballasted(c,s.wakeBallast/c.ballast.max);c=B.engined(c);const guests=s?.guests&&root.TackGuests.aboard(s);if(guests)c=root.TackGuests.load(c,guests);return s?.ashore?B.ashore(c):c;};
 // The ferry has a shaft and a rudder; a powerboat has outboards and a V-bottom.
 const engineRoom=c=>c.sailboard?root.SailingBoard:c.jet?root.SailingJet:c.vee?root.SailingPowerboat:c.azimuth?root.SailingAzimuth:root.SailingFerry;
 const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBalance:true,crewPose:2,ironsHelp:false,helmHold:false,boatId:'laser',controlSensitivity:1,controlRate:1,motionDamping:1});
@@ -102,7 +102,22 @@ const DEFAULT_ENV=Object.freeze({speed:5,direction:0,gusts:.20,waves:.35,autoBal
   // The sea a player sails in. Its height is the one chosen, its period the one a
   // sea of that height has, and the chosen chop says how young it is: a little
   // leaves long even waves, much a short steep sea with everything in it.
+  // The same sea asked for again is the same profile, so everything worked out
+  // from it once (the trains, their heights per level) is found again. Remote
+  // boats and the picture ask with a fresh env each time, and without this the
+  // whole spectrum was laid out anew for every water sample they took.
+  const seaProfiles=new Map();
   function seaProfileFor(env,wind){
+    const key=env.swellDirection+'|'+wind+'|'+env.waveHeight+'|'+env.chop+'|'+env.speed+'|'+env.windSeed;
+    let profile=seaProfiles.get(key);
+    if(!profile){
+      profile=Object.freeze(newSeaProfile(env,wind));
+      if(seaProfiles.size>32)seaProfiles.delete(seaProfiles.keys().next().value);
+      seaProfiles.set(key,profile);
+    }
+    return profile;
+  }
+  function newSeaProfile(env,wind){
     const incoming=Number.isFinite(env.swellDirection)?env.swellDirection:wind;
     const height=clamp(env.waveHeight,0,MAX_WAVE_HEIGHT),chop=clamp(env.chop,0,1),own=SEA.natural(env.speed??DEFAULT_ENV.speed).height;
     // A sea higher than this wind can raise has come from somewhere else and is

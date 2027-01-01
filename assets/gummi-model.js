@@ -207,11 +207,11 @@
     for(let i=0;i<3;i++){const a=i*Math.PI*2/3,blade=new T.SphereGeometry(1,10,6);blade.scale(.008,.058,.046);blade.rotateY(.60);blade.translate(0,.07,0);blade.rotateX(a);screw.add(blade,STEEL);}
     // The tilt hinge sits on the transom; the steering axis just aft of it.
     const tilt=new T.Group(),steer=new T.Group(),hinge=new T.Group();tilt.position.set(PIVOT.x+.10,PIVOT.y,0);steer.position.set(-.10,0,0);tilt.add(steer);hinge.position.set(PIVOT.x,PIVOT.y,0);hinge.add(bright.build(paint));
-    const tiller=arm.build(paint),propeller=screw.build(metalPaint);propeller.position.set(-.29,-.70,0);steer.add(cowl.build(gloss),leg.build(paint),tiller,propeller);
+    const tiller=arm.build(paint),propeller=screw.build(metalPaint),head=cowl.build(gloss),lower=leg.build(paint);propeller.position.set(-.29,-.70,0);steer.add(head,lower,tiller,propeller);
     const power=global.SailingBoatDetails.badge(T,'20 hk',.22,.085);power.position.set(X-.236,.455,0);steer.add(power);scene.hull.add(tilt,hinge);tilt.name='gummi-engine';
     // Where cooling water leaves her; exhaust-spray.js draws it while she runs.
     const jet=new T.Object3D();jet.position.set(X-.13,.12,.06);steer.add(jet);
-    return {tilt,steer,propeller,jet,tiller,spin:0};
+    return {tilt,steer,propeller,jet,tiller,spin:0,parts:{head:[head],leg:[lower],badge:power,outlets:[jet],propeller}};
   }
 
   function build(scene){
@@ -277,6 +277,7 @@
     const helm=s.rudder||0;f.helm=dt?f.helm+(helm-f.helm)*(1-Math.exp(-dt/.05)):helm;
     const trim=m.trim||0;f.trim=dt?mix(f.trim??trim,trim,1-Math.exp(-dt/.18)):trim;
     e.steer.rotation.y=f.helm;shake(s,e,f.trim,rpm);
+    global.TackCraftKit.sizeEngine(scene.T,c,e,e.parts);
     const turns=rpm/60/c.propulsion.gear*(own.gear?1:0),way=(own.gear||0)<0?-1:1;
     e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37):turns*dt)*Math.PI*2*way)%(Math.PI*2);e.propeller.rotation.x=e.spin;
     pose(scene,f,s);

@@ -68,7 +68,7 @@ test('she reaches 20 and 30 knots as fast as the real boat', asTested(() => {
   within(twenty, 5.1, .05, 'seconds to 20 knots');
   within(thirty, 6.8, .05, 'seconds to 30 knots');
   // The bow comes up while she climbs over her own wave, and settles after.
-  between(bow, 6, 12, 'greatest bow-up angle');
+  between(bow, 8, 12, 'greatest bow-up angle');
   between(s.pitch / D, 1, 4, 'trim once she planes');
 }));
 

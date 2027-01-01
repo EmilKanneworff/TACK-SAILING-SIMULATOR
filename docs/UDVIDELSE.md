@@ -25,6 +25,9 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
+En båd med påhængsmotor (eller drev) har `engine:{hp,kg,x,y}` på sit kort: Motorkraft bestemmer så motorens vægt
+(`engined` i boats.js, højst 20 % af bådens vægt ekstra, eller `carries` på kortet; tegnes højst som 600 hk). Modellen kalder `TackCraftKit.sizeEngine` i `update`, så den
+også ses (`head`, `leg`, `badge`, `propeller`).
 Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
 Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
 Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, højden i `wakes.js`, grøn flade og hvid kam i `hull-water.js`).
@@ -37,6 +40,21 @@ Store slugere, man let overser: løse tovender i `deck-life.js` (brug 3 sider) o
 Sidst i `craft-kit.js` ligger også `deckHatch` (dæksluge; `hatch` er skiffens runde inspektionslem), `winch` og `raceCrew(scene,person,{seated})`: hjelm, redningsvest,
 handsker og støvler til kapsejlere, ca. 2.300 trekanter pr. mand mod 5.400. Kald den lige efter `scene.buildSailor()`.
 Til både med forrude findes `wiper(kit,akse,bladEnde1,bladEnde2,farve)`: en vinduesvisker, der ligger på glasset.
+
+Drejer en motorbåd for stift, så skru på kortet/konfigurationen i den rækkefølge: `rudderArea` (mest virkning,
+men kræng følger med), `hand` (udslag ved fart), finner (`daggerArea`) og `yawHold`, og `heldHelm` (hvor hurtigt
+en holdt tast lægger roret over). Mål med en halv omgang som i `tests/motor-turning.test.js`.
+Enkelt fast skrue: `propulsion.walkAstern` (prop walk i bak; over nul til bagbord, under til styrbord, som i `gear.js`).
+Båd med tanke: `ballast.hold` gør hende træg i svinget, når de er fulde (`powerboat.js`).
+
+## Skader og havari
+
+Reglerne står i `assets/simulation/damage.js`, det man ser og hører i `assets/damage-view.js`.
+Et nyt fartøj får klasse ud fra sit kort (`classOf`): `type` helicopter/seaplane, `rider` eller lille `jet` (jetski),
+huden `tube` (gummibåd/RIB), vægt over 15 t (stor), motorbåd, ellers sejlbåd. Trinnene 1-3 vælges af lukkehastigheden
+mod det ramte (`TARGET`), fender/dæk (`soft`) og vægten. Grænserne står pr. klasse i `CLASSES`, og alle klasser tager skade.
+`jumpAt` er det trin, hvor folkene springer fra borde. Ild kun med motor og brændstof, i trin 3 og ikke i vand.
+Både meldes gennem `state.touch`; fly gennem deres egne `crashed` og `broken`. Skriv aldrig et fartøjs navn i de to filer.
 
 ## Sådan tilføjer du en båd
 
@@ -60,7 +78,8 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 **Skal altid med**
 6. `assets/simulation/boats.js`: `make(...)` (ca. :466), `require` øverst (:119) og listen efter :500.
 7. `assets/simulation/boat-cards.js:27` (`CARDS`): `draft` (påkrævet), udstyr, anker, fendere, `near`, `hull`, `rig`, `upright`, evt. `startSheet`, og
-   for gear-ryk `kick` (uden den får hun standardrykket). Aldrig `wake`.
+   for gear-ryk `kick` (uden den får hun standardrykket), og for motorbåde `shake`, `nod`, `camera` og `guests`
+   (se punkt 11-13). Aldrig `wake`.
    Brug kortet frem for egne linjer i lyd-, vand- og ror-filerne: 12 Metre og Hobie 16 klarede sig med 2 og 1 navneregler.
 8. `assets/simulation/boat-modules.js:7` (hvis der er en ny simulationsfil).
 9. `index.html`: script-tags (simulation før `boats.js` :966, model og helm ved :1632 og :1643) og knap i `#boatPicker` (:828).
@@ -68,13 +87,19 @@ Læs forælderens PR (`gh pr view N --json files`) og gå listen igennem.
 **Motorbåd desuden**
 10. `assets/outboard-audio.js:12` `VOICES`, `assets/propeller-audio.js:25` `KINDS`. En båd i `VOICES` høres også
     hos andre spillere. Skyderne for Kraft og Styring får alle motorbåde og sejlbåde med motor af sig selv.
-11. `assets/engine-shake.js:10` `LOOK` og `:27` `NOD`.
-12. `assets/craft-camera.js:9` `VIEWS`, `assets/helm-view.js:11` `HULLS` og `:29` `HELMS`.
-13. `assets/simulation/guests.js` (pladser til gæster).
+11. Rystelse: `shake` og `nod` på kortet (samme form som `LOOK` og `NOD` i `assets/engine-shake.js`). Rør ikke filen.
+12. Kamera: `camera` på kortet (samme form som `VIEWS` i `assets/craft-camera.js`). Rør ikke filen.
+    `assets/helm-view.js:11` `HULLS` og `:29` `HELMS` skal stadig rettes i filen.
+13. Gæstepladser: `guests` på kortet, `{max, seats:[[x,y,z,face,floor],...], dog:[x,y,z]}` (se `seat()` i
+    `assets/simulation/guests.js`). Rør ikke filen. Sportsfiskeren er eksemplet (ændring 2, 31. dec).
 
 **Sejlbåd desuden**
 14. `assets/helm-view.js` `HULLS`, `assets/live-rooms.js:247` (hvilke sejlfelter flere spillere må sende),
     og søg efter forælderens navn i `sail-cloth.js`, `gear-view.js`, `trim-guide.js`, `crew-motion.js`.
+
+Tell tails kommer af sig selv på alt, der sejler (`kind` ikke `motor`, eller `sailboard`): tilstanden og ordet ved skødet
+ligger i `assets/tell-tales.js`, nærbilledet i `assets/tell-tale-view.js`. Tegningen læser `jibArea`, `squareSail` og `rigidWing`;
+højdernes vinkel kommer af sejlets `sections`, ellers af `sailLuff`, `boomY` og `jibTackY`. `tests/tell-tales.test.js` kører alle sejlbåde.
 
 **Test og papir**
 15. `tests/contact.test.js:10` `TOP` (topfart; uden den køres hun med 25 knob).
@@ -100,6 +125,54 @@ Kendte huller i mønstret: start på land og bil findes kun på første kort, og
 er skrevet til Øresund alene. Gør den til et felt i kortets data, før kort nummer tre.
 
 Kystens udseende: `scripts/bake-coast.cjs`; skov og marker: `scripts/extract-land-cover.cjs`; havne: `scripts/extract-harbours.cjs`.
+
+## Sådan får en havn bådebroer
+
+Træbroer og flydebroer er data: en række `[id, 0, punkter, bredde, lukket, flyder, fra kortet]` i havnens `docks`
+i `assets/sea-chart.js`. Tegning, kontakt, fortøjning, gå i land og kystdele læser samme række.
+
+- Hent `man_made=pier` for hele kortet fra Overpass (`out body geom`) og kør
+  `node scripts/extract-jetties.cjs broer.json`. Den tilføjer de broer, havneudtrækkene ikke nåede, markerer dem med
+  `floating=yes` som flydebroer, og skriver hvad den udelod og hvorfor (båd, hus, mole, færgevej, land).
+- Kør den efter de andre udtræk. To kørsler giver samme fil.
+- Kig på dem oven på et lodfoto, før de beholdes. Fotos kommer aldrig i repoet.
+- Test: `tests/jetties.test.js`.
+
+## Sådan får en havn kystdele
+
+En havn i fuld størrelse (`scale` 1) får dem selv ud fra sine data, på alle grafikniveauer undtagen Lav:
+
+- Stenmoler (`docks` med sten) får sten på skråningen med tang i vandkanten, skum og enkelte måger.
+- Træbroer (`docks` uden sten, mindst 15 m) får stige og redningskrans yderst, klamper langs siderne og et skilt ved land.
+- Fortøjede både ved broer og pæle (`piles`) får liner (kun High og Ultra).
+- Stenskråninger langs kysten skrives som linjer i spilmeter: `BANKS` i `assets/simulation/contact.js`, eller `banks` på
+  havnen i kortets data: `[{grass:true,line:[[x,y],...]}]`. `grass` giver strandgræs bagved. Båden mærker dem.
+
+Delene holder sig selv fra land, fra moler tegnet som et lukket dæk og fra hinanden: ingen sten på kajer, ingen stige
+uden frit vand. Ser en havn alligevel forkert ud, så sæt `shoreParts:false` på havnen i kortets data.
+
+Koden: `TackShoreParts` nederst i `assets/harbour-close.js`. Læg nye småting i `layout` og tegn dem som en af de
+fem samlede meshes. Test: `tests/shore-parts.test.js`.
+
+Det, som kun ét sted har, står som data i `SHORE` i `assets/harbour-close.js`
+(eller `port.shore`): `boats`, `lots` (bart sand med tømmer), `beaches`
+(to punkter: ral, tang, joller, skure, flag) og `promenades` (to punkter: pæle
+og gule pullerter). Strand og promenade finder selv vandkanten.
+
+Ringe og numre males kun på kajer: aldrig på en mole (stendæk) og aldrig nede i
+jorden (tests/quay-marks.test.js).
+
+## Landingspladser til helikopter (`helipads.js`)
+
+En ny ø får selv en plads, når den ikke er fastland og har en landsby inden for sit omrids
+(`IslandTowns` eller et `town`-mærke i `LANDMARKS`). Ligger to landsbyer mere end 700 m fra hinanden, får den to.
+Pladserne bages: kør `node scripts/bake-helipads.cjs` efter en ny ø eller ændringer i land, huse, veje eller træer, og læg
+`assets/helipad-data.js` med i git. Testen fejler, hvis filen og scriptet ikke passer sammen. Spillet læser kun filen.
+Ingen koordinater skrives ind: den nærmeste flade mark uden huse, træer, hegn, veje og vand findes
+(15 m fri, hældning under 4°; et lille, bakket ø må bruge 5°, og kan marken ikke findes flad for fysikken, gælder det tegnede land).
+`TackHelipads.list()` giver `{id, island, x, y, z, ground, radius, heading}`; `z` er det tegnede land, `ground` er `heightAt`.
+Nye slags ting på land, man kan ramme, skal meldes i `obstacles()` i scriptet, ellers kan pladsen havne oven i dem.
+`tests/helipads.test.js` har listen over øer: tilføj den nye dér. Kun det sydfynske kort har pladser.
 
 ## Sådan får et område veje
 
@@ -131,6 +204,7 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - `data/husfabrik/beskyttet.json` laves af scriptet: huse målt eller bygget i hånden røres ikke.
 - Aflæsning: nogle huse er sløret i skråfotos; spring dem over. Alt, en aflæsning må nævne (fx hver tagform), skal kunne bygges uden flere oplysninger; `tests/house-details.test.js` prøver det.
 - Nøglen til Dataforsyningen ligger uden for repoet og må aldrig skrives ud eller i git.
+- Ingen huse må svæve, være gravet ned eller dele grund: `node --test tests/houses-ground.test.js`. Ny by = en linje i `AREAS`. Kør `scripts/record-town.cjs` efter ændrede huse i Faaborg (træerne flytter med).
 - Test: `node --test tests/house-factory.test.js`. Mål billeder pr. sekund og tegnekald før og efter.
 - Fabrikken dækker kun første kort.
 

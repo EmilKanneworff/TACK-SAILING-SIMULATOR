@@ -190,13 +190,17 @@ class RoomSimulation {
       if(control.ashore)state.ashore=true;else delete state.ashore;
       if(control.ashore&&control.foot)state.foot=control.foot;else delete state.foot;
       before.set(id,{ x:state.x,y:state.y,theta:state.theta,heel:state.heel,pitch:state.pitch,capsized:state.capsized,recovering:state.recovering });
+      // Flying, the helm has left her: she waits where she was, and the others
+      // are told where the craft is (air-mode.js draws it).
+      if(control.air){state.air=control.air;state.time+=fixedDt;if (player.lastSeq>=0) this.acks[id] = player.lastSeq;continue;}
+      delete state.air;
       Sim.stepFleetBoat(state,control,{...active,lee:lees.filter(lee=>lee.id!==id),ironsHelp:control.ironsHelp,helmHold:control.helmHold!==false,controlRate:control.controlRate,
         controlSensitivity:control.controlSensitivity,motionDamping:control.motionDamping,marks:this.model?.buoys,wakes},fixedDt,world,now);
       if (player.lastSeq>=0) this.acks[id] = player.lastSeq;
       const race = this.races.get(id);
       if (race && (state.ground?.contact || state.recovering || state.capsized)) race.invalidate(state.ground?.dockId?'Kontakt med mole eller bro':'Kontakt med bunden eller automatisk opretning');
     }
-    const contacts = Sim.resolveContacts([...this.boats].map(([id,state])=>({id,state})));
+    const contacts = Sim.resolveContacts([...this.boats].filter(([,state])=>!state.air).map(([id,state])=>({id,state})));
     for (const [id,race] of this.races) {
       const previous = before.get(id), state = this.boats.get(id);
       const events = race.update(previous,state,fixedDt,{ nowMs:this.clockMs, discontinuity:contacts.touched.has(id) });

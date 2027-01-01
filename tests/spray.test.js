@@ -259,3 +259,26 @@ test('the pattern in the spray follows the way sailed, also in a turn far from t
   // Thirty pictures a second: a burst comes every .067 s and has to cover all of it.
   expect(result.rib.gap).toBeGreaterThan(.06);expect(result.rib.late).toBeGreaterThan(.1);
 });
+
+// A wake dashing on a quay (breaking-foam.js) is thrown by the wave, not by the
+// boat being sailed: from a Laser it was single specks, from a RIB half-swollen.
+test('a wave thrown up a quay looks the same whichever boat is sailed',async({page})=>{
+  await open(page);
+  const look=await page.evaluate(()=>{
+    const {scene}=SAILING_GAME,out={};
+    for(const boat of ['laser','rib','ferry']){
+      const {s}=sail(boat,{seconds:1});
+      scene.spray.length=0;
+      scene.shedDrops({...s,theta:0,vx:0,vy:0},{x:s.x,y:s.y,h:0,vx:0,vy:-1.9,vh:3.1,ax:0,ay:0,strength:.8,drops:false,puffs:.7,heft:1.1,fall:2.5,life:1.2},2000,1.6,.1);
+      const sizes=scene.spray.map(p=>p.size),puffs=sizes.filter(x=>x>.04);
+      out[boat]={share:puffs.length/sizes.length,size:puffs.reduce((a,b)=>a+b,0)/puffs.length};
+      scene.spray.length=0;
+    }
+    return out;
+  });
+  for(const boat of ['laser','rib','ferry']){
+    expect(look[boat].share,boat).toBeGreaterThan(.6);
+    expect(look[boat].size/look.ferry.size,boat).toBeGreaterThan(.85);
+    expect(look[boat].size/look.ferry.size,boat).toBeLessThan(1.18);
+  }
+});

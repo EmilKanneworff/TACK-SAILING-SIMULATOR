@@ -7,8 +7,16 @@
   // direction of the flow, for the jet from the tunnel. Right: a round boil of
   // water full of air, milky in the middle under a net of foam, as propeller
   // water comes up behind a ship.
+  // The picture is the same for every boat, and working it out stood for half
+  // the time it takes to build the ferry. It is worked out once; each boat has a
+  // texture of her own on it, so that one put away does not take the others'.
+  let washPixels=null;
   function washTexture(T){
-    const w=128,h=128,data=new Uint8Array(2*w*h*4);
+    const w=128,h=128,data=washPixels||=washPicture(w,h);
+    const map=new T.DataTexture(data,2*w,h);map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;return map;
+  }
+  function washPicture(w,h){
+    const data=new Uint8Array(2*w*h*4);
     const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);};
     const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);
       return mix(mix(hash(i,j),hash(i+1,j),a),mix(hash(i,j+1),hash(i+1,j+1),a),b);};
@@ -29,7 +37,7 @@
       const light=.70+.30*foam;
       data[k]=255*light*(.90+.10*foam);data[k+1]=255*light;data[k+2]=255*light*(.95+.05*foam);data[k+3]=255*edge*edge*Math.min(1,milk+.64*foam);
     }
-    const map=new T.DataTexture(data,2*w,h);map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;return map;
+    return data;
   }
   class Pool{
     constructor(size){this.items=Array.from({length:size},()=>({life:0}));this.next=0;}
@@ -122,4 +130,7 @@
     dispose(){for(const m of [this.waterMesh,this.smokeMesh]){this.parent.remove(m);m.geometry.dispose();m.material.map?.dispose();m.material.dispose();}}
   }
   global.TackFerryEffects=Effects;
+  // Worked out while the browser has nothing else to do, so that the first
+  // ferry to come in sight does not stop the picture for it either.
+  global.requestIdleCallback?.(()=>{washPixels||=washPicture(128,128);},{timeout:20000});
 })(globalThis);

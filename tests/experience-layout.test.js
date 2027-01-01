@@ -343,7 +343,7 @@ test('the start picker rejects land, starts at a map point and remembers it',asy
   await selectOnMap(land);
   await expect(launch).toBeDisabled();
   await expect(picker.getByRole('status')).toContainText('Det er land');
-  await selectOnMap({x:-1130,y:-1700});
+  await selectOnMap({x:-1130,y:-2100});
   await expect(launch).toBeEnabled();
   const place=await page.evaluate(()=>SAILING_GAME.startLocationMap.marker);
   const distance=()=>page.evaluate(({x,y})=>Math.hypot(SAILING_GAME.state.x-x,SAILING_GAME.state.y-y),place);
@@ -359,14 +359,13 @@ test('the start picker rejects land, starts at a map point and remembers it',asy
   await expect(page.locator('#startLocationButton')).toBeFocused();
   await page.click('#startLocationButton');
   await picker.locator('#startLocationPreset').selectOption('svelmo');
+  const svelmo=await page.evaluate(()=>SAILING_GAME.startLocationMap.marker);
+  const fromSvelmo=()=>page.evaluate(({x,y})=>Math.hypot(SAILING_GAME.state.x-x,SAILING_GAME.state.y-y),svelmo);
   await launch.click();
-  expect(await page.evaluate(()=>{
-    const s=SAILING_GAME.state;
-    return Math.hypot(s.x-1600,s.y+1480);
-  })).toBeLessThan(5);
+  expect(await fromSvelmo()).toBeLessThan(5);
   await page.click('#raceButton');
   await page.waitForFunction(()=>SAILING_GAME.course.phase==='countdown');
-  expect(await page.evaluate(()=>Math.hypot(SAILING_GAME.state.x-1600,SAILING_GAME.state.y+1480))).toBeGreaterThan(200);
+  expect(await fromSvelmo()).toBeGreaterThan(200);
 });
 
 test('all start areas offer a safe launch for the foil catamaran on a touch screen',async({browser})=>{
@@ -395,6 +394,30 @@ test('all start areas offer a safe launch for the foil catamaran on a touch scre
     expect(Math.hypot(state.x+1500,state.y+2420)).toBeLessThan(8);
     expect(contact).toBe(false);
   }finally{await context.close();}
+});
+
+test('every boat can start in every named start area',async({page})=>{
+  test.setTimeout(180000);
+  await page.goto(process.env.TACK_URL||game);
+  await page.click('#startButton');
+  const {boats,areas}=await page.evaluate(()=>({
+    boats:[...new Set([...document.querySelectorAll('#boatPicker [data-boat]')].map(b=>b.dataset.boat))],
+    areas:[...document.querySelectorAll('#startLocationPreset option:not([value=custom])')].map(o=>o.value)}));
+  await page.click('#preferencesButton');
+  await page.click('#startLocationButton');
+  const closed=[];
+  for(const boat of boats){
+    await page.keyboard.press('Escape');
+    await page.evaluate(id=>document.querySelector('#boatPicker [data-boat="'+id+'"]').click(),boat);
+    await page.waitForFunction(id=>SAILING_GAME.state.boatId===id,boat);
+    if(!await page.locator('#startLocationButton').isVisible())await page.click('#preferencesButton');
+    await page.click('#startLocationButton');
+    for(const area of areas){
+      await page.locator('#startLocationPreset').selectOption(area);
+      if(!await page.locator('#startAtLocation').isEnabled())closed.push(boat+' '+area);
+    }
+  }
+  expect(closed).toEqual([]);
 });
 
 test('the speed log damps short spikes, follows sustained changes and resets with the boat',async({page})=>{
@@ -532,6 +555,7 @@ test('right rail and map remain usable through live resizing and enlarged text',
     const railTop=await page.locator('.tools').evaluate(element=>element.getBoundingClientRect().top);
     expect(bounds.map).toBeLessThanOrEqual(railTop);
     await page.click('#sailPlanToggle');
+    await page.locator('#gearDials [data-dial^=sail-]').last().click();
     const plan=await page.locator('.menu-ring').boundingBox();
     expect(plan.x).toBeGreaterThanOrEqual(0);
     expect(plan.x+plan.width).toBeLessThanOrEqual(width+.5);

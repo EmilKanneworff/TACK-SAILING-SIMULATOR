@@ -155,6 +155,7 @@ function rib(load){
   shape:stations.map(x=>[x/length,x>4.45?Math.max(.02,Math.sqrt(Math.max(0,.0729-(x-4.45)**2)))/half:Math.min(half,RIB.tube.z(x)+RIB.tube.radius(x))/half]),
   // Two engines of about 270 kg hang on the transom. Full load is three
   // people, their gear and a filled tank.
+  engine:{hp:300,kg:270,x:-4.70,y:.42},
   hullMass:1105+(full?325:0),hullCGX:-.50,hullCGY:full?.06:-.02,equipmentMass:560,equipmentCGX:-4.62,rigMass:225,mastX:-1.25,rigCGY:.95,crewMass:85,
   helmInitialFraction:H.helmInitialFraction,helmGrowthSeconds:H.helmGrowthSeconds,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.2,mastTop:2.3,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.6,boomLength:.3,sailLuff:.6,sailCPChord:.1,sailCPHeight:1.8,
@@ -187,7 +188,7 @@ function rib(load){
    positions:[{x:-4.88,y:-.72,z:-.38},{x:-4.88,y:-.72,z:.38}]},
   // Share of the ideal wedge entry, drag of the bottom with wet chines, skin
   // friction with spray, and the wave she makes below planing speed.
-  bottom:{transom:.42,entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  bottom:{transom:.42,entry:.80,rail:.12,chineWet:.62,skin:1.13,hump:.11,suck:full?.88:1.75,dig:1,suckTo:1,slowWaves:.024,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    // In a turn: grip of the spray rails and the tubes, how far she leans in and
    // lifts her bow, and the slide in degrees where a skipper eases the wheel.
    strake:H.strake,tubeGrip:H.tubeGrip,tubeRide:.8,turnTrim:.9,turnDrag:H.turnDrag,turnRoll:H.turnRoll,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:H.yawHold,plough:.009,slipFrom:6,slipTo:10,
@@ -221,7 +222,7 @@ function jetski(){
   propulsion:{idle:1600,limit:8000,spool:.25,slow:.26,area:.0064,jet:36,ram:.436,intake:.959,choke:0,assist:.42,bucket:.30,reverse:.52,
    positions:[{x:-1.90,y:-.13,z:0}],nozzle:{x:-1.82,y:-.13,z:0},exhaust:{x:-1.82,y:.02,r:.10},inlet:{x:-1.05,y:-.26,z:0},bounce:.8,
    trim:{in:-6,out:12,tilt:12,start:-3,best:3,turn:-2,rate:12,hand:[8,22,22],stop:.5,pivot:{x:-1.74,y:-.13}}},
-  bottom:{transom:.14,entry:.556,rail:.023,chineWet:.352,skin:1.32,hump:.118,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
+  bottom:{transom:.14,entry:.556,rail:.023,chineWet:.352,skin:1.32,hump:.118,suck:.29,suckTo:1.6,slowWaves:.024,waves:.015,wavesPast:1.65,pitchDamping:4.19,rollDamping:6.01,slamLimit:2.6,flat:.1,
    strake:.7,tubeGrip:0,tubeRide:0,turnTrim:.463,turnDrag:.6,turnRoll:1.24,turnPath:true,turnLimit:1.64,turnHeel:.59,turnWet:.2,turnTime:.08,turnHold:.1,yawHold:5,plough:.004,slipFrom:7,slipTo:13,
    centre:{x:-.5,y:-.12,z:0},waterBeam:.98,runOut:.55,fullTo:.8},
   // The topsides, which hold her up when she lies on her side, and the flat
@@ -248,12 +249,14 @@ function mahogni(){
   helmInitialFraction:.4,helmGrowthSeconds:.45,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.7,
   sailArea:.1,mastTop:1.7,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.4,boomLength:.3,sailLuff:.4,sailCPChord:.1,sailCPHeight:1.4,
   // A low skeg along the after bottom, and two rudders behind the propellers.
-  daggerArea:.09,daggerDepth:1.13,daggerCPY:-.42,daggerChord:1.8,daggerX:-1.6,keelTopY:-.36,keelBottomY:-.43,keelDownwash:0,
-  rudderArea:.075,rudderDepth:1.31,rudderRootY:-.30,rudderChord:.24,rudderX:-3.86,rudderOffsets:[-.46,.46],
+  daggerArea:.19,daggerDepth:1.13,daggerCPY:-.42,daggerChord:1.8,daggerX:-1.6,keelTopY:-.36,keelBottomY:-.43,keelDownwash:0,
+  rudderArea:.15,rudderDepth:1.31,rudderRootY:-.30,rudderChord:.24,rudderX:-3.86,rudderOffsets:[-.46,.46],
   foilLiftSlope:2.3,foilInducedCD:.20,foilProfileCD:.013,
   rollInertia:1500,pitchInertia:8200,yawInertia:8700,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
-  rudderMax:35*D,rudderRate:34*D,rudderCenterRate:40*D,
-  hand:[[0,35*D],[6,35*D],[12,22*D],[18,13*D],[22,10*D]],
+  rudderMax:35*D,rudderRate:52*D,rudderCenterRate:60*D,
+  hand:[[0,35*D],[6,35*D],[12,30*D],[18,22*D],[22,18*D]],
+  // A held key lays the wheel over in under a second.
+  heldHelm:{slow:.25,fast:1.6,growth:.35},
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
   yawLinearDamping:1100,yawQuadraticDamping:3600,heaveDamping:11000,rollDamping:1900,pitchDamping:9000,
   cockpitMinX:-1.2,cockpitMaxX:1.05,cockpitHalfWidth:.92,cockpitFloorY:-.06,cockpitRadius:.16,crewX:.25,crewFloatVolume:.08,
@@ -269,8 +272,8 @@ function mahogni(){
    // in the water behind them, so they gurgle well before they go under.
    exhaust:{x:-4.18,y:.225,r:.28},
    positions:[{x:-3.28,y:-.48,z:-.46},{x:-3.28,y:-.48,z:.46}]},
-  bottom:{transom:.42,entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
-   strake:.30,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.55,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:900,plough:.012,slipFrom:6,slipTo:11,
+  bottom:{transom:.42,entry:.55,rail:.08,chineWet:.62,skin:1.36,hump:.16,suck:1.28,suckTo:1,dig:1,slowWaves:.026,waves:.040,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+   strake:.30,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.45,turnRoll:.55,turnLimit:.8,turnWet:.2,turnTime:.5,turnHold:.1,yawHold:550,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-1.2,y:-.2,z:0},waterBeam:2.0,runOut:1.1,fullTo:1.6},
   windage:{front:2.6,side:6.2,point:{x:.2,y:.62,z:0}},
   ironsSpeed:0,ironsYawAcceleration:0,ironsMaxYawRate:0,courseScale:3,flotationVolume:7,color:'#7a2f16'
@@ -283,6 +286,7 @@ function gummi(){
   shape:stations.map(x=>[x/length,Math.max(.02,Math.min(half,GUMMI.tube.z(x)+GUMMI.tube.radius(x)))/half]),
   // 48 kg of boat and 22 kg of aluminium floor, a 45 kg engine with 12 kg of
   // fuel on the transom, and the one at the tiller.
+  engine:{hp:20,kg:45,x:-1.65,y:.30},
   hullMass:70,hullCGX:-.15,hullCGY:.04,equipmentMass:57,equipmentCGX:-1.55,rigMass:3,mastX:0,rigCGY:.3,crewMass:85,
   helmInitialFraction:.5,helmGrowthSeconds:.30,helmSpeedReference:6,helmMinimumFraction:.08,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.05,mastTop:1.1,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:.8,boomLength:.2,sailLuff:.3,sailCPChord:.05,sailCPHeight:.9,

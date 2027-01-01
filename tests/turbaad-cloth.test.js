@@ -72,6 +72,62 @@ test('her sails move in every picture, not only when they are stepped', () => {
   }
 });
 
+// How deep the belly of one row stands to leeward of its chord, as a share of the chord.
+const belly = (net, row, s) => K.rowShape(net, row).depth * -Math.sign(s.wind.awa);
+
+// Close-hauled with the sheet eased, the soft main used to turn its belly to windward.
+for (const [trim, speed] of [[.88, 6], [.88, 9], [.63, 9], [.88, 12]])
+  test(`both sails belly to leeward on both tacks, sheet ${trim}, ${speed} m/s`, () => {
+    for (const twa of [42, -42, 90, -90]) {
+      const here = { ...env, speed }, theta = (90 - twa) * D;
+      const s = sim.createBoat('yacht', { x: 0, y: -13000, theta, vx: 2 * Math.cos(theta), vy: 2 * Math.sin(theta),
+        sheet: P.sheetFromTrim(trim, 'yacht'), crewPose: 2 }, here);
+      let net;
+      for (let i = 0; i < 30 * 60; i++) {
+        const off = P.wrap(theta - s.theta);
+        sim.stepBoat(s, { steer: P.clamp(-3.2 * off + 1.3 * s.omega, -1, 1), steerDigital: false, trim: 0, crewPose: 2, difficulty: 'hard' }, here, dt);
+        net = K.sketch(net, s, here, dt);
+        if (i < 20 * 60 || i % 30) continue;
+        const lee = -Math.sign(s.wind.awa);
+        for (const row of [2, 5, 8]) {
+          assert.ok(belly(net, row, s) > 0, `main row ${row} at twa ${twa}: ${belly(net, row, s)}`);
+          assert.ok(belly(net.jib, row, s) > 0, `jib row ${row} at twa ${twa}: ${belly(net.jib, row, s)}`);
+        }
+        // No place in the jib stands through the main.
+        const jib = net.jib;
+        for (let j = 0; j < K.ROWS; j++) for (let c = 1; c < K.WIDE; c++) {
+          const n = j * K.WIDE + c, move = K.beside(net, jib.x[n], jib.y[n], jib.z[n], lee, 0);
+          assert.ok(!move, `jib row ${j}, ${c} is through the main at twa ${twa}`);
+        }
+      }
+    }
+  });
+
+test('a place of another sail to windward of the main is moved to leeward of it', () => {
+  const s = launch(45), net = sailDrawn(s, 45, 20), lee = -Math.sign(s.wind.awa), n = 5 * K.WIDE + 6;
+  const x = net.x[n], y = net.y[n], z = net.z[n] - lee * .3, move = K.beside(net, x, y, z, lee);
+  assert.ok(move && lee * move.z > .3);
+  assert.equal(K.beside(net, x + move.x, y, z + move.z + lee * .01, lee), null);
+});
+
+test('only one headsail flies at a time', () => {
+  const scope = {};
+  for (const name of ['powerboat-lines', 'skiff', 'longship', 'boats']) require('../assets/simulation/' + name)(scope);
+  const rule = scope.SailingBoats.headsailRule;
+  let jib = { down: false, held: false };
+  const go = (hoist, ordered) => (jib = rule(jib, hoist, ordered));
+  assert.equal(go(0, true).down, false); // the extra sail still waits for its wind
+  assert.equal(go(.2, true).change, 'in');
+  for (const hoist of [.6, 1, .4]) assert.equal(go(hoist, true).down, true);
+  assert.equal(go(0, true).down, true); // changing from one extra sail to another
+  assert.equal(go(.5, false).down, true);
+  assert.equal(go(0, false).change, 'out');
+  // A jib the sailor took down stays down.
+  jib = { down: true, held: false };
+  go(1, true);
+  assert.equal(go(0, false).down, true);
+});
+
 // She sails by the table, so nothing in the physics says which way her nets bulge.
 // Backwinded by the jib and twisted off at the head, her mainsail stood inside out.
 test('close-hauled her mainsail bellies to leeward from foot to head, on both tacks', () => {

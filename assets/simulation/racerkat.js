@@ -36,6 +36,9 @@ function config(){
   shortName:'Racerkat 40',kind:'motor',hullType:'catamaran',ignition:'outboard',keyRocks:true,vee:true,length,referenceWaterline:11.2,beam,hullBeam:HULL_BEAM,hullOffsets:[-HULLS,HULLS],hullDepth:1.25,deckY:DECK,tunnelRoof:TUNNEL_ROOF,rocker:0,chinePower:1,
   shape:stations.map(x=>[x/length,Math.max(.02,LINES.side.z(x))/(HULL_BEAM/2)]),
   // Hull, deck and a filled tank; two outboards of some 320 kg on the transoms.
+  // She carries less extra than most. Far above her design speed she
+  // porpoises, and with a fifth more weight aft she rolled to 33 degrees.
+  engine:{hp:500,kg:320,x:-6.75,y:.60,carries:.05},
   hullMass:2900,hullCGX:-.90,hullCGY:.12,equipmentMass:680,equipmentCGX:-6.3,rigMass:100,mastX:-1.0,rigCGY:.9,crewMass:85,
   helmInitialFraction:.3,helmGrowthSeconds:.45,helmSpeedReference:14,helmMinimumFraction:.02,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.7,
   sailArea:.1,mastTop:1.4,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.2,boomLength:.3,sailLuff:.4,sailCPChord:.1,sailCPHeight:1.2,
@@ -61,7 +64,7 @@ function config(){
    torque:[[0,300],[650,400],[2000,560],[3000,620],[4000,660],[5000,660],[6000,620],[6400,560],[6600,0]],
    load:[[650,60],[1500,140],[2500,260],[3500,400],[4500,520],[5500,610],[6400,650]],droop:1.5,
    gearcase:.12,air:.3,bounce:.6,airFrom:8,airTo:16,
-   trim:{in:-5,out:12,tilt:70,start:-1,best:8,turn:4,rate:4,hand:[5,12,30],stop:.5,pivot:{x:-6.45,y:.60}},
+   trim:{in:-5,out:12,tilt:70,start:-1,best:8,high:[[60,12],[96,6.4],[125,3.5]],turn:4,rate:4,hand:[5,12,30],stop:.5,pivot:{x:-6.45,y:.60}},
    positions:[{x:-7.05,y:-.52,z:-HULLS},{x:-7.05,y:-.52,z:HULLS}]},
   bottom:{transom:.42,entry:.60,rail:.08,chineWet:.55,skin:.42,hump:.05,slowWaves:.018,waves:.026,wavesPast:1.65,pitchDamping:4,rollDamping:4,slamLimit:2,flat:.2,
    strake:.55,tubeGrip:0,tubeRide:0,turnTrim:.25,turnDrag:.25,turnRoll:.08,turnLimit:.7,turnWet:.2,turnTime:.6,turnHold:.1,yawHold:2600,plough:.004,slipFrom:6,slipTo:11,

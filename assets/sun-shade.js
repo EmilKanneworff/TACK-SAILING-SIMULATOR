@@ -148,7 +148,7 @@ class SunShade{
     if(!this.due&&now-this.looked<1500)return;
     this.looked=now;
     const fixed=[];
-    this.scene.coast.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent&&!o.isSkinnedMesh)fixed.push(o);});
+    this.scene.coast.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent&&!o.isSkinnedMesh&&!o.userData.noShade)fixed.push(o);});
     // Houses that have been built since the last drawing belong in it too.
     if(!this.due&&fixed.length===this.count)return;
     this.count=fixed.length;this.due=false;

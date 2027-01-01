@@ -270,6 +270,7 @@
     for(const [i,e] of f.drives.entries()){
       const own=m.engines?.[i]||{},rpm=Math.abs(own.rpm||0),way=(own.gear||0)<0?-1:1;
       global.TackShake.outboard('racerkat',s,e,i,f.trim,rpm);e.steer.rotation.y=s.rudder||0;
+      global.TackCraftKit.sizeEngine(scene.T,c,e,{...e.parts,apart:2*data().HULLS});
       // Past one blade's turn a frame the eye sees only a blur.
       const turns=rpm/60/c.propulsion.gear*(own.gear?1:0);e.spin=(e.spin+(turns*dt>.31?.31+.05*Math.sin(s.time*37+e.side):turns*dt)*Math.PI*2*way*-e.side)%(Math.PI*2);e.propeller.rotation.x=e.spin;
       f.wheel.levers[i].rotation.z=-global.TackShake.notch(own.order??m.order??0,own.gear||0)*.62+.05;

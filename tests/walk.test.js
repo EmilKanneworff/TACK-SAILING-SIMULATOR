@@ -139,3 +139,40 @@ test('every boat sails on without an invalid number while the helm is ashore', (
     }
   }
 });
+
+// From a low boat to a high quay he stood upright in the air before the wall:
+// his hips went up to the quay while his feet stayed on the tube, further
+// than legs reach. Whatever the heights, the feet stay within reach of the
+// hips all the way over.
+test('climbing over the side, the feet stay within reach of the hips', () => {
+  require('../assets/craft-kit');
+  const kit = global.TackCraftKit, body = kit.body;let seen;
+  kit.body = o => { seen = o; return {}; };
+  try {
+    for (const [D, Q] of [[1.1, 1.4], [.8, 1.45], [.35, 1.5], [.25, 1.9], [1.6, 1.3]]) {
+      let leg = 0;
+      for (let k = 0; k <= 1.0001; k += .01) {
+        Walk.climb(k, { D, Q, sR: .9, sE: 1.3, sL: 2.3 });
+        for (const f of seen.feet) leg = Math.max(leg, Math.hypot(f.x - seen.pelvis.x, f.y - seen.pelvis.y));
+      }
+      assert.ok(leg < 1.0, `deck ${D}, quay ${Q}: a foot ${leg.toFixed(2)} m from the hips`);
+    }
+  } finally { kit.body = body; }
+});
+
+// On the Sportsfisker he went ashore through the side of her saloon: the way
+// over the side ran from a guess at the helm to a spot abreast her middle.
+// From every motor boat he leaves from her open cockpit, and the spot ashore
+// lies abreast of it, so the way does not cross her cabin.
+test('ashore from the open cockpit, to a spot abreast of it', () => {
+  const ids = ['rib', 'jetski', 'mahogni', 'gummi', 'minijet', 'speedboat', 'racerkat', 'sportsfisker', 'wakeboard'];
+  for (const id of ids) {
+    const m = sim.profiles.get(id), c = m.cockpit, theta = Math.atan2(quay.uy, quay.ux);
+    const q = quay.at(quay.s + 2 + m.length / 2, -(Walk.hullOf({ theta }, m).beam / 2 + .55));
+    const boat = Walk.hullOf({ x: q.x, y: q.y, theta }, m), spot = Walk.landingSpot(walk, boat);
+    assert.ok(spot, id + ': no spot');
+    const along = (spot.x - boat.x) * Math.cos(theta) + (spot.y - boat.y) * Math.sin(theta);
+    assert.ok(boat.step >= c.minX && boat.step <= c.maxX, id + ': leaves from ' + boat.step + ', not in the cockpit');
+    assert.ok(along >= c.minX - .5 && along <= c.maxX + .5, `${id}: spot ${along.toFixed(1)} m along, cockpit ${c.minX}..${c.maxX}`);
+  }
+});

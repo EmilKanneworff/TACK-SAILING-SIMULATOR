@@ -489,8 +489,10 @@ class HullWater {
 
   // The mirror looks up from under the water, where its clipping takes the
   // bottom away, and would see what lies inside an open hull as a red or dark
-  // shape in the water. A lid that only the mirror has, and that draws nothing
-  // but hides, stands at her waterline inside each hull, under whatever lies in her.
+  // shape in the water. A lid that only the mirror has stands low inside each
+  // hull, under whatever lies in her. It is painted as dark as a hull's shaded
+  // underside: left unpainted it was a hole in the mirrored picture, and the sky
+  // showed in the water between a boat at rest and her own reflection.
   lid(actor){
     const T=this.T,m=actor.model,q=m.hullSections;
     if(!actor.hull||!q)return;
@@ -502,7 +504,7 @@ class HullWater {
       for(let i=0;i<q.length-1;i++){const a=first+2*i;index.push(a,a+1,a+2,a+1,a+3,a+2);}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setIndex(index);
-    const lid=new T.Mesh(g,new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide}));
+    const lid=new T.Mesh(g,new T.MeshBasicMaterial({color:'#1b2428',side:T.DoubleSide}));
     lid.name='mirror-lid';lid.layers.set(reflectLayer);lid.renderOrder=-10;actor.hull.add(lid);
   }
 

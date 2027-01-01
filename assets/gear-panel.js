@@ -120,8 +120,9 @@
       press:(c,p)=>{const on=waving(c);p.order('ballast',on?null:1);if(c.gear.has('wedge'))p.order('wedge',on?null:1);if(c.gear.has('surf'))p.order('surf',on?null:c.command.surf||1);}},
     {id:'surf',name:'Surf-side',group:'leg',part:null,on:has('surf'),
       view:c=>{const o=c.command.surf??0;return {state:!o?'Fra':o<0?'Bagbord':'Styrbord',full:!o?'Begge klapper er inde':'Bølgen til surf i '+(o<0?'bagbord':'styrbord')+' side',value:(o+1)/2,lit:!!o,off:c.reason('surf')};},
-      press:(c,p)=>{const o=c.command.surf??0;// Ready for the big wave, the gate only changes sides.
-        p.order('surf',waving(c)?-o:!o?-1:o<0?1:null);}},
+      // Off, port, starboard and off again, also with the big wave on: each of
+      // the wave's three works by itself (owner, 31 Dec).
+      press:(c,p)=>{const o=c.command.surf??0;p.order('surf',!o?-1:o<0?1:null);}},
     {id:'ballast',name:'Ballast',group:'leg',part:null,on:has('ballast'),detail:'slider',step:.25,
       view:c=>{const goal=c.command.ballast??0,now=c.g.ballast??0,still=Math.abs(now-goal)<.01,kg=Math.round(now*(c.model.ballast?.max??0)/10)*10;
         return {state:!still?goal>now?'Fylder':'Tømmer':now<.01?'Tom':percent(now),full:now<.01&&still?'Tankene er tomme':(still?'':(goal>now?'Fylder, ':'Tømmer, '))+kg+' kg vand i tankene',value:now,lit:goal>0||now>.01,busy:!still,off:c.reason('ballast')};},

@@ -13,7 +13,7 @@
   // Metres a second on foot: about 5 km/h walking and 18 km/h running. Backing is slower.
   const WALK={on:1.4,back:1.0,side:1.4},RUN={on:5,back:2.5,side:4.2};
   // Heights of what is built out over the water, as harbour-model.js draws it.
-  const PLANKS=1.04,PLATFORM=1.05,MOLE=1.35;
+  const PLANKS=1.04,FLOATING=.55,PLATFORM=1.05,MOLE=1.35;
   function near(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=clamp(((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-ax-t*dx,py-ay-t*dy);}
   function within(points,x,y){let is=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const [a,b]=points[i],[c,d]=points[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)is=!is;}return is;}
 
@@ -32,10 +32,10 @@
         if(u>0&&u<=j.to&&Math.abs(v-j.at)<=j.half-.05)return u>.62?j.deck:slip.top-(slip.top-j.deck)/3*(1+Math.floor(u/.62*2));
       }
       if(town.shore(x,y)<-.15)return landing?.height(x,y)??town.height(x,y);
-      for(const [,stone,path,width=stone?1.45:.85,closed] of port.docks){
+      for(const [,stone,path,width=stone?1.45:.85,closed,floating] of port.docks){
         if(closed){if(within(path,x,y))return PLATFORM;}
         const half=stone?.65:width/2;
-        for(let i=1;i<path.length;i++)if(near(x,y,...path[i-1],...path[i])<=half)return stone?MOLE:PLANKS;
+        for(let i=1;i<path.length;i++)if(near(x,y,...path[i-1],...path[i])<=half)return stone?MOLE:floating?FLOATING:PLANKS;
       }
       return null;
     }
@@ -79,7 +79,11 @@
   }
 
   // What can be boarded: any boat, told by where she lies and how big she is.
-  const hullOf=(s,model)=>({x:s.x,y:s.y,theta:s.theta,length:model.length,beam:model.hullOffsets?2*Math.max(...model.hullOffsets.map(Math.abs))+(model.hullBeam||1):model.beam});
+  // Where along her he steps over the side: the middle of her open cockpit, from
+  // the card. A guess a fifth aft of the middle put him in the Sportsfisker's
+  // saloon, and he went ashore through its side.
+  const stepX=model=>model.cockpit?(model.cockpit.minX+model.cockpit.maxX)/2:-model.length*.2;
+  const hullOf=(s,model)=>({x:s.x,y:s.y,theta:s.theta,length:model.length,step:stepX(model),beam:model.hullOffsets?2*Math.max(...model.hullOffsets.map(Math.abs))+(model.hullBeam||1):model.beam});
   // Metres from a point to the side of a hull, seen from above.
   function hullGap(boat,x,y){
     const c=Math.cos(boat.theta),s=Math.sin(boat.theta),dx=x-boat.x,dy=y-boat.y,u=dx*c+dy*s,v=dy*c-dx*s,half=boat.length/2,beam=boat.beam/2;
@@ -93,8 +97,9 @@
     const c=Math.cos(boat.theta),s=Math.sin(boat.theta),half=boat.length/2;let best=null;
     for(let u=-half-1;u<=half+1;u+=.5)for(let v=-boat.beam/2-REACH;v<=boat.beam/2+REACH;v+=.25){
       const x=boat.x+u*c-v*s,y=boat.y+u*s+v*c,gap=hullGap(boat,x,y);if(gap<.3||gap>REACH-.2)continue;
-      // A little inland of the edge is better than on it, and amidships than at an end.
-      const cost=Math.abs(gap-.8)+.08*Math.abs(u);if(best&&cost>=best.cost)continue;
+      // A little inland of the edge is better than on it, and abreast of where he
+      // steps over the side than further along.
+      const cost=Math.abs(gap-.8)+.08*Math.abs(u-(boat.step??0));if(best&&cost>=best.cost)continue;
       const h=walk.stand(x,y,rig);if(h!==null)best={x,y,h,cost};
     }
     return best;
@@ -106,6 +111,16 @@
     return !!b&&b.off==null&&(b.phase==='fast'||b.lines?.length>=4&&b.time>20);
   }
 
+  // The boat he can step into from where he stands: his own, or one asleep,
+  // whichever hull is nearest. His own has no id and wins a draw.
+  function boardable(own,others,x,y){
+    let best=canBoard(own,x,y)?own:null;
+    for(const boat of others)if(canBoard(boat,x,y)&&(!best||hullGap(boat,x,y)<hullGap(best,x,y)))best=boat;
+    return best;
+  }
+  // The sleepers of the harbour, measured as his own boat is.
+  const asleep=(sleepers,port,boats)=>port&&sleepers?sleepers.of(port).map(b=>({...hullOf(b,boats.get(b.id)),id:b.id,row:b.row})):[];
+  const SHARED='Andre både kan man ikke gå om bord i i multiplayer endnu';
   // His joints: standing, walking or running, forward, back or to the side.
   // `pace` is in m/s, `step` counts strides and `way` is where he is going, as an
   // angle left of where his body points.
@@ -136,7 +151,10 @@
   // rail, the edge of the quay and the spot stand at sR, sE and sL on it. D is
   // the height of the deck and Q of the quay. Returns where he is and his joints.
   function climb(k,{D,Q,sR,sE,sL}){
-    const {body,mix,smooth}=global.TackCraftKit,rail=D+.25,top=Math.max(rail,Q);
+    // His legs reach about LEG from the hips. From a low boat to a high quay he
+    // cannot stand up onto it: he pushes up on his arms with his waist at the
+    // edge and brings a knee up, as filmed; the foot left behind comes with him.
+    const {body,mix,smooth}=global.TackCraftKit,rail=D+.25,top=Math.max(rail,Q),LEG=.9;
     // When, hips, right foot, left foot, hands and how far he bends.
     const keys=[
       [0,[0,D+.98],[0,D+.06],[0,D+.06],[.06,D+.84],.02],
@@ -145,7 +163,7 @@
       // A foot up on the rail or tube, and the hands on the edge of the quay.
       [.45,[sR-.08,D+.93],[sR,rail+.06],[sR-.36,D+.06],[sE+.12,Q+.08],.55],
       // Pushing up.
-      [.62,[sR+.12,top+.68],[sR,rail+.06],[sR-.08,D+.40],[sE+.16,Q+.06],.62],
+      [.62,[sR+.12,Math.min(top+.68,rail+.06+LEG)],[sR,rail+.06],[sR-.08,D+.40],[sE+.16,Q+.06],.62],
       // The other foot onto the quay, and up after it.
       [.78,[sE-.02,Q+.66],[sR+.06,rail+.08],[sE+.18,Q+.06],[sE+.30,Q+.42],.52],
       [.90,[sE+.24,Q+.87],[sE+.30,Q+.06],[sE+.20,Q+.06],[sE+.34,Q+.82],.20],
@@ -154,7 +172,8 @@
     const a=keys[i-1],b=keys[i],u=smooth(0,1,(k-a[0])/(b[0]-a[0])),at=n=>[mix(a[n][0],b[n][0],u),mix(a[n][1],b[n][1],u)];
     const [s,hips]=at(1),h=hips-.95,own=(point,z,lift=0)=>({x:point[0]-s,y:point[1]-h+lift,z});
     // A foot that moves is lifted over what lies between.
-    const foot=(n,z)=>own(at(n),z,Math.hypot(b[n][0]-a[n][0],b[n][1]-a[n][1])>.08?.14*Math.sin(Math.PI*u):0);
+    const foot=(n,z)=>{const f=own(at(n),z,Math.hypot(b[n][0]-a[n][0],b[n][1]-a[n][1])>.08?.14*Math.sin(Math.PI*u):0),far=Math.hypot(f.x,f.y-.95);
+      if(far>LEG){f.x*=LEG/far;f.y=.95+(f.y-.95)*LEG/far;}return f;};
     const bend=mix(a[5],b[5],u),hand=at(4);
     const pose=body({pelvis:{x:0,y:.95,z:0},up:{x:0,y:1,z:0},feet:[foot(2,.13),foot(3,-.13)],hands:[own(hand,.22),own(hand,-.22)],bow:bend,lookDown:.1+bend*.5,spread:.3});
     pose.side=0;pose.bootPitch=[0,0];return {s,h,pose};
@@ -278,11 +297,14 @@
     act(){
       if(this.hop)return;
       if(!this.on){if(this.spot)this.stepAshore(this.spot);return;}
-      const boat=this.boat();
-      if(canBoard(boat,this.at.x,this.at.y))this.board(boat);
-      else this.api.toast('Gå hen til båden for at gå om bord',3);
+      const boat=this.within();
+      if(!boat)this.api.toast('Gå hen til båden for at gå om bord',3);
+      else if(boat.id&&global.FriVindLobby?.fleet?.session)this.api.toast(SHARED,4);
+      else this.board(boat);
     }
-    helm(){const s=this.state,m=global.SailingBoats.get(s.boatId);return {x:s.x-Math.cos(s.theta)*m.length*.2,y:s.y-Math.sin(s.theta)*m.length*.2,h:(s.heave||0)+m.deckY};}
+    within(){return boardable(this.boat(),asleep(global.TackSleepers,global.SailingTown.port,global.SailingBoats),this.at.x,this.at.y);}
+    // The deck where he steps off or on: of the boat given, or of his own.
+    helm(boat){const s=boat?.id?boat:this.state,m=global.SailingBoats.get(boat?.id||this.state.boatId),x=stepX(m);return {x:s.x+Math.cos(s.theta)*x,y:s.y+Math.sin(s.theta)*x,h:(s.heave||0)+m.deckY};}
     stepAshore(spot){
       const s=this.state,from=this.helm();
       this.on=true;this.boatId=s.boatId;this.time=s.time;this.seat={x:s.x,y:s.y};this.down.clear();this.pace=this.step=this.way=this.ahead=this.side=this.tilt=0;this.eye=this.lookLast=null;s.ashore=true;
@@ -290,21 +312,33 @@
       this.hop={k:0,ashore:true};
       this.api.leave();document.body.classList.add('on-foot');this.show();
     }
-    // Aboard the boat that is given: today his own, later any that lies here.
+    // Aboard the boat that is given: his own, or any that lies here asleep.
     board(boat){
       if(!canBoard(boat,this.at.x,this.at.y))return false;
-      this.down.clear();this.hop={k:0,ashore:false};this.turn=this.face=Math.atan2(boat.y-this.at.y,boat.x-this.at.x);this.ahead=this.side=0;return true;
+      this.down.clear();this.hop={k:0,ashore:false,other:boat.id?boat:null};this.turn=this.face=Math.atan2(boat.y-this.at.y,boat.x-this.at.x);this.ahead=this.side=0;return true;
     }
     reset(){
       if(this.group)this.group.visible=false;
       delete this.state?.ashore;delete this.state?.foot;
       this.on=false;this.hop=null;this.down.clear();this.spot=null;this.tap=null;this.cameraOn=false;document.body.classList.remove('on-foot');this.box.hidden=true;
     }
+    // Into a boat that lay asleep: she is his now, made fast where she lay, and
+    // the one he came in stays where he left her, asleep in her place.
+    take(boat){
+      const s=this.state,port=global.SailingTown.port,left={id:s.boatId,x:s.x,y:s.y,theta:s.theta};
+      this.reset();
+      global.TackSleepers.swap(port,boat.row,left);
+      this.api.take(boat);
+      const held=global.SailingGear.holdFast(this.state);if(held)global.TackGear.order('berth',true);
+      this.scene?.harbourScene?.refresh(port);
+      this.api.toast('Du er om bord i '+global.SailingBoats.get(boat.id).name+(held?'. Kast los, når du vil sejle':''),4);
+    }
     show(){
-      const boat=this.on&&!this.hop,close=boat&&canBoard(this.boat(),this.at.x,this.at.y),text=this.api.setText;
+      const afoot=this.on&&!this.hop,close=afoot?this.within():null,text=this.api.setText;
+      const name=close?.id?' i '+global.SailingBoats.get(close.id).name:'';
       this.box.hidden=this.on?false:!this.spot;this.keys.hidden=!this.on;
-      text(this.tip,!this.on?'':close?HINT.near:HINT.board);
-      this.button.hidden=this.on&&!close;text(this.button.firstChild,this.on?'Gå om bord':'Gå i land');
+      text(this.tip,!this.on?'':close?HINT.near+name:HINT.board);
+      this.button.hidden=this.on&&!close;text(this.button.firstChild,this.on?'Gå om bord'+name:'Gå i land');
     }
     // Once a picture, before the boat is drawn.
     frame(scene,s,dt,active,now=performance.now()){
@@ -331,7 +365,11 @@
       let pace=0,gone=0,way=0;
       if(this.hop){
         const h=this.hop;h.k=Math.min(1,h.k+dt/(h.ashore?2.3:2));
-        if(h.k>=1){this.hop=null;if(!h.ashore){this.reset();this.api.toast('Du er om bord igen',2.5);return;}}
+        if(h.k>=1){
+          this.hop=null;
+          // The other boat is taken when this picture is done with the one he had.
+          if(!h.ashore){if(h.other)queueMicrotask(()=>this.take(h.other));else{this.reset();this.api.toast('Du er om bord igen',2.5);}return;}
+        }
         // He faces the quay on the way out, and keeps facing it on the way down.
         if(this.hop)this.face=this.climbing().face;
       }else{
@@ -361,7 +399,7 @@
     }
     // The way over the side just now, as the boat lies: helm, rail, edge, spot.
     climbing(){
-      const from=this.helm(),to=this.at,boat=this.boat(),dx=to.x-from.x,dy=to.y-from.y,sL=Math.hypot(dx,dy)||1,ux=dx/sL,uy=dy/sL;
+      const other=this.hop.other,from=this.helm(other),to=this.at,boat=other||this.boat(),dx=to.x-from.x,dy=to.y-from.y,sL=Math.hypot(dx,dy)||1,ux=dx/sL,uy=dy/sL;
       let sR=.3;while(sR<sL&&hullGap(boat,from.x+ux*sR,from.y+uy*sR)<=0)sR+=.1;
       let sE=sR;while(sE<sL&&this.walk.ground(from.x+ux*sE,from.y+uy*sE)===null)sE+=.1;
       const {s,h,pose}=climb(this.hop.ashore?this.hop.k:1-this.hop.k,{D:from.h,Q:to.h,sR,sE,sL});
@@ -403,7 +441,7 @@
       scene.cameraMode=-1;scene.sky.position.copy(scene.boatRoot.position);return true;
     }
   }
-  const api={Others,rules,hullOf,hullGap,canBoard,landingSpot,moored,unmanned,gait,climb,strideOf,REACH,WALK,RUN,Walker};
+  const api={Others,rules,hullOf,hullGap,canBoard,boardable,asleep,landingSpot,moored,unmanned,gait,climb,strideOf,REACH,WALK,RUN,Walker};
   global.TackWalk=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -457,7 +457,7 @@
  const along=(n,from=0,to=1)=>Array.from({length:n},(_,i)=>Math.round((from+(to-from)*(i+.5)/n)*1000)/1000);
  // The guessed openings, wing by wing, from the boxes the game builds.
  function rules(house,boxes,angle,eaves){
-  const r=house.grov,kind=KINDS[r.k],out={...house,floeje:[],skorstene:[],kviste:[],ovenlys:[]};
+  const r=house.grov,kind=KINDS[r.k],out={...house,floeje:[],skorstene:[],kviste:[],ovenlys:[],...r.al&&{altaner:[]}};
   boxes.forEach(([,,w,d],index)=>{
    let turn=angle;if(d>w){[w,d]=[d,w];turn+=PI/2;}
    const c=Math.cos(turn),s=Math.sin(turn),sides={},keys=[[s,-c],[c,s],[-s,c],[-c,-s]].map(v=>faces(...v));
@@ -480,6 +480,11 @@
    // A gable window under the ridge of a house with a storey and a half.
    if(r.e%1&&(kind===KINDS.hus||kind===KINDS.sommer))for(const k of [1,3]){const side=sides[keys[k]];(side.vinduer||=[]).push({x:[.5],b:.9,h:.9,z:eaves+.2,fag:2});}
    out.floeje.push({sider:sides});
+   // `al`: balconies along both long walls, on every floor but the ground.
+   if(r.al&&kind.w)for(const k of [0,2]){
+    const L=w,n=Math.round(L/6),floors=Math.max(1,Math.min(Math.floor(r.e),Math.round(eaves/2.2)));
+    for(let f=1;f<floors;f++)for(const x of along(n,.04,.96))out.altaner.push({floej:index,side:keys[k],x,b:Math.min(3.4,L/n*.72),z:f*eaves/floors,dybde:1.2,farve:'#8f9ca3'});
+   }
    if(index)return;
    const long=key=>[0,2].some(k=>keys[k]===key)?key:keys[front];
    for(const [n,x] of along(r.sk||0,.08,.92).entries())out.skorstene.push({floej:0,side:keys[front],x,ind:r.t[0]==='fladt'?.5:.97,b:.6,h:n?.8:.9,farve:'#96695a'});

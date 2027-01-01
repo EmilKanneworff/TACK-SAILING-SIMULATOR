@@ -107,6 +107,8 @@
        vec2 slope=vec2(east-west,south-north)/(2.*reach)*2.;
        float above=max(transformed.y,0.);
        float fade=smoothstep(8.,20.,within);slope*=fade*${(g.SailingBoatWater?.TUNE.roll??1).toFixed(2)};
+       // A steep short wake tips her no further than a real hull is tipped.
+       float tilt=length(slope);if(tilt>${(g.SailingBoatWater?.MOORED_TILT??.21).toFixed(3)})slope*=${(g.SailingBoatWater?.MOORED_TILT??.21).toFixed(3)}/tilt;
        transformed.y+=(east+west+north+south)*.25*fade+dot(slope,transformed.xz-vec2(moored.x,moored.y))*.5;
        transformed.xz-=slope*above;
       }
@@ -176,10 +178,11 @@
    rows.forEach((row,i)=>row.forEach((p,j)=>{positions.push(...p);normals.push(...light[i][j].map(a=>Math.round(127*a)),0);colors.push(...q,255);uvs.push(u,v);}));
    for(let i=1;i<rows.length;i++)for(let j=1;j<n;j++){const a=first+(i-1)*n+j-1,b=a+n;indices.push(a,b,b+1,a,b+1,a+1);}
   }
-  function box(x,y,z,w,h,d,angle,color,cell=0,bottom=false){
+  // `hidden`: a side nobody can see (0 to 3, round from the -d side), left out.
+  function box(x,y,z,w,h,d,angle,color,cell=0,bottom=false,hidden=-1){
    const c=Math.cos(angle),s=Math.sin(angle),at=(i,j,k)=>[x+i*w/2*c-j*d/2*s,y+k*h,z-i*w/2*s-j*d/2*c];
    const p=(i,j)=>[at(i,j,0),at(i,j,1)],[a,b,e,f]=[p(-1,-1),p(1,-1),p(1,1),p(-1,1)];
-   for(const [u,v] of [[a,b],[b,e],[e,f],[f,a]])face([u[0],v[0],v[1],u[1]],color,cell);
+   for(const [n,[u,v]] of [[a,b],[b,e],[e,f],[f,a]].entries())if(n!==hidden)face([u[0],v[0],v[1],u[1]],color,cell);
    face([a[1],b[1],e[1],f[1]],color,cell);
    if(bottom)face([f[0],e[0],b[0],a[0]],color,cell);
   }
@@ -272,8 +275,9 @@
   const top=floor+eaves,floors=traits.floors||Math.max(1,Math.round(eaves/(traits.storey||2.95))),storey=eaves/floors;
   const bay=traits.tight||(timber?3.6:wall===13?2.5:2.45+.9*hash(seed+4));
   const side=(u0,v0,u1,v1,face)=>{
-   // Seen from far off a wall is one plain face.
-   if(traits.far){out.face([at(u0,v0,floor),at(u1,v1,floor),at(u1,v1,top),at(u0,v0,top)],color,plain,null,shade);return;}
+   // Seen from far off a wall is one plain face, down to the foot of the wall so
+   // that no house floats over a slope.
+   if(traits.far){out.face([at(u0,v0,base),at(u1,v1,base),at(u1,v1,top),at(u0,v0,top)],color,plain,null,shade);return;}
    const length=Math.hypot(u1-u0,v1-v0),long=face%2===0,n=Math.max(1,Math.round(length/bay)),entry=long?Math.floor(hash(seed+face)*n):-1;
    out.face([at(u0,v0,base),at(u1,v1,base),at(u1,v1,floor),at(u0,v0,floor)],'#77736b',CELL.stone);
    const p=(t,h)=>at(u0+(u1-u0)*t,v0+(v1-v0)*t,h);
@@ -381,6 +385,22 @@
    const out=writer(T);draw(out);
    return out.mesh(shared,'Hus '+id+' tæt på');
   }});
+ }
+ // The belfry and the houses built one by one (TackLandmarks).
+ function special(out,extra,b,heightAt,cx,cy){
+  if(b[0]===586254782)belfry(out,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
+  else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out,extra,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
+  else return false;
+  return true;
+ }
+ // One house by itself, as a harbour sets it, or a village from far off:
+ // for tests/houses-ground.test.js.
+ function alone(T,house,heightAt,cx,cy,town,far){
+  const out=writer(T);
+  if(!special(out,out,house,heightAt,cx,cy)){
+   if(far)building(out,out,house,heightAt,cx,cy,town,far);else described(T,out,out,house,heightAt,cx,cy,town,[],false);
+  }
+  return out.mesh(new T.MeshBasicMaterial()).geometry;
  }
  // A round tank or silo: concrete wall and a low cone for a lid.
  function tank(out,{across,eaves},x,y,heightAt){
@@ -832,9 +852,9 @@
  // passenger, so ashore and aboard they are the same folk.
  function life(T,out,port,F,level){
   const {Kit}=g.SailingBoatDetails||{},{figure,FIGURE}=g.TackFerry||{},{cx,cy}=port;if(!figure)return;
-  const jetty=(x,y)=>port.docks.some(([,stone,path,width,closed])=>!stone&&!closed&&path.some(([u,v],i)=>{
+  const jetty=(x,y)=>port.docks.find(([,stone,path,width,closed])=>!stone&&!closed&&path.some(([u,v],i)=>{
    if(!i)return false;const [a,b]=path[i-1],dx=u-a,dy=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a-t*dx,y-b-t*dy)<=width/2;}));
-  const P=(x,y,h=0)=>[cx+x,(jetty(cx+x,cy+y)?1.04:level(x,y))+h,-(cy+y)];
+  const P=(x,y,h=0)=>{const on=jetty(cx+x,cy+y);return [cx+x,(on?g.SailingWorld.jettyDeck(on[5]):level(x,y))+h,-(cy+y)];};
   const poses=[false,true].map(seated=>figure(new Kit(T),seated));
   for(const [i,[x,y,turn,jacket,seat]] of (F.people||[]).entries())
    stands(cx+x,cy+y,turn,.28,.28),out.solid(poses[seat?1:0],P(x,y,seat?seat-.45:0),turn,.95+.09*hash(x+i),{[FIGURE.JACKET]:FIGURE.JACKETS[jacket],[FIGURE.LEGS]:pick(['#39434a','#5b5a50','#2f4358','#746a58'],x),[FIGURE.HAIR]:pick(['#4d3a2c','#8d7350','#2e2a28','#a9a49a','#33506b'],y)});
@@ -905,8 +925,8 @@
    for(let run=22;run<len-2;run+=54){const q=at(run/len,deck,-1.7);if(onSlip(q))continue;out.box(...q,.1,1.5,.1,angle,'#e6e4da');out.box(q[0],q[1]+.85,q[2],.72,.72,.12,angle,'#c9432c');out.box(q[0],q[1]+1.07,q[2],.28,.28,.14,angle,'#e6e4da');}
    if(port.id==='faaborg-havn')for(let run=5;run<len-1;run+=5.5){const q=at(run/len,.25,.17);if(!g.TackFerryLanding?.within(q[0],-q[2]))out.box(...q,.75,.75,.26,angle,'#212325');}
   }
-  for(const [id,stone,path,,closed] of port.docks){
-   if(stone||closed)continue;
+  for(const [id,stone,path,,closed,floating] of port.docks){
+   if(stone||closed||floating)continue;
    for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b);
     for(let k=7;k<len-1;k+=11){const x=a+(u-a)*k/len,y=b+(v-b)*k/len;out.box(x,1.04,-y,.26,.95,.26,0,'#e2e3de');out.box(x,1.99,-y,.28,.14,.28,0,'#31619a');}
@@ -933,9 +953,7 @@
   // level, so that it costs triangles only close by, where its own takes over.
   const plainly=b=>detail===0||!!g.HouseDetails?.[b[0]]?.k;
   for(const b of port.buildings){
-   if(b[0]===586254782)belfry(solid,[...b.slice(0,5),cx+b[5],cy+b[6],b[7],b[8]],heightAt(cx+b[5],cy+b[6]));
-   else if(g.TackLandmarks?.[b[0]])g.TackLandmarks[b[0]]({out:solid,extra:later,heightAt,cx,cy,CELL,angle:b[4],part:b.slice(5)});
-   else described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
+   if(!special(solid,later,b,heightAt,cx,cy))described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   }
   for(const b of port.town)if(!g.TackLandmarks?.[b[0]])described(T,solid,later,b,heightAt,cx,cy,town,details,plainly(b));
   // A castle's walls, grass banks and moats, each along its line at its height above the sea.
@@ -1001,7 +1019,7 @@
     solid.box(...at(mid,deck-.14,-.12),run+.1,.36,.34,angle,town?'#a79d88':'#bdb8ab',CELL.concrete);
    }
   }}
-  for(const [id,stone,path,width,closed] of port.docks){
+  for(const [id,stone,path,width,closed,floating] of port.docks){
    if(closed){
     const contour=path.slice(0,-1).map(([x,y])=>new T.Vector2(x,y)),high=1.05;
     for(const f of T.ShapeUtils.triangulateShape(contour,[])){
@@ -1029,7 +1047,10 @@
      continue;
     }
     if(closed){solid.box(x,.72,-y,len+width,.36,width,angle,'#8b7758',0,true);continue;}
-    const n=Math.max(1,Math.round(len/4));
+    // A floating jetty: a low deck on a dark float that reaches under the water.
+    if(floating){solid.box(x,.36,-y,len+.01,world.jettyDeck(true)-.36,width,angle,'#aca594',CELL.deck,true);solid.box(x,-.2,-y,len-.2,.56,width-.3,angle,'#3d4245');continue;}
+    // On Low a jetty is one plain box for each straight stretch.
+    const n=detail?Math.max(1,Math.round(len/4)):1;
     // Weathered planks lie across the jetty between two stringers.
     for(let k=0;k<n;k++){const t=-len/2+len*(k+.5)/n;solid.box(x+t*c,.78,-(y+t*s),len/n+.01,.26,width,angle,k%2?'#a39c8c':'#aca594',CELL.deck,true);}
    }
@@ -1068,7 +1089,7 @@
    let kept=0;
    for(const {at,len,angle,skip,gone,bank,i,n,notch,pts} of quays){
     if(notch&&i===notch[0]+1)kept=lamp;
-    if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1),q=at(k/n,0,-.05);out.box(...p,.24,3+(landing?.within(q[0],-q[2])?landing.floor(q[0],-q[2])-.12:deck-(town?.25:.1)),.22,angle,wood);}
+    if(!skip)for(let k=0;k<=n;k++)if(!town||k%2===0){const p=at(k/n,-3,.1),q=at(k/n,0,-.05);out.box(...p,.24,3+(landing?.within(q[0],-q[2])?landing.floor(q[0],-q[2])-.12:deck-(town?.25:.1)),.22,angle,wood,0,false,detail?-1:2);}
     // Along the narrow canal they stand at the edge, out of the street.
     if(bank)continue;
     if(!gone)for(let run=lamp;run<len;run+=32){
@@ -1080,10 +1101,10 @@
     // Past a notch they stand as if the quay ran straight across its mouth.
     if(notch&&i===notch[1]){const p=pts[notch[0]],q=pts[notch[1]],mouth=Math.hypot(q.x-p.x,q.y-p.y);lamp=mouth<kept?kept-mouth:(32-(mouth-kept)%32);}
    }
-   for(const [,stone,path,width,closed] of port.docks)if(!stone)for(let i=1;i<path.length;i++){
+   for(const [,stone,path,width,closed,floating] of port.docks)if(!stone&&!floating)for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b),n=Math.max(1,Math.round(len/4)),s=(v-b)/len,c=(u-a)/len,angle=Math.atan2(v-b,u-a);
     if(len<.3)continue;
-    for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);out.box(a+(u-a)*k/n-q*s,-3,-(b+(v-b)*k/n+q*c),.2,4.30,.2,angle,wood);}
+    for(let k=0;k<=n;k++)for(const side of closed?[0]:[-1,1]){const q=side*(width/2-.1);out.box(a+(u-a)*k/n-q*s,-3,-(b+(v-b)*k/n+q*c),.2,4.30,.2,angle,wood,0,false,detail?-1:side>0?0:2);}
    }
    for(const [i,[x,y]] of port.piles.entries())out.box(cx+x,-3,-(cy+y),.24,4.4+hash(i)*.6,.24,hash(i)*2,'#5d5244');
    for(const [i,b] of port.boats.entries()){
@@ -1112,7 +1133,8 @@
    const cars=[],grown=planted.length;
    notes={openings:[],roofs:[],hulls:[],cars};furnish(T,nothing,port,quays,heightAt);notes=null;planted.length=grown;
    return {openings:drawnClose.openings,roofs:drawnClose.roofs,boats,cars:cars.map(c=>({...c,colour:carColour(c.seed)})),quays,bollards:world.mooringsOf(port.id).filter(m=>m.what==='bollard'),
-    deck,cx,cy,town,tyres:port.id==='faaborg-havn',landing:g.TackFerryLanding?.of(port),rim:fair,writer:()=>writer(T),material:shared,CELL};
+    deck,cx,cy,town,piles:(port.piles||[]).map(([x,y])=>[cx+x,-(cy+y)]),
+    jetties:port.docks.filter(d=>!d[1]&&!d[4]&&!d[5]).flatMap(([,,path,width=.85])=>path.slice(1).map(([x,y],i)=>[path[i][0],-path[i][1],x,-y,width/2])),tyres:port.id==='faaborg-havn',landing:g.TackFerryLanding?.of(port),rim:fair,writer:()=>writer(T),material:shared,CELL};
   };
   return {parts,middle,small,streets,trees,close,details,solid:parts[1]};
  }
@@ -1170,6 +1192,6 @@
   }
   return out.mesh(shared,'Sovende både');
  }
- g.TackHarbourModel={wet,build,village,sleeping,FURNITURE,
+ g.TackHarbourModel={wet,build,village,alone,level,sleeping,FURNITURE,
   record(port){standing=Object.assign([],{cx:port.cx,cy:port.cy});},recorded(){const list=standing;standing=null;return list;}};
 })(globalThis);

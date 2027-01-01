@@ -46,12 +46,13 @@ const press = async (page, key, wait = 200) => { await page.keyboard.press(key);
 for (const [boat, dials] of Object.entries(SAILS)) test('F shows the sails of ' + boat + ' as dials and in the ring', async ({ page }) => {
   await sail(page, boat);
   expect((await look(page)).ring).toBe(false);
-  const s = await press(page, 'KeyF');
-  expect(s).toMatchObject({ open: true, ring: true, dials, drawn: dials.filter(id => id !== 'sheet' && id !== 'reef').sort() });
+  expect(await press(page, 'KeyF')).toMatchObject({ open: true, ring: false, dials });
+  // The picture comes with the first thing chosen.
+  expect(await press(page, 'Digit4')).toMatchObject({ open: true, ring: true, drawn: dials.filter(id => id !== 'sheet' && id !== 'reef').sort() });
   // Esc and F both put it away, and the dock has its own dials again.
   expect(await press(page, 'Escape')).toMatchObject({ open: false, ring: false, dials: [] });
-  // F again turns to the next three where there are more, and else shuts.
-  await press(page, 'KeyF');expect((await press(page, 'KeyF')).open).toBe(boat !== 'laser');
+  // F again turns to the next six where there are more, and else shuts (six on a page, owner 31 Dec).
+  await press(page, 'KeyF');expect((await press(page, 'KeyF')).open).toBe(dials.length > 6);
   if ((await look(page)).open) await press(page, 'Escape');
   await page.locator('#gearDials [data-dial=details]').click();
   await expect(page.locator('#telemetryPanel')).toBeVisible();
@@ -72,6 +73,7 @@ test('4, 5 and 6 reef, set and take down, and 1, 2 and 3 stay the crew', async (
 test('a sail in the ring takes the same order as its dial, and she still steers', async ({ page }) => {
   await sail(page, 'yacht');
   await press(page, 'KeyF');
+  await page.locator('#gearDials [data-dial=sail-sheet]').click();
   const jib = page.locator('.menu-ring [data-part=jib]'), box = await jib.boundingBox();
   await page.mouse.click(box.x + box.width * .45, box.y + box.height * .7);await page.clock.runFor(9000);
   expect((await look(page)).up).toEqual(['main']);
@@ -100,8 +102,7 @@ test('a sail that cannot fill here waits, and says how far to bear away', async 
   await sail(page, 'yacht', { twa: 50 });
   await page.evaluate(() => { SAILING_GAME.env.difficulty = 'easy'; });
   await press(page, 'KeyF');
-  await press(page, 'KeyF');
-  const s = await press(page, 'Digit6');
+  const s = await press(page, 'Digit9');
   expect(s.note).toMatch(/^Spiler venter\. Fald af til \d+°, så sætter besætningen sejlet\.$/);expect(s.up).not.toContain('spinnaker');
   await expect(page.locator('#gearDials [data-dial=sail-spinnaker]')).toHaveAttribute('data-hint', '');
 });
@@ -117,6 +118,7 @@ for (const [name, viewport, touch] of [['a wide screen', { width: 1440, height: 
     try {
       await sail(page, 'yacht', { touch });
       if (touch) await page.locator('#sailPlanToggle').click();else await page.keyboard.press('KeyF');
+      await page.locator('#gearDials [data-dial=sail-sheet]').click();
       await page.clock.runFor(500);
       const hit = await page.evaluate(() => {
         const box = e => e.getBoundingClientRect(), ring = box(document.querySelector('.menu-ring')), cx = ring.x + ring.width / 2, cy = ring.y + ring.height / 2, r = ring.width / 2;
@@ -126,3 +128,22 @@ for (const [name, viewport, touch] of [['a wide screen', { width: 1440, height: 
       expect(hit.size).toBeGreaterThan(100);expect(hit.inside).toBe(true);expect(hit.over).toEqual([]);
     } finally { await context.close(); }
   });
+
+// The owner's rule: going into the sails leaves the view as it is. The picture
+// of the boat comes when something there is chosen, and goes when the menu does.
+const SAILING = Object.values(require('../assets/simulation/node.js').createSimulation().profiles.ALL).filter(c => c.kind !== 'motor').map(c => c.id);
+for (const boat of SAILING) test('F leaves the chart and waits with the picture until a tile is chosen on ' + boat, async ({ page }) => {
+  await sail(page, boat);
+  const map = page.locator('#map');
+  for (const choose of [() => press(page, 'Digit4'), async () => { await page.locator('#gearDials [data-dial^=sail-]').first().click(); await page.clock.runFor(200); return look(page); }]) {
+    expect(await press(page, 'KeyF')).toMatchObject({ open: true, ring: false });
+    await expect(map).toBeVisible();
+    expect(await choose()).toMatchObject({ open: true, ring: true });
+    expect(await press(page, 'Escape')).toMatchObject({ open: false, ring: false });
+    await expect(map).toBeVisible();
+  }
+  // The dial that says Sejl is the same way in.
+  await page.locator('#gearDials [data-dial=reef]').click();
+  await page.clock.runFor(200);
+  expect(await look(page)).toMatchObject({ open: true, ring: false });
+});

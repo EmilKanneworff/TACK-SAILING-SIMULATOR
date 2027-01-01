@@ -39,12 +39,16 @@ function config(){
   helmInitialFraction:.4,helmGrowthSeconds:.7,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.7,
   sailArea:.4,mastTop:9.7,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:4.0,boomLength:.3,sailLuff:.8,sailCPChord:.2,sailCPHeight:3.0,
   // The shaft struts and keel aft, and two big rudders behind the propellers.
-  daggerArea:.9,daggerDepth:1.25,daggerCPY:-1.05,daggerChord:3.5,daggerX:-3.0,keelTopY:-.98,keelBottomY:-1.15,keelDownwash:0,
-  rudderArea:.45,rudderDepth:2.75,rudderRootY:-.65,rudderChord:.50,rudderX:-7.25,rudderOffsets:[-1.15,1.15],
+  // Sea trials of sport fishers give a half turn in 2 to 5 lengths; hard over
+  // at 27 knots she takes about 3 (owner, 31 Dec).
+  daggerArea:1.4,daggerDepth:1.25,daggerCPY:-1.05,daggerChord:3.5,daggerX:-3.0,keelTopY:-.98,keelBottomY:-1.15,keelDownwash:0,
+  rudderArea:.50,rudderDepth:2.75,rudderRootY:-.65,rudderChord:.50,rudderX:-7.25,rudderOffsets:[-1.15,1.15],
   foilLiftSlope:2.3,foilInducedCD:.20,foilProfileCD:.013,
   rollInertia:95000,pitchInertia:520000,yawInertia:560000,boomInertia:1,boomDamping:2,boomMin:0,boomMax:1*D,sheetRate:.3,
-  rudderMax:32*D,rudderRate:18*D,rudderCenterRate:22*D,
-  hand:[[0,32*D],[3,26*D],[6,17*D],[10,11*D],[15,8*D],[22,5*D]],
+  rudderMax:40*D,rudderRate:26*D,rudderCenterRate:30*D,
+  hand:[[0,40*D],[3,37*D],[6,30*D],[10,26*D],[15,21*D],[22,12*D]],
+  // Power steering: a held key lays the wheel hard over in about 1.3 s.
+  heldHelm:{slow:.25,fast:1.4,growth:.4},
   hullLinearDrag:0,hullQuadraticDrag:0,hullWaveDrag:0,hullWaveHeelDrag:0,hullLateralLinear:0,hullCrossflowCD:0,
   yawLinearDamping:45000,yawQuadraticDamping:600000,heaveDamping:130000,rollDamping:60000,pitchDamping:260000,
   cockpitMinX:-7.3,cockpitMaxX:-3.3,cockpitHalfWidth:2.0,cockpitFloorY:.55,cockpitRadius:.25,crewX:-1.0,crewFloatVolume:.08,
@@ -59,7 +63,7 @@ function config(){
    exhaust:{x:-7.95,y:.36,r:.40},
    positions:[{x:-6.45,y:-.90,z:-1.15},{x:-6.45,y:-.90,z:1.15}]},
   bottom:{transom:.42,entry:.60,rail:.08,chineWet:.62,skin:1.25,hump:.10,slowWaves:.022,waves:.034,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
-   strake:.35,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.35,turnRoll:.22,turnLimit:.8,turnWet:.2,turnTime:.8,turnHold:.1,yawHold:22000,plough:.012,slipFrom:6,slipTo:11,
+   strake:.55,tubeGrip:0,tubeRide:0,turnTrim:.6,turnDrag:.5,turnRoll:0,turnLimit:.8,turnWet:.2,turnTime:.8,turnHold:.1,yawHold:4000,plough:.012,slipFrom:6,slipTo:11,
    centre:{x:-2.3,y:-.55,z:0},waterBeam:4.4,runOut:2.2,fullTo:3.2},
   // Her flybridge and tower, for what she runs into under a bridge.
   bars:[['flybridge',-2.6,3.6,0,.6,3.6,0,1.6],['tower',-1.1,5.2,0,-1.5,9.7,0,.6]],

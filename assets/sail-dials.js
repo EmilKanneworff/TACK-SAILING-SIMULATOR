@@ -94,6 +94,8 @@
         list.push({n:9,id:'sheet',name:'Skøde',icon:up.length?up[at]==='main'&&wing?'wing':up[at]:'main',off:stop||only,value,figure:whole(100*value)+' %',text:up.length?'Pilene styrer '+name(up[at]).toLowerCase():'',
           run:()=>this.panel.api.chooseSail(up[(at+1)%up.length])});
       }
+      // Going into the sails leaves the view as it is: the picture comes with the first thing chosen.
+      for(const point of list)for(const way of ['run','typed']){const own=point[way];if(own)point[way]=()=>{if(this.menu.picture)this.menu.picture.chosen=true;own();};}
       return list;
     }
     told(point,c){return point.hint&&!point.on&&c.env.difficulty!=='easy'?point.name+' blafrer her. '+point.text:'';}
@@ -127,6 +129,7 @@
       this.most=(m.mainArea??m.sailArea)+(m.jibArea||0)+Math.max(0,...(m.extraSails||[]).map(type=>m[B.cruiserSails[type].area]||0));
     }
     draw(c){
+      this.menu.ring.hidden=!this.chosen;
       const {now}=this.menu,s=c.s.sail||{},total=(s.main?.area??0)+(s.jib?.area??0)+(c.s.spinnaker?.hoist>.01?s.spinnaker?.area??0:0);
       this.arc(total/this.most,total<10?total.toFixed(1).replace('.',','):whole(total));
       for(const path of this.parts){

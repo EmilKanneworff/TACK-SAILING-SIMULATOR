@@ -11,7 +11,7 @@
       ['← / →','Drej rattet. Roret bag skruen drejer båden. 0 retter rattet op.'],
       ['Y, så 5','Bølge: fulde tanke, wedge nede og surf-side med ét tryk. Igen tømmer.'],
       ['Y, så 4 og 6','Badering · Surf-side'],
-      ['Y to gange, så 4–5','Ballast · Wedge (oppe, halvt nede, nede)'],
+      ['Y, så 7 og 8','Ballast · Wedge (oppe, halvt nede, nede)'],
       ['X · N','Brems, til båden ligger stille · Neutral, så båden glider'],
       ['H, så 4–6','Fortøj ved en bro · Fendere ud eller ind'],
       ['L · T','Lanterner · Horn']],tips:[

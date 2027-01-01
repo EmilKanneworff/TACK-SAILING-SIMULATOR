@@ -69,11 +69,15 @@ const DIESEL={wake:.08,idle:.28,spoolSeconds:2.2,reverseSeconds:1.3,clutchSecond
 const ENGINE={
  yacht:{...DIESEL,revs:19.6,diameter:.46,kt0:.300,kt1:.360,astern:.45,idleDrag:7,sternDrag:110,walkAstern:.045,walkAhead:.008,position:{x:-2.3,y:-1.02,z:0},maxRpm:3000,rudderRace:1.6,
   bow:{thrust:880,diameter:.185,position:{x:4.7,y:-.30,z:0}}},
+ // The 12 Metre: a classic racer that today carries an auxiliary diesel of about
+ // 55 kW with a folding three-blade propeller of about half a metre behind the keel, for the harbour
+ // and for calm days (owner, 31 Dec). 26 tonnes: a big, slow propeller.
+ '12metre':{...DIESEL,revs:17,diameter:.52,kt0:.300,kt1:.360,astern:.45,spoolSeconds:2.8,idleDrag:9,sternDrag:180,walkAstern:.03,walkAhead:.005,position:{x:-3.4,y:-1.45,z:0},maxRpm:2800},
  dinghy:{...DIESEL,revs:20,diameter:.38,kt0:.225,kt1:.300,astern:.45,spoolSeconds:1.6,idleDrag:3,sternDrag:80,walkAstern:.035,walkAhead:.006,position:{x:-1.75,y:-.80,z:0},maxRpm:3200,
   bow:{thrust:390,diameter:.14,folds:true,position:{x:3.35,y:-.42,z:0}}}
 };
 // Where the cooling water is spat out, at the port quarter just above the waterline.
-const EXHAUST={yacht:{x:-6.1,y:.16,z:-1.0},dinghy:{x:-4.6,y:.16,z:-.6}};
+const EXHAUST={yacht:{x:-6.1,y:.16,z:-1.0},dinghy:{x:-4.6,y:.16,z:-.6},'12metre':{x:-9.4,y:.25,z:-1.0}};
 // Buoys lie just outside the harbours, with room to swing, in 13-14 m of water
 // and at least 85 m from the routes and marks on the chart.
 const buoys=[['faaborg-1','Faaborg 1',133,-140],['faaborg-2','Faaborg 2',313,-110],['dyreborg-1','Dyreborg 1',-286,-611],
@@ -257,7 +261,7 @@ function engineOrder(g,p,order,bow,dt){
  J?.age(e,dt);if(now!==was){e.clutch=now;J?.kick(e,was,now,e.rpm,p.idleRpm,1);}
  const wanted=order==null&&!e.shaft?0:p.idleRpm+(p.maxRpm-p.idleRpm)*clamp((Math.abs(e.shaft)-p.idle)/(1-p.idle),0,1);
  e.rpm=e.key?I.revs('aux',e.key,0,p.idleRpm):move(e.rpm,wanted,1400*dt);
- e.bow=move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35);
+ e.bow=p?.bow?move(e.bow||0,order==null?0:clamp(finite(bow)?bow:0,-1,1),dt/.35):0;
  if(order==null&&!e.shaft&&I.still('aux',e.key))delete g.engine;
 }
 // The oars answer the engine's orders: out, a stroke rate ahead or astern, and
@@ -695,6 +699,26 @@ function berthOrder(s,c,g,env,order,dt){
   if(target&&gapTo(s,point,target)<reach)b.lines.push({from:point,...(cleat?{cleat:{x,y:c.deckY+cleat.rise+.05,z:b.side*(rail-.17)}}:{}),to:{x:target.x,y:target.y,height:target.height},rest:gapTo(s,point,target),breast:next<2,tension:0});
  }
 }
+// A boat that someone else made fast, taken over as she lies (walk.js): a line
+// from each corner, to the quay or jetty where one is at hand, else to the water,
+// where her piles or chain are. The crew leaves her where she is until cast off.
+// False for a boat that carries no lines: she just lies there.
+function holdFast(s){
+ const c=config(s),P=root.SailPhysics,lines=[];let side=1;
+ if(!has(c,'berth'))return false;
+ for(const [k,[end,out]] of [[0,[.42,1]],[1,[-.42,-1]],[2,[.42,-1]],[3,[-.42,1]]]){
+  const cleat=c.cleats?.[k%2],x=cleat?.x??end*c.length,rail=(c.hullOffsets?.at(-1)??0)+root.SailingBoats.sideBeamAt(c,x);
+  const from={x,y:c.deckY+(cleat?.rise??0)+.04,z:out*rail},p=P.bodyPoint(s,from),q=P.bodyPoint(s,{x:x+Math.sign(end)*1.4,y:from.y,z:out*(rail+1.4)});
+  let to={x:q.x,y:q.y,height:.1},near=2;
+  for(const e of world().docksNear?.(q.x,q.y)||[]){
+   const t=clamp(((q.x-e.x)*e.dx+(q.y-e.y)*e.dy)/e.len2,0,1),u=e.x+e.dx*t,v=e.y+e.dy*t,d=Math.hypot(u-q.x,v-q.y)-e.half;
+   if(d<near&&(u-p.x)*(q.x-p.x)+(v-p.y)*(q.y-p.y)>0){near=d;to={x:u,y:v,height:e.what==='mole'?1.35:1.05};side=out;}
+  }
+  lines.push({from,...(cleat?{cleat:{x,y:c.deckY+cleat.rise+.05,z:out*(rail-.17)}}:{}),to,rest:gapTo(s,from,to)+PLAY*c.length,tension:0});
+ }
+ (s.gear||={}).berth={phase:'fast',held:true,name:portName(s.x,s.y),side,time:BERTH_SECONDS,made:LINE_ORDER.length,lines};
+ return true;
+}
 // How far from her middle the quay is when she lies along it: against fenders
 // that give a little, or against the hull itself.
 function berthOff(c,g){
@@ -726,6 +750,8 @@ function berthLoad(s,c,g,env,frame,dt,pull){
  const b=g.berth;if(!b)return;
  const dock=b.off==null?nearestDock(s,c):null;
  if(b.lines.some(l=>gapTo(s,l.from,l.to)>l.rest+c.length+15)){delete g.berth;return;}
+ // Lines that were made fast for her are left as they are.
+ if(b.held){for(const l of b.lines)l.tension=tether(s,c,frame,l.from,l.to,l.rest,pull);return;}
  // Where along the quay she stops is settled with the last line.
  if(b.phase==='taking'&&dock?.edge&&!(b.place&&b.made===LINE_ORDER.length))b.place=berthPlace(s,c,g,dock,b.place);
  // Alongside is a hand from the place where the quay or the fenders keep her, or
@@ -789,10 +815,12 @@ function fenderForce(f,squeeze,closing){
  return pressure*Math.PI/2*f.across*(f.length-f.across/3)*s*(1+(closing>0?LOSS:RETURN_LOSS)*clamp(closing/.1,-1,1));
 }
 // Where they hang: the skin of the hull behind each fender, port side first.
+// A fender is hung for its height over the water, so on a hull that lies lower
+// on her lifted underside it is made fast that much higher.
 const hung=new Map();
 function fenderPlaces(c){
  if(!hung.has(c.id)){
-  const f=FENDER[c.id],y=c.kind==='motor'&&!c.vee?c.hullCGY:c.deckY*.4;
+  const f=FENDER[c.id],y=c.kind==='motor'&&!c.vee?c.hullCGY:c.deckY*.4+(c.hullLift||0);
   hung.set(c.id,f?[-1,1].flatMap(side=>f.at.map(at=>({x:at*c.length,y,side,beam:root.SailingBoats.sideBeamAt(c,at*c.length)}))):[]);
  }
  return hung.get(c.id);
@@ -940,7 +968,8 @@ function load(s,c,a,env,dt,other){
   e.thrust=screw.thrust*wet;e.wash=screw.wash*p.race*wet;
   const still=1-smooth(.05,.3,Math.abs(e.shaft));
   // The tunnel sucks less the faster the water runs past it, and nothing in air.
-  const b=p.bow,push=(e.bow||0)*b.thrust;
+  // A boat without a bow thruster (the 12 Metre) has none to push.
+  const b=p.bow,push=b?(e.bow||0)*b.thrust:0;
   e.bowForce=push?push*(1-.6*smooth(0,2.6,Math.abs(u)))*smooth(0,.16,-P.bodyPoint(s,b.position).z):0;
   if(e.bowForce)add(b.position,0,e.bowForce);
   add(p.position,e.thrust-(p.idleDrag*still+(u<0?p.sternDrag:0))*u*Math.abs(u),-(e.shaft<0?p.walkAstern:p.walkAhead)*Math.abs(e.thrust));
@@ -1018,6 +1047,6 @@ function read(s,env){
   ballast:g.ballast??0,surf:g.surf??0,wedge:g.wedge??0
  };
 }
-root.SailingGear={list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
+root.SailingGear={holdFast,list,has:(id,name)=>has(config(id),name),available,read,buoys,sanitize,orders,prepare,load,race,boardModel,rudderModel,lifted,rightingGrip,leech,
  boomLimit,boomStop,boomTorque,jibAngle,furledPoint,furledBag,furledShape,fend,fendOff,fenderForce,fenderPlaces,knock,FENDER,MARK,bottomAt,catenary,angleHold,nearestDock,bowPoint,ANCHOR,LINE_SPEED,BOTTOM,ENGINE,LIMIT,VANG};
 });

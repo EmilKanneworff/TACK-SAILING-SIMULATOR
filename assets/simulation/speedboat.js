@@ -35,6 +35,9 @@ function config(){
   shape:stations.map(x=>[x/length,Math.max(.02,LINES.side.z(x))/half]),
   // Hull, deck, cuddy and fuel; the V6 and its drive in the box under the aft
   // sofa; the screen, pods and upholstery; and the driver.
+  // An inboard V6 with its leg: her engine's weight follows the outboards'
+  // table too, as the closest figures there are.
+  engine:{hp:220,kg:390,x:-2.60,y:.10},
   hullMass:1150,hullCGX:-.10,hullCGY:.05,equipmentMass:440,equipmentCGX:-2.30,rigMass:130,mastX:.20,rigCGY:.90,crewMass:85,
   helmInitialFraction:.45,helmGrowthSeconds:.38,helmSpeedReference:9,helmMinimumFraction:.03,helmReverseThreshold:.25,helmForwardThreshold:.25,helmGain:.8,
   sailArea:.15,mastTop:1.8,mastDragArea:0,railDragArea:0,broachYaw:0,boomY:1.4,boomLength:.3,sailLuff:.5,sailCPChord:.1,sailCPHeight:1.5,
@@ -58,7 +61,7 @@ function config(){
    // degrees, for the trailer and for shallow water.
    trim:{in:-5,out:10,tilt:50,start:-3,best:4,turn:2,rate:5,hand:[5,15,30],stop:.5,pivot:{x:-3.02,y:.02}},
    positions:[{x:-3.52,y:-.50,z:0}]},
-  bottom:{transom:.42,entry:.70,rail:.10,chineWet:.62,skin:1.18,hump:.07,slowWaves:.022,waves:.032,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
+  bottom:{transom:.42,entry:.70,rail:.10,chineWet:.62,skin:1.18,hump:.07,suck:1.28,dig:1,suckTo:.72,slowWaves:.022,waves:.032,wavesPast:1.65,pitchDamping:3,rollDamping:4,slamLimit:2,flat:.2,
    strake:.45,tubeGrip:0,tubeRide:0,turnTrim:.65,turnDrag:.33,turnRoll:.25,turnLimit:.8,turnWet:.2,turnTime:.48,turnHold:.1,yawHold:620,plough:.011,slipFrom:6,slipTo:10,
    centre:{x:-.8,y:-.2,z:0},waterBeam:1.85,runOut:.85,fullTo:1.5},
   windage:{front:3.0,side:6.0,point:{x:.1,y:.85,z:0}},

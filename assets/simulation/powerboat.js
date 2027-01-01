@@ -84,7 +84,21 @@ function prepare(s,c,control,dt){
  // light boat heavy aft climbs her bow wave steeper than that, and he holds on.
  m.aloft=m.bottom&&m.wetArea<.05?m.aloft+dt:0;
  const easy=(control?.difficulty??s.crewDifficulty)!=='hard',flying=m.aloft>.16&&Math.abs(m.shaft)>.4||Math.abs(s.pitch)>(c.bottom?.climb??.26)||Math.abs(s.heel)>.85;
- m.hand=move(m.hand,easy&&flying?.25:1,dt*(easy&&flying?5:.55));
+ // On either level he eases the throttle as the bow climbs towards where a
+ // boat with too much engine for her goes over backwards, quickly, and opens
+ // it again slowly as she comes down. Short of that, on Hard, it is up to the
+ // player.
+ // He remembers how much she would take: each time the bow goes up too far he
+ // gives her less than he had then, and only slowly more while she runs level.
+ // Opened full again each time, a boat with too heavy an engine for her rode
+ // up and came down for as long as she ran.
+ const upright=1-smooth(18*D,26*D,s.pitch||0);
+ if((m.order??0)<=0)m.most=1;
+ if(upright<1&&!m.over)m.most=Math.min(m.most??1,Math.max(.05,m.hand*.7));
+ m.over=upright<1;
+ if((s.pitch||0)<12*D)m.most=Math.min(1,(m.most??1)+dt*.03);
+ const hand=Math.min(upright,m.most??1,easy&&flying?.25:1);
+ m.hand=move(m.hand,hand,dt*(upright<1&&hand<m.hand?10:easy&&flying?5:.55));
  age(m,dt);
  // In a hard turn he keeps her at a speed where she grips, and meets the
  // stern with the wheel before it slides away.
@@ -122,7 +136,9 @@ function prepare(s,c,control,dt){
  root.TackIgnition.turn(m,root.TackIgnition.kindOf(c.id),ask.off,dt,m.engines.map(e=>e.rpm));
  if(m.key){m.order=0;m.bow=0;}
  m.throttle=m.order;
- trim(m,p.trim,ask,way,steer,dt);
+ // The bow he trims by is the one that stays up, not one thrown up by a wave.
+ m.bowHeld=(m.bowHeld??0)+((s.pitch||0)-(m.bowHeld??0))*Math.min(1,dt/.8);
+ trim(m,p.trim,ask,way,steer,dt,m.bowHeld);
  if(s.tow&&push)s.tow.tilted=m.trim>(p.trim.out+.5)*D;
  if(s.tow&&!s.tow.tilted&&m.trimAuto&&m.trim>p.trim.out*D)m.trim=move(m.trim,p.trim.out*D,20*D*dt);
  return m;
@@ -131,14 +147,20 @@ function prepare(s,c,control,dt){
 // up. The trim range is for planing. Beyond it they are tilted up for shallow
 // water, and stay there until they are lowered. Only way on presses a powered
 // tilt back down.
-function trim(m,t,ask,way,steer,dt){
+function trim(m,t,ask,way,steer,dt,bowUp=0){
  const push=Math.abs(ask.trim)>.02?clamp(ask.trim,-1,1):0;
  m.trimAuto=ask.trimAuto!==false;
  // A tap moves them a little. Held, they soon run at full pace.
  m.trimHeld=push?m.trimHeld+dt:0;
  if(m.trimAuto&&!push&&m.trim<=t.out*D+1e-3){
-  const best=mix(t.start,t.best,smooth(8,17,way));
-  m.trim=move(m.trim,(way>13?mix(best,t.turn,steer):best)*D,t.rate*(m.trim>t.out*D?1:.45)*D*dt);
+  // Past a speed the bottom will run at less bow-up before she porpoises, and
+  // the driver keeps the engines in below that: `high` is the most trim, in
+  // degrees, for each speed in m/s.
+  const best=Math.min(mix(t.start,t.best,smooth(8,17,way)),t.high?curve(t.high,way):Infinity);
+  // With the bow standing high at speed he trims them in, before he eases the
+  // throttle.
+  const most=mix(best,t.start,smooth(12*D,20*D,bowUp)*smooth(8,17,way));
+  m.trim=move(m.trim,(way>13?mix(most,t.turn,steer):most)*D,t.rate*(m.trim>t.out*D?1:.45)*D*dt);
  }else if(push){
   // The switch stops at the end of the trim range. Held on, it tilts them up.
   const end=t.out*D,held=m.trim>=end-1e-6&&push>0;m.trimStop=held?m.trimStop+dt:0;
@@ -166,6 +188,7 @@ const tuning={},tuned=(c,key)=>clamp(tuning[c.id]?.[key]??1,.5,key==='steer'?2:1
 // Boats with sails of their own get a third slider: how hard the sails drive
 // her. Only the push ahead grows, not the heel, so she sails faster upright.
 const sailable=c=>c.kind==='dinghy'||c.kind==='keelboat',sailOf=c=>sailable(c)?tuned(c,'sail'):1;
+const powerOf=c=>tuned(c,'power');
 const pullOf=c=>(c.handling?.power??1)*tuned(c,'power');
 // A bigger engine is matched to its propeller: with k times the power the
 // propeller turns the cube root of k faster, as with a taller gear or more
@@ -256,6 +279,10 @@ function forces(s,c,a,wind,P,env,dt){
   e.shown=m.key?e.rpm:counter(e.rpm,p.limit,s.time,i);
   e.thrust=load.thrust;e.wash=load.wash;e.cavitation=load.cavitation;e.load=clamp(pull/(curve(p.torque,e.rpm)*strength)||0,0,1);
   out.add(point,load.thrust*w.f,load.thrust*w.r,load.thrust*w.up);
+  // Prop walk: a fixed screw going astern also shoves the stern to one side.
+  // As gear.js has it for a sailing boat's screw: above nought to port, below
+  // to starboard. Twin screws turning against each other have none.
+  if(p.walkAstern&&load.thrust<0)out.add(point,0,p.walkAstern*load.thrust,0);
   // The gearcase below the hull meets the water at the trim she runs at. Set
   // in, it lifts the stern. Set out, it holds the stern down and the bow comes up.
   const ny=P.bodyOffset(s,{x:Math.sin(m.trim)*Math.cos(angle),y:Math.cos(m.trim),z:-Math.sin(m.trim)*Math.sin(angle)}),vn=ny.f*f+ny.r*r+ny.up*hit.relativeZ;
@@ -361,7 +388,11 @@ function hull(s,c,a,env,dt,hydro){
  const calm=1-c.propulsion.bounce*smooth(8,12,(s.motor?.trim||0)/D);
  const steadyPitch=-slowed(k.pitchDamping*calm*data.hulls*rho*PI/2*data[0].half**2*Math.abs(speed)*data[0].x**2*deep,c.pitchInertia,dt)*s.pitchRate;
  const steadyRoll=-slowed(k.rollDamping*data.hulls*rho*data[0].half**4*Math.abs(speed)*deep,c.rollInertia,dt)*s.heelRate;
- out.yaw-=k.yawHold/steerFactor(c,speed)*Math.abs(speed)*deep*smooth(5,13,Math.abs(speed))*s.omega;
+ // Water in the tanks can also make her slow to turn: ballast.hold is the grip
+ // against turning that full tanks add (N m s a radian per m/s). Under power ahead
+ // it counts at least as at 12 m/s; gliding, only her own way.
+ const tanks=c.ballast?.hold?c.ballast.hold*(s.wakeBallast||0)/c.ballast.max:0;
+ out.yaw-=(k.yawHold/steerFactor(c,speed)*smooth(5,13,Math.abs(speed))*Math.abs(speed)+tanks*Math.max(Math.abs(speed),12*smooth(.1,.3,s.motor?.shaft||0)))*deep*s.omega;
  // What a steady turn does to her, as it is seen on film: the bow stays up and
  // she leans well in. A blow from a wave is too short to have this effect.
  // A light craft is thrown about too much to tell the two apart by the time they
@@ -388,6 +419,38 @@ function hull(s,c,a,env,dt,hydro){
  // A light boat heavy aft squats in that hollow: the water leaving her transom
  // pulls the stern down, until she runs free of her wave and lifts out of it.
  if(k.squat)out.add({x:k.squatX??data[0].x,y:0,z:0},0,0,-k.squat*weight*Math.max(0,m.bowWave)*Math.min(1,wettedArea/data.area));
+ // The propeller or the pump draws its water from under the stern. Driven hard
+ // below planing speed it lowers the pressure there and pulls the stern down.
+ // She weighs what she did, so the water carries the same load further forward,
+ // under her centre of weight, and she swings about it: nothing pushes at the
+ // bow. It goes with the thrust, and only with the engine driven hard, over half
+ // its revs: cruising it is not there, it is gone when the throttle is shut, and
+ // there is none going astern. With the stern already deep it draws no further,
+ // and leaning or swinging into a turn she gets little of it: it is the start
+ // straight ahead, not a hard turn with the throttle open.
+ // The strength is set by film of real boats, not measured on a hull.
+ // It is the start: the part of the thrust that is speeding her up. A boat held
+ // back below planing speed, by a tube in tow or a load, has nothing over and
+ // is not pulled down further; else the pull kept her bow up in the hollow
+ // and she never got out of it.
+ const surge=(speed-(m.lastSpeed??speed))/dt;m.lastSpeed=speed;
+ m.surge=(m.surge??0)+(surge-(m.surge??0))*Math.min(1,dt/.25);
+ if(k.suck&&speed>=0){
+  const revs=m.engines.reduce((n,e)=>n+e.rpm,0)/m.engines.length/c.propulsion.limit;
+  const spare=smooth(.03,.2,mass*m.surge/Math.max(1,m.thrust||0));
+  const pull=k.suck*Math.max(0,m.thrust||0)*spare*smooth(.55,.8,revs)*hump(fn,k.suckTo??k.humpTo)*(1-smooth(13*D,20*D,s.pitch))*(1-smooth(.15,.45,Math.abs(s.heel)))*(1-smooth(4*D,12*D,Math.abs(s.omega||0)));
+  out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
+ }
+ // Backing, a propeller throws its wash forward under the stern, where it runs
+ // fast and the pressure drops: the stern digs in although the thrust, below the
+ // centre of weight, would lift it. How hard is judged, not measured.
+ // Only when she is put astern: one engine backing in a hard turn is not that.
+ // As at the start ahead, it is the thrust that is gathering way astern: once
+ // she backs at a steady speed the stern rides up again.
+ if(k.dig&&m.thrust<0&&(m.order??m.throttle??0)<0){
+  const pull=-k.dig*m.thrust*smooth(.03,.2,-mass*m.surge/Math.max(1,-m.thrust));
+  out.add({x:data[0].x,y:0,z:0},0,0,-pull);out.add(hydro.cg,0,0,pull);
+ }
  const waves=weight*(k.slowWaves*smooth(.12,.34,fn)+k.waves*smooth(.30,.50,fn))*(1-smooth(.75,k.wavesPast,fn));
  const base=k.centre;
  // A wake boat's wedge under the transom is a foil that pulls the stern down.
@@ -431,5 +494,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={weightShifts,TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
+root.SailingPowerboat={weightShifts,TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,powerOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
 });

@@ -353,7 +353,7 @@
       // The same fenders in the same places as the physics presses on.
       const {scene,T}=this,m=scene.model,ferry=m.kind==='motor'&&!m.vee,{across,length}=global.SailingGear.FENDER[m.id],r=across/2;
       const places=global.SailingGear.fenderPlaces(m).map(({x,side})=>({x,side}));
-      this.fender={r,length,drop:ferry?.35:m.deckY*.22,places,spin:places.map(()=>0),press:places.map(()=>0),lean:places.map(()=>0),turn:new T.Matrix4()};
+      this.fender={r,length,drop:ferry?.35:Math.max(.02,m.deckY*.22-(m.hullLift||0)),places,spin:places.map(()=>0),press:places.map(()=>0),lean:places.map(()=>0),turn:new T.Matrix4()};
       this.fenders=new T.InstancedMesh(new T.CapsuleGeometry(r,length-r*2,5,18),
         new T.MeshStandardMaterial({map:fenderSkin(T,ferry),roughness:.45,envMapIntensity:.4}),places.length);
       this.lanyards=new T.InstancedMesh(new T.CylinderGeometry(.009,.009,1,5),new T.MeshStandardMaterial({color:'#ece8da',roughness:.8}),places.length);

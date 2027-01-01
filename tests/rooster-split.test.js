@@ -92,3 +92,18 @@ test('a catamaran throws her sheets from the outside of her hulls, not from the 
   assert.ok(out.length > 6);
   assert.ok(Math.min(...out) > Math.max(...model.hullOffsets), Math.min(...out) + ' m from the middle');
 });
+
+// At 96 knots the Racerkat seemed to throw one great arch, to port only. The
+// two are as tall, as long and as wide, and lie as far out on each side: the
+// one wall was the tail beside the camera, which sits to starboard of her.
+test('the two tails of a fast catamaran are each other in a mirror', () => {
+  const model = sim.profiles.get('racerkat'), view = scene(model), water = new globalThis.TackFastWater(view);
+  const list = model.propulsion.positions.map(p => ({ x: p.x, z: p.z }));
+  const s = { time: 0, motor: { trim: 8 * Math.PI / 180, engines: list.map(() => ({ rpm: 6400, under: 1, gear: 1 })) } };
+  for (let i = 0; i < 4 * 60; i++) { s.time += 1 / 60; water.plume(view, s, { fx: 1, fy: 0, rx: 0, ry: 1 }, 50, 1 / 60, list, {}); }
+  const shape = n => { const a = arch(water.fan.mesh, n); let top = 0, far = Infinity, z = 0; for (let i = 0; i < a.length; i += 3) { top = Math.max(top, a[i + 1]); far = Math.min(far, a[i]); z += -a[i + 2]; } const [low, high] = across(a); return { top, far, mid: z / (a.length / 3), wide: high - low }; };
+  const [port, starboard] = [0, 1].map(shape);
+  assert.ok(port.top > 3, 'a tall tail at speed ' + port.top);
+  for (const k of ['top', 'far', 'wide']) assert.ok(Math.abs(port[k] - starboard[k]) < .2 * Math.abs(port[k]), k + ' ' + port[k] + ' ' + starboard[k]);
+  assert.ok(Math.abs(port.mid + starboard.mid) < .25, 'as far out each side ' + port.mid + ' ' + starboard.mid);
+});

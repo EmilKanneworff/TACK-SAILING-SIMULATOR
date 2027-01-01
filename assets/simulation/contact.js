@@ -74,6 +74,7 @@ function bar(id,what,matter,a,b,u,v,half,low,high,{longer=0,openA=false,openB=fa
  if(openA||openB)shape.open=[false,openB,false,openA];
  return shape;
 }
+// `sheer`: a low body no hull rides up on, however she runs or drives at it.
 // A heap of stones goes down in steps as high as the stones are. Its sides are
 // upright pieces, so a bow is stopped by them and does not run up a smooth ramp.
 function heap(top,lean,step){for(let high=top;high>-2.6;high-=.55)step(lean*(top-high+.275),high-.55<=-2.6?-20:high-.55,high);}
@@ -99,7 +100,7 @@ function build(){
  const hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
  for(const port of chart.ports){
   const {cx=0,cy=0,deck=1}=port,whole=port.scale===1,town=port.radius>200;
-  for(const [id,stone,path,width=stone?1.45:.85,closed] of port.docks){
+  for(const [id,stone,path,width=stone?1.45:.85,closed,floating] of port.docks){
    for(let i=1;i<path.length;i++){
     const [a,b]=path[i-1],[u,v]=path[i],len=Math.hypot(u-a,v-b);if(len<(whole?.3:.1))continue;
     const c=(u-a)/len,s=(v-b)/len,open={openA:i>1&&straight(path[i-2],path[i-1],path[i]),openB:i+1<path.length&&straight(path[i-1],path[i],path[i+1])};
@@ -115,6 +116,8 @@ function build(){
     // A mound of stones: 1.8 m wider at two metres down than its waterline, and
     // .7 m to each side on top.
     if(stone){heap(1.35,(width/2+1.1)/3.35,(out,low,high)=>bar(id,'mole','stone',a,b,u,v,.7+out,low,high,{longer:1.2,rests:true,...open}));continue;}
+    // A floating jetty is one low body in the water, without posts.
+    if(floating){bar(id,'pier','timber',a,b,u,v,width/2,-.2,world().jettyDeck(true),{sheer:true,...open});continue;}
     // A deck that goes all the way round has a beam along its edge.
     if(closed)bar(id,'pier','timber',a,b,u,v,width/2,.72,1.08,{longer:width,...open});
     else bar(id,'pier','timber',a,b,u,v,width/2,.78,1.04,open);
@@ -155,6 +158,11 @@ function build(){
  // Stones are round enough that a post fits each of them.
  for(const q of [...S.dam,...S.coast])if(q.h<1.6)post('stone','stone','stone',q.x,q.y,.72*q.size,-20,q.h+q.size*(.19+.8*q.tall));
  for(const list of Object.values(S.harbour))for(const q of list)if(W.heightAt(q.x,q.y)<1.6)post('stone','stone','stone',q.x,q.y,.62*q.size,-20,W.heightAt(q.x,q.y)-.25+q.size);
+ // Stone banks: in steps down into the water, as far out as the stones lie.
+ for(const port of chart.ports)for(const q of banks(port)){
+  const at=(x,y,out)=>[x+q.nx*out,y+q.ny*out];
+  heap(1.3,.55,(out,low,high)=>block('mole','mole','stone',[at(q.ax,q.ay,out+.15),at(q.bx,q.by,out+.15),at(q.bx,q.by,-1),at(q.ax,q.ay,-1)],low,high,{rests:true}));
+ }
  // Moles and groynes along the open shores, as assets/coast.js draws them.
  for(const [a,b] of root.SailingCoast?.moles()||[])heap(.8,.15,(out,low,high)=>bar('mole','mole','stone',a.x,a.y,b.x,b.y,1.1+out,low,high,{longer:.8,rests:true}));
  // Buoys lie on a chain and give way.
@@ -209,6 +217,25 @@ function build(){
   line('slip-jetty','pier','timber',j.from,j.at,j.to,j.at,j.half,j.deck-.26,j.deck);
  }
 }
+// Stone banks along a shore (stenskråning): lines in world metres, land on either
+// side of them. A boat feels them here and shore parts (harbour-close.js) draw
+// the same lines. A map's own port may carry `banks` of the same form.
+// `grass`: dune grass on the ground behind.
+const BANKS={'faaborg-havn':[
+ {grass:true,line:[[-274.8,-36.7],[-271.6,-38.3],[-249.9,-46.4],[-230.2,-49.4],[-221.7,-46.5],[-213.2,-38.7],[-181.9,2.7],[-175.9,6.8]]},
+ {line:[[146.2,-103.9],[152,-96.6],[160.4,-83.5],[177.2,-70],[183.9,-66.7],[192.2,-63.4],[197.6,-62.7]]}
+]};
+// Each straight piece of a port's banks, with the direction out to the water.
+function banks(port){
+ const W=world(),out=[];
+ for(const {line,grass} of port.banks||BANKS[port.id]||[])for(let i=1;i<line.length;i++){
+  const [ax,ay]=line[i-1],[bx,by]=line[i],len=Math.hypot(bx-ax,by-ay);if(len<.5)continue;
+  let nx=(by-ay)/len,ny=-(bx-ax)/len;const x=(ax+bx)/2,y=(ay+by)/2;
+  if(W.heightAt(x+nx*3,y+ny*3)>W.heightAt(x-nx*3,y-ny*3)){nx=-nx;ny=-ny;}
+  out.push({ax,ay,bx,by,nx,ny,len,grass:!!grass});
+ }
+ return out;
+}
 // The stones along the shores, as they are drawn. The picture reads this list.
 const ROCKS={'dyreborg-havn':[[-36,-15,-24,-18],[-24,-18,-14,-38],[66,2,58,-14]],'bjorno-havn':[[-14,-25,-9,-60]]};
 let pebbles=null;
@@ -240,6 +267,8 @@ const onRevetment=(x,y)=>{const [a,b,u,v]=[-171,-26,-105,-80.5],d=Math.hypot(u-a
 // The upright sides of the quays, end to end. A heap of stones is none.
 function walls(){if(!shapes)build();return shapes.filter(q=>q.form===2&&q.id==='quay');}
 function shapesNear(x,y){if(!shapes)build();return cells.get(key(cell(x),cell(y)))||NONE;}
+// After a moored boat has changed places everything is laid out afresh.
+function rebuild(){shapes=null;cells.clear();}
 
 // ---- The car by the ramp -----------------------------------------------------
 // Her own pickup, as upright pieces that go with it: the tray, the cab and the
@@ -673,7 +702,7 @@ function hullBlock(b,shape,margin,one){
    // What she has come to lie on she goes on lying on, though a blow or her own
    // weight presses her further down into it. An edge that her stem runs at with
    // speed is no ramp: it stops her like the rest of the side.
-   let up=!shape.capped&&over>0&&(over<Math.min(.35,-least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false));
+   let up=!shape.capped&&!shape.sheer&&over>0&&(over<Math.min(.35,-least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false));
    if(up&&KN)up=nearing(b)<CLIMB;
    // A wing that comes down on it as she rights herself lies on it like a mast.
    if(!up&&b.c.wings&&!shape.capped){
@@ -1537,7 +1566,7 @@ function overSide(s,side,spots){
 }
 // How far a place is inside something that stands still, or nothing.
 const solidAt=(x,y,z)=>{const hit=nearestSolid({near:shapesNear(x,y)},{x,y,z},0,0);return hit&&{...hit};};
-root.SailingContact={sense,aside,wade,overSide,overBed,fits,stones,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,walls,recordOf,formOf,barsOf,MATTER,SKIN,BED,
+root.SailingContact={sense,aside,wade,overSide,overBed,fits,stones,banks,solidAt,adrift,marksOf:s=>[...memory.get(s)?.env?.marks||NONE].map(markShape),move,meet,shapesNear,rebuild,walls,recordOf,formOf,barsOf,MATTER,SKIN,BED,
  // For the picture of the shapes: everything the next steps push with.
  trace(on){traced=on?[]:null;return traced;},load:(s,c)=>{const b=load(makeBody(),s,c,{x:s.x,y:s.y,heave:s.heave||0,theta:s.theta,heel:s.heel||0,pitch:s.pitch||0});b.bars=barsOf(s,c,recordOf(s)).slice();extents(b);return b;},slice};
 if(root.SailingWorld)root.SailingWorld.contact=sense;

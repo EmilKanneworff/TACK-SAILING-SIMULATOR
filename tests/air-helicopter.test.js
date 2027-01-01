@@ -160,6 +160,18 @@ test('on Easy she hovers and lands back on the pad in a strong wind from any sid
   }
 });
 
+// The airspeed needle reads her way through the air, not over the ground
+// (found 31 Dec: the panel said airspeed and showed ground speed).
+test('hovering in a breeze the airspeed reads the wind, the ground speed nought', () => {
+  const breeze = A.world({ water: () => 0, wind: () => [5, 0], ground: (x, y) => Math.abs(x) < 20 && Math.abs(y) < 20 ? 1 : null });
+  const s = H.create(breeze, { x: 0, y: 0 });
+  fly(s, breeze, [[0, { engine: 'start' }], [11, { climb: 1 }], [15, {}]], 30, 'easy');
+  const h = H.hud(s, breeze);
+  assert.equal(s.crashed, null);
+  assert.ok(h.groundSpeed < 1, `ground speed ${h.groundSpeed.toFixed(2)} m/s`);
+  assert.ok(Math.abs(h.airspeed - 5) < 1, `airspeed ${h.airspeed.toFixed(2)} m/s`);
+});
+
 // The blades against what stands (owner, 31 Dec): a blade into a mast, a house or
 // the tail rotor into a post breaks them and she goes down; hovering clear of
 // them she does not.

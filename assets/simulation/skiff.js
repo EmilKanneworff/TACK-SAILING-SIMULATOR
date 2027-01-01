@@ -121,10 +121,14 @@ function floats(c,points,x0,dx){
  return volume;
 }
 
-// What the water does to a wing that is dragged through it, and to a foredeck
-// that has gone under. A wing is a plank on edge; the deck is a scoop, and the
-// water running over it holds the bow down. She stops short, and the crew's
-// weight and the rig go on. The two areas and coefficients are estimates.
+// The lift of the forebody, as a share of the water's pressure on its plan area.
+// An estimate, set so that a boat off the wind rides up over the sea ahead.
+const FOREFOOT_LIFT=.25;
+// What the water does to a wing that is dragged through it, to the forebody that
+// runs into a sea and to a foredeck that has gone under. A wing is a plank on
+// edge; the deck is a scoop, and the water running over it holds the bow down.
+// She stops short, and the crew's weight and the rig go on. The areas and
+// coefficients are estimates.
 function inWater(s,c,a,env){
  const total={forward:0,side:0,vertical:0,roll:0,pitch:0,yaw:0,buried:0,wing:0},w=c.wings,phys=P(),q=.5*c.waterDensity;
  const add=(p,forward,side,up)=>{const m=phys.forceMoment(s,p,forward,side,up);total.forward+=forward;total.side+=side;total.vertical+=up;total.roll+=m.roll;total.pitch+=m.pitch;total.yaw+=m.yaw;};
@@ -136,8 +140,17 @@ function inWater(s,c,a,env){
  }
  const B=boats(),bow=c.hullSections.at(-1)[0];
  for(const offset of c.hullOffsets||[0])for(const [x,length] of [[bow-.22,.4],[bow-.70,.55],[bow-1.30,.65]]){
+  const width=2*B.halfBeamAt(c,x),ahead=at=>Math.max(0,at.relativeX*a.fx+at.relativeY*a.fy);
+  // Water half way up her topsides forward: she is running into a sea, and the
+  // flare and the forefoot throw it down. That lifts the bow before the deck is
+  // reached. On a flat sea the point stays dry.
+  const low={x,y:B.deckAt(c,x,0)-c.hullDepth/2,z:offset},chine=phys.waterContact(s,low,env);
+  if(chine.depth>0){
+   const up=q*ahead(chine)**2*width*length*FOREFOOT_LIFT*smooth(0,.30,chine.depth)*Math.max(0,Math.cos(s.heel));
+   add(low,-.12*up,0,up);
+  }
   const p={x,y:B.deckAt(c,x,0),z:offset},at=phys.waterContact(s,p,env);if(at.depth<=0)continue;
-  const u=Math.max(0,at.relativeX*a.fx+at.relativeY*a.fy),wet=smooth(0,.20,at.depth),width=2*B.halfBeamAt(c,x),dive=Math.max(0,Math.sin(-(s.pitch||0)));
+  const u=ahead(at),wet=smooth(0,.20,at.depth),dive=Math.max(0,Math.sin(-(s.pitch||0)));
   const pressure=q*u*u*width*wet;
   // Drag of the water piled on the deck, and its lift downwards, which grows as
   // the deck points down. It cannot push harder than the deck is long.

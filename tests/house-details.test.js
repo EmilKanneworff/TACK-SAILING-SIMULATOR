@@ -151,6 +151,15 @@ test('every roof form a reading may name is built with nothing more said',()=>{
   for(const p of out.points)assert.ok(p.every(Number.isFinite),form);
  }
 });
+test('a roughly read block can carry balconies on its long walls',()=>{
+ const record={k:'blok',v:['#ffffff','puds'],t:['fladt','#80817e','pap'],e:3,do:'S',al:1};
+ check({i:'x',s:1,...record});
+ const made=parts.rules(parts.unpack(record),[[0,0,60,12]],0,6.4);
+ assert.ok(draw(made).counts.altaner>0);
+ assert.ok(made.altaner.length>=20&&made.altaner.every(q=>q.z>0&&q.z<6.4&&q.x>0&&q.x<1));
+ assert.equal(new Set(made.altaner.map(q=>q.side)).size,2);
+ assert.equal(parts.rules(parts.unpack({...record,al:undefined}),[[0,0,60,12]],0,6.4).altaner,undefined);
+});
 test('a roughly read house gets openings for its real walls, whatever its kind',()=>{
  for(const kind of Object.keys(parts.KINDS))for(const [w,d] of [[3,2.5],[9,22],[40,11]])for(const eaves of [1.8,3,6.5]){
   const record={k:kind,v:['#ffffff','puds'],t:['sadel','#aa6655','tegl'],e:1.5,do:'S',sk:2,kv:{N:2},ov:{S:2},p:{E:2}};
@@ -167,6 +176,8 @@ test('a roughly read house gets openings for its real walls, whatever its kind',
  assert.equal(new Set(rough().map(r=>r.s)).size,rough().length,'one rough reading a house');
  const world={};for(const name of ['archipelago','sea-chart','island-towns','outer-towns'])require('../assets/'+name)(world);
  const game=new Set([...world.SeaChart.ports.flatMap(p=>[...p.buildings||[],...p.town||[]]),...world.IslandTowns.flatMap(t=>t.houses)].map(h=>h[0]));
+ require('../assets/oeresund-data')(world);
+ for(const port of world.TackRegionData.oeresund.chart.ports)for(const h of [...port.buildings||[],...port.town||[]])game.add(h[0]);
  for(const r of rough())assert.ok(game.has(r.s),'a house the game does not have: '+r.s);
 });
 

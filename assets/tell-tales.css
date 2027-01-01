@@ -1,0 +1,17 @@
+#hud .course-card .tell-open{position:absolute;top:6px;right:6px;z-index:3;padding:4px 9px;border:1px solid #ffffff33;border-radius:999px;background:rgba(10,33,40,.86);color:#eaf4f6;font-size:11px}
+#hud .course-card .tell-open[hidden],#hud .course-card.tells .tell-open,#hud .course-card.map-folded .tell-open,#hud .course-card.map-folded .tell-view{display:none}
+.tell-open kbd{opacity:.65;font-size:10px;margin-left:3px}
+.tell-view{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;background:#0e2a33;border-radius:inherit;overflow:hidden}
+.tell-view[hidden]{display:none}
+#tellCanvas{display:block;width:100%;flex:1;min-height:0;touch-action:none;cursor:grab}
+.tell-bar{display:flex;gap:3px;justify-content:center;padding:3px 4px}
+#hud .tell-bar button{min-width:30px;height:24px;padding:0 9px;border:1px solid #ffffff2b;border-radius:999px;background:#1b3b45;color:#eaf4f6;font-size:12px}
+#hud .tell-bar button[aria-pressed=true]{background:#2f6b66}
+#tellAdvice{margin:0;padding:1px 8px 7px;text-align:center;color:#ffe2bd;font-size:11px;line-height:1.25;min-height:21px}
+#tellAdvice[hidden]{display:none}
+.tells .map-resize,.tells .map-controls,.tells .map-attribution,.tells .map-wind,.tells .map-race-status{visibility:hidden}
+.tells #map{visibility:hidden}
+.tells .map-move #mapGrip{display:none}
+@media(pointer:coarse){#hud .tell-bar button{height:32px;min-width:40px}}
+/* A little more room than the chart, where the window has it. */
+@media(min-width:1100px) and (min-height:700px){#hud .course-card.tells:not(.map-folded){width:max(400px,var(--map-width,300px));height:max(340px,var(--map-height,240px))}}

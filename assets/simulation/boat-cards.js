@@ -22,9 +22,11 @@
  *   (index.html). Without it a keelboat starts at .45.
  *
  * A card may also bring what is heard and seen of her, in the form those files
- * use: near (sea-audio.js), hull (hull-audio.js), rig (sail-audio.js)
- * and upright, in degrees (helm-view.js). The boats that came
- * before the card still keep theirs in those files.
+ * use: near (sea-audio.js), hull (hull-audio.js), rig (sail-audio.js),
+ * upright, in degrees (helm-view.js), shake and nod (engine-shake.js), camera
+ * (craft-camera.js) and guests (guests.js, each seat as the arguments of its
+ * seat(): x, y, z, face, floor). The boats that came before the card still
+ * keep theirs in those files (owner, 30 Dec: scaling change 2).
  */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
@@ -78,8 +80,8 @@ const CARDS={
  '12metre':{
   // Modellen flydende i ro; klassemålet er 2,67 m med kølen (tolvmeter.js).
   draft:1.56,
-  // No engine: a classic racer is towed in. A big anchor, hauled by the crew.
-  gear:['anchor','release','heaveTo','vang','traveller','berth','fenders'],
+  // An auxiliary diesel for the harbour (owner, 31 Dec). A big anchor, hauled by the crew.
+  gear:['anchor','release','heaveTo','vang','traveller','engine','berth','fenders'],
   anchor:{mass:70,chain:30,rope:80,chainMass:3.2,EA:2e5,pull:5000,maxDepth:32,windlass:'hands'},
   line:[1.6e5,1600],
   fender:{across:.30,length:.90,at:[-.28,-.10,.06,.20]},
@@ -232,7 +234,18 @@ const CARDS={
   mark:400,
   skin:{name:'laminate',mu:.9,e:1},
   near:24,
-  hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1}
+  hull:{lap:.60,flow:[.4,4,.34],fast:[5,20,.34],rate:.80,long:3.4,slap:'shell',splash:1},
+  shake:{shift:.0030,roll:.0011,kick:.006,order:.75,idle:600,fast:1600},nod:.004,
+  camera:{
+   dip:.07,
+   chase:{back:28,side:8,up:8.5,look:[8,-2.2],grow:.15},
+   top:{up:55,grow:.40,back:30,look:-3},
+   side:{out:28,up:3.6,ahead:2,look:1.9,grow:.10},
+   // At the skipper's eyes on the flybridge, over the screen and the bow.
+   aboard:{eye:[-.95,4.95,.35],look:[10,2.4,0],fov:68}
+  },
+  // Beside the skipper's bench on the flybridge, the fighting chair and the lid aft.
+  guests:{max:3,seats:[[.20,3.74,-.35,0,3.19],[-5.85,1.27,0,2,.55],[-.55,3.72,1.45,-1,3.19]],dog:[-4.6,.57,.9]}
  },
  wakeboard:{
   // Her own simulation at rest with empty tanks: the keel .36 m under.
@@ -280,6 +293,7 @@ const CARDS={
   gear:['anchor','engine','berth'],
   // A forged iron anchor on a walrus-hide rope, hauled in by many hands.
   anchor:{mass:20,chain:3,rope:60,chainMass:1,EA:3e4,pull:2400,maxDepth:24,windlass:'hands'},
+  line:[6e4,900],
   mark:250
  },
  hobie16:{
@@ -347,10 +361,12 @@ function surf(m,s){
  const ballast=s?.wakeBallast??m.wakeBallast??0,trim=clamp(s?.sternTrim??m.sternTrim??0,0,1),side=Math.sign(s?.surfSide??m.surfSide??0);
  if(!(ballast>0||trim||side))return null;
  const share=clamp(ballast/m.mass,0,.6);
- // The surf wave stands as high as her size and her water make it: fully
+  // The surf wave stands as high as her size and her water make it: fully
  // ballasted with the stern held down, about .8 of the cube root of the water
- // she displaces, in metres. With empty tanks she has none.
- const height=.93*Math.cbrt(m.mass/1025)*clamp(share/.4,0,1)*(.65+.35*trim);
+ // she displaces, in metres. Each of the three works by itself: with empty
+ // tanks the gate or the wedge alone still shapes a small wave from her own
+ // hull, about a third of the full one, as on a real wake boat.
+ const height=.93*Math.cbrt(m.mass/1025)*(.35+.65*clamp(share/.4,0,1))*(.65+.35*trim);
  return {rise:1+1.5*share+.5*trim,steep:1+.5*share+.25*trim,side,height};
 }
 // The size of the cells of the water round her (boat-water.js): a ship's long

@@ -7,14 +7,18 @@
  * into it, h up from the pavement. */
 (function(g){
  'use strict';
+ // What the owner has yet to choose between. Set TackKanalvej16Try before this
+ // file loads to see another choice; nothing sets it in the game.
+ const pick={wood:'#47423f',laths:9,over:0,furniture:false,frame:false,...g.TackKanalvej16Try};
  const hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
  const U=[-.722,-.692],V=[.690,-.724];
- const WOOD='#59392f',DARK='#33231f',ROOF='#3a3d40',MOSS='#454947',TRIM='#8d9497',FRAME='#c4c9c8',GLASS='#465a66',SKY='#8fa4b0',BLIND='#e6e5de',STEEL='#687073',ZINC='#9aa1a4';
+ const WOOD=pick.wood,DARK='#282422',ROOF='#3a3d40',MOSS='#454947',TRIM='#8d9497',FRAME='#c4c9c8',GLASS='#465a66',SKY='#8fa4b0',BLIND='#e6e5de',STEEL='#687073',ZINC='#9aa1a4';
  const EAVE=6.15,RIDGE=9.75;
- // Towards the court the lower part of each roof is an open lattice of rafters
- // over the top floor, which stands back under it. OPEN is how far up the
- // slope it reaches, LOFT the floor behind it.
- const OPEN=.42,LOFT=5.45,RAFTER='#66625e';
+ // Towards the court each house wall stands DEEP metres back, and the roof runs
+ // on at its own pitch out over the balconies to posts at their outer edge.
+ // Under its edge hangs a close screen of level laths, down to SCREEN. The
+ // roof lights on that side stop LIGHTS of the way up the slope.
+ const DEEP=2,SCREEN=4.55,LIGHTS=.42,LATH='#2b2320',POST='#1d2022';
  // Where number 16 has its middle, and the house behind it, in harbour metres.
  const HOUSES={376425860:[35.9,19.4],376425861:[53.7,5.1]},HALF=8.35;
 
@@ -35,68 +39,97 @@
   };
   // A rail of dark slats around a deck.
   const rail=(a,b,h)=>{for(let k=1;k<=5;k++)rod(extra,[...a,h+k*.2],[...b,h+k*.2],.1,'#22262a');for(let i=0,n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/1.3));i<=n;i++){const q=[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n];rod(out,[...q,h],[...q,h+1.05],.08,STEEL);}};
-  // A ridge roof along u, with gables that close it. The slope on `court` is
-  // open below OPEN of the way up.
+  // A ridge roof along u, with gables that close it. On the `court` side it
+  // runs out over the balconies, with the screen below its edge.
   const roof=(u0,u1,v0,v1,inside,seed,court)=>{
    const mid=(v0+v1)/2,o=.22,pitch=(RIDGE-EAVE)/((v1-v0)/2),n=Math.max(1,Math.round((u1-u0)/6.5));
    // A point on either slope, `t` of the way from the eaves to the ridge.
-   const at=(side,u,t,lift=0)=>{const v=side<0?v0-o:v1+o,h=EAVE-pitch*o;return [u,v+(mid-v)*t,h+(RIDGE-h)*t+lift];};
+   const at=(side,u,t,lift=0)=>{const out=o+(side===court?pick.over:0),v=side<0?v0-out:v1+out,h=EAVE-pitch*out;return [u,v+(mid-v)*t,h+(RIDGE-h)*t+lift];};
    for(const side of [-1,1]){
-    const from=side===court?OPEN:0;
-    for(let i=0;i<n;i++){const a=u0-.12+(u1-u0+.24)*i/n,b=u0-.12+(u1-u0+.24)*(i+1)/n;quad(out,[at(side,a,from),at(side,b,from),at(side,b,1),at(side,a,1)],ROOF,CELL.seam,inside);}
+    for(let i=0;i<n;i++){const a=u0-.12+(u1-u0+.24)*i/n,b=u0-.12+(u1-u0+.24)*(i+1)/n;quad(out,[at(side,a,0),at(side,b,0),at(side,b,1),at(side,a,1)],ROOF,CELL.seam,inside);}
     if(side===court){
-     // The wall of the top floor stands where the closed roof ends.
-     const top=at(side,u0,OPEN),v=top[1],edge=side<0?v0:v1,face=(a,h0,d)=>[a,v+side*d,h0];
-     quad(out,[[u0,v,LOFT],[u1,v,LOFT],[u1,v,top[2]],[u0,v,top[2]]],WOOD,CELL.clad,inside,.85);
-     for(let u=u0+1;u<u1-1.6;u+=2.6)window(face,u,u+1.5,LOFT+.3,top[2]-.25,inside,{wings:2});
-     quad(out,[[u0,v,LOFT],[u1,v,LOFT],[u1,edge,LOFT],[u0,edge,LOFT]],'#6e6258',CELL.deck,[(u0+u1)/2,(v+edge)/2,LOFT-3]);
-     rail([u0+.05,edge-side*.06],[u1-.05,edge-side*.06],LOFT-.02);
-     for(let i=0,m=Math.round((u1-u0)/.8);i<=m;i++){const u=u0+(u1-u0)*i/m;rod(i%3?extra:out,at(side,u,0),at(side,u,OPEN),.09,RAFTER);}
-     for(const t of [0,OPEN/3,OPEN*2/3,OPEN])rod(t?extra:out,at(side,u0,t,.02),at(side,u1,t,.02),.09,RAFTER);
+     const [,v,eave]=at(side,u0,0),m=Math.round((u1-u0)/2.7);
+     for(let k=0;k<pick.laths;k++){const h=eave-.08-(eave-.08-SCREEN)*k/(pick.laths-1);rod(k%2?extra:out,[u0,v,h],[u1,v,h],.12,LATH);}
      // Thin posts carry the eaves down to the ground.
-     for(let i=0,m=Math.round((u1-u0)/2.7);i<=m;i++){const u=u0+.08+(u1-u0-.16)*i/m,foot=at(side,u,0);rod(out,[u,foot[1]+side*.02,0],foot,.09,'#3a3f42');}
+     for(let i=0;i<=m;i++){const u=u0+.08+(u1-u0-.16)*i/m;rod(out,[u,v-side*.05,0],[u,v-side*.05,eave],.11,POST);}
     }
     // Moss and lichen creep down from the ridge, thickest at the ends.
     for(let i=0,m=Math.round((u1-u0)/.9);i<m;i++){const a=u0+(u1-u0)*i/m,b=a+(u1-u0)/m,end=Math.min(a-u0,u1-b)<1.6?.16:0,t=1-(.08+.2*hash(seed+i*3+side)+1.6*end*hash(seed+i));
      if(hash(seed+i*7+side*2)<.2&&!end)continue;quad(extra,[at(side,a+.06,t,.02),at(side,b-.06,t+.16*(hash(seed+i*11+side)-.5),.02),at(side,b-.06,.99,.02),at(side,a+.06,.99,.02)],MOSS,CELL.concrete,inside,.75+.3*hash(seed+i));}
-    rod(out,[u0-.14,side<0?v0-o:v1+o,EAVE-pitch*o],[u1+.14,side<0?v0-o:v1+o,EAVE-pitch*o],.13,TRIM);
+    rod(out,at(side,u0-.14,0),at(side,u1+.14,0),.13,TRIM);
    }
    for(const u of [u0,u1]){
-    quad(out,[[u,v0,EAVE],[u,v1,EAVE],[u,mid,RIDGE-.03]],WOOD,CELL.clad,inside,.97);
-    for(const v of [v0-o,v1+o])rod(out,[u,v,EAVE-pitch*o],[u,mid,RIDGE+.02],.13,TRIM);
+    // A shorter roof cuts the gable's corner on the court side.
+    const cut=Math.max(0,-pick.over-o),high=EAVE+pitch*cut;
+    const base=!cut?[[u,v0,EAVE],[u,v1,EAVE]]:court<0?[[u,v0+cut,high],[u,v0+cut,EAVE],[u,v1,EAVE]]:[[u,v0,EAVE],[u,v1-cut,EAVE],[u,v1-cut,high]];
+    quad(out,[...base,[u,mid,RIDGE-.03]],WOOD,CELL.clad,inside,.97);
+    for(const side of [-1,1])rod(out,at(side,u,0),[u,mid,RIDGE+.02],.13,TRIM);
    }
    rod(out,[u0-.14,mid,RIDGE+.03],[u1+.14,mid,RIDGE+.03],.16,'#55595c');
    // A strip of roof light, or a grey box over part of it.
    return (side,a,b,t0,t1,grey)=>{
-    if(side===court)t0=Math.max(t0,OPEN+.02);
+    if(side===court)t0=Math.max(t0,LIGHTS);
     quad(out,[at(side,a,t0,.05),at(side,b,t0,.05),at(side,b,t1,.05),at(side,a,t1,.05)],grey?ZINC:FRAME,0,inside);
     if(grey)return;const k=Math.max(1,Math.round((t1-t0)*4));
     for(let i=0;i<k;i++){const s=t0+(t1-t0)*i/k+.012,e=t0+(t1-t0)*(i+1)/k-.012;quad(out,[at(side,a+.09,s,.065),at(side,b-.09,s,.065),at(side,b-.09,e,.065),at(side,a+.09,e,.065)],GLASS,0,inside);}
     quad(extra,[at(side,a+.12,t0+.03,.07),at(side,a+.35,t0+.03,.07),at(side,b-.12,t1-.03,.07),at(side,b-.35,t1-.03,.07)],SKY,0,inside);
    };
   };
-  // An open steel stair from the pavement to a landing, running along u.
+  // An open stair of galvanised steel from the pavement to a landing, running
+  // along u, with thin wires under its handrails.
   const stair=(top,foot,v,h)=>{
-   for(const d of [-.55,.55]){rod(out,[foot,v+d,.05],[top,v+d,h],.16,STEEL);rod(extra,[foot,v+d,1],[top,v+d,h+.95],.05,ZINC);for(let k=0;k<=4;k++){const t=k/4,u=foot+(top-foot)*t,z=.05+(h-.05)*t;rod(extra,[u,v+d,z],[u,v+d,z+.95],.045,ZINC);}}
+   for(const d of [-.55,.55]){rod(out,[foot,v+d,.05],[top,v+d,h],.16,ZINC);for(const [z,w] of [[1,.06],[.75,.025],[.52,.025],[.29,.025]])rod(extra,[foot,v+d,z],[top,v+d,h+z-.05],w,ZINC);for(let k=0;k<=4;k++){const t=k/4,u=foot+(top-foot)*t,z=.05+(h-.05)*t;rod(extra,[u,v+d,z],[u,v+d,z+.95],.045,ZINC);}}
    for(let k=1;k<15;k++){const t=k/15;box(extra,foot+(top-foot)*t,v,h*t,.3,.04,1.05,ZINC);}
   };
-  // A stair out into the court, from the deck at `top` down to `foot` along v.
-  const flight=(u,top,foot,h)=>{
-   for(const d of [-.55,.55]){rod(out,[u+d,foot,.05],[u+d,top,h],.16,STEEL);rod(extra,[u+d,foot,1],[u+d,top,h+.95],.05,ZINC);for(let k=0;k<=4;k++){const t=k/4,v=foot+(top-foot)*t,z=.05+(h-.05)*t;rod(extra,[u+d,v,z],[u+d,v,z+.95],.045,ZINC);}}
-   for(let k=1;k<15;k++){const t=k/15;box(extra,u,foot+(top-foot)*t,h*t,1.05,.04,.3,ZINC);}
-  };
   const skirt=(p,a,b,inside)=>sheet(out,p,a,b,-.9,.14,.02,'#6f6c66',inside,CELL.concrete);
-  return {out,extra,quad,box,rod,sheet,clad,window,rail,roof,flight,skirt,CELL};
+  return {out,extra,quad,box,rod,sheet,clad,window,rail,roof,stair,skirt,CELL};
+ }
+
+ // The balcony between the set-back wall and the posts, and the top floor's
+ // behind the screen. `edge` is
+ // the outer face of the house, `side` points out of it, `stairs` are where the
+ // stairs arrive. Each climbs along the house towards the lawn end.
+ function balconies({out,extra,quad,box,rod,rail,window,stair},u0,u1,edge,side,inside,stairs){
+  const wall=edge-side*DEEP,face=(a,h,d=0)=>[a,wall+side*d,h];
+  box(out,(u0+u1)/2,wall+side*DEEP/2,2.82,u1-u0,.16,DEEP,'#4a3f39');
+  for(const u of [u0+.05,u1-.05])rail([u,wall],[u,edge-side*.06],2.95);
+  let from=u0+.05;
+  for(const g of [...stairs,u1+.6]){if(g-.65>from)rail([from,edge-side*.06],[Math.min(g-.65,u1-.05),edge-side*.06],2.95);from=g+.65;}
+  box(out,(u0+u1)/2,wall+side*.5,SCREEN,u1-u0,.16,1,'#4a3f39');
+  for(const top of stairs){
+   // Boarded fronts beside the place where the stair arrives.
+   for(const [a,b] of [[top-2.2,top-.65],[top+.65,top+2.2]]){const l=Math.max(u0+.05,a),r=Math.min(u1-.05,b);if(r>l)box(out,(l+r)/2,edge,2.95,r-l,1,.08,LATH);}
+   box(out,top,edge+side*.55,2.82,1.3,.16,1.1,'#565b5e');stair(top,top-4.3,edge+side*.62,2.98);
+  }
+  for(let u=u0+.7;u<u1-1.6;u+=2.6){window(face,u,u+1.5,3.05,5.1,inside,{wings:2});window(face,u,u+1.5,SCREEN+.3,6.95,inside,{wings:2});window(face,u,u+1.5,.85,2.15,inside);}
+  if(pick.furniture)furnish(extra,box,rod,quad,stairs[stairs.length-1]+1.5,wall+side*1.1,side);
+ }
+
+ // A table, two chairs and a parasol on a balcony.
+ function furnish(o,box,rod,quad,u,v,side){
+  box(o,u,v,3.67,.75,.05,.75,'#e4e4de');rod(o,[u,v,2.95],[u,v,3.67],.07,STEEL);
+  for(const du of [-.65,.65]){box(o,u+du,v,3.38,.42,.05,.42,'#d8dad6');box(o,u+du*1.3,v,3.43,.06,.45,.42,'#d8dad6');rod(o,[u+du,v,2.95],[u+du,v,3.38],.05,STEEL);}
+  const top=[u,v+side*.5,5.05],rim=k=>[u+.95*Math.cos(k*Math.PI/4),v+side*.5+.95*Math.sin(k*Math.PI/4),4.62];
+  rod(o,[u,v+side*.5,2.95],top,.06,STEEL);for(let k=0;k<8;k++)quad(o,[rim(k),rim(k+1),top],'#efede6',0,[u,v+side*.5,3],.9+.02*k);
+ }
+
+ // An open timber frame that carries the roof's line on past a gable end.
+ function endFrame({extra,rod},u,dir,edge,side,width){
+  const inner=edge-side*DEEP,far=u+dir*1.5,line=v=>EAVE+(edge-v)*side*(RIDGE-EAVE)/(width/2);
+  for(const v of [inner,edge]){rod(extra,[far,v,0],[far,v,line(v)],.12,POST);rod(extra,[u,v,line(v)],[far,v,line(v)],.11,LATH);}
+  for(let k=0;k<=4;k++){const v=inner+(edge-inner)*k/4;rod(extra,[u,v,line(v)],[far,v,line(v)],.08,LATH);}
+  for(const at of [.35,.7,1])rod(extra,[u+dir*1.5*at,inner,line(inner)],[u+dir*1.5*at,edge,line(edge)],.08,LATH);
+  for(let h=3.2;h<line(edge)-.2;h+=.45)rod(extra,[far,inner,h],[far,edge,h],.07,LATH);
  }
 
  // Number 16.
  function sixteen(drawn){
-  const {out,extra,quad,box,rod,sheet,clad,window,rail,roof,flight,skirt,CELL}=parts(drawn,HOUSES[376425860],-HALF);
+  const P=parts(drawn,HOUSES[376425860],-HALF),{out,extra,quad,box,rod,sheet,clad,window,rail,roof,skirt,CELL}=P;
   const L=16.7,N=-5.1,S=7.25,BAY=-7.1,core=[8,1,3];
-  const nw=(t,h,d=0)=>[t,N-d,h],se=(t,h,d=0)=>[t,S+d,h],ne=(t,h,d=0)=>[-d,t,h],sw=(t,h,d=0)=>[L+d,t,h];
+  const nw=(t,h,d=0)=>[t,N-d,h],se=(t,h,d=0)=>[t,S-DEEP+d,h],ne=(t,h,d=0)=>[-d,t,h],sw=(t,h,d=0)=>[L+d,t,h];
   // The front, towards the parking by the footbridge.
-  clad(nw,0,L,0,EAVE,core);clad(se,0,L,0,LOFT,core);clad(ne,N,S,0,EAVE,core);clad(sw,N,S,0,EAVE,core);
-  skirt(nw,0,L,core);skirt(se,0,L,core);skirt(ne,N,S,core);skirt(sw,N,S,core);
+  clad(nw,0,L,0,EAVE,core);clad(se,0,L,0,EAVE+1.12,core);clad(ne,N,S-DEEP,0,EAVE,core);clad(sw,N,S-DEEP,0,EAVE,core);
+  skirt(nw,0,L,core);skirt(se,0,L,core);skirt(ne,N,S-DEEP,core);skirt(sw,N,S-DEEP,core);
   for(const [a,b] of [[7.6,9.8],[10.1,12.1]])window(nw,a,b,3.95,5.05,core);
   for(const [a,b] of [[7.9,10],[10.4,12.3]])window(nw,a,b,.95,2.1,core,{wings:a>10?3:2});
   rod(out,nw(9.9,.1,.07),nw(9.9,EAVE-.1,.07),.11,ZINC);
@@ -125,18 +158,14 @@
   box(out,9.85,-7.7,0,.6,1.15,1.6,'#66823f',CELL.leaves);
   // The gable towards the lawn.
   window(sw,-4.6,-3.6,.15,2.4,core,{wings:1,blind:.9});window(sw,-4.6,-3.6,3.1,5.3,core,{wings:1,blind:.9});
-  window(sw,.4,2.6,.95,2.1,core);window(sw,.4,2.6,3.9,5,core);window(sw,4.3,5.8,.95,2.1,core);window(sw,4.3,5.8,3.9,5,core);
+  window(sw,.4,2.6,.95,2.1,core);window(sw,.4,2.6,3.9,5,core);window(sw,3.4,4.9,.95,2.1,core);window(sw,3.4,4.9,3.9,5,core);
   window(sw,-.9,3.1,6.55,7.6,core,{wings:3});
   // The canal gable.
-  for(const t of [-3.2,1,4.4]){window(ne,t,t+1.7,3.85,5.1,core);window(ne,t,t+1.7,.95,2.1,core);}
+  for(const t of [-3.4,.2,3.2]){window(ne,t,t+1.7,3.85,5.1,core);window(ne,t,t+1.7,.95,2.1,core);}
   window(ne,0,2.4,6.45,7.55,core,{wings:3});
-  // The court side: two steel stairs out from the first floor.
-  for(let t=1;t<L-1;t+=3.9){window(se,t,t+1.3,3.05,5.25,core,{wings:1});window(se,t+1.6,t+3,3.95,5.05,core);window(se,t+.5,t+2.6,.85,2.15,core);}
-  for(const [a,b] of [[4.3,7.1],[10.8,13.6]]){
-   box(out,(a+b)/2,S+.5,2.82,b-a,.16,1,'#565b5e');rail([a,S],[a,S+1],2.95);rail([b,S],[b,S+1],2.95);
-   for(const u of [a+.1,b-.1])rod(out,[u,S+.9,0],[u,S+.9,2.85],.1,STEEL);
-  }
-  flight(5.2,S+1,11.4,2.95);flight(13.3,S+1,11.4,2.95);
+  // The court side: two steel stairs up to the balconies under the roof.
+  balconies(P,0,L,S,1,core,[6.4,14]);
+  if(pick.frame)endFrame(P,0,-1,S,1,S-N);
   const light=roof(0,L,N,S,core,11,1);
   light(-1,6.8,7.75,.02,.98);light(-1,11.8,12.85,.06,.46);light(-1,11.75,12.9,.46,.99,true);
   light(1,4.6,5.55,.05,.96);light(1,11.6,12.55,.05,.96);
@@ -149,20 +178,18 @@
 
  // The house behind it.
  function behind(drawn){
-  const {out,extra,box,rod,clad,window,rail,roof,flight,skirt}=parts(drawn,HOUSES[376425861],0);
+  const P=parts(drawn,HOUSES[376425861],0),{out,clad,window,roof,skirt}=P;
   const W=-5.3,E=5.25,N=-6.2,S=6.2,core=[0,0,3];
-  const nw=(t,h,d=0)=>[t,N-d,h],se=(t,h,d=0)=>[t,S+d,h],ne=(t,h,d=0)=>[W-d,t,h],sw=(t,h,d=0)=>[E+d,t,h];
-  clad(nw,W,E,0,LOFT,core);clad(se,W,E,0,EAVE,core);clad(ne,N,S,0,EAVE,core);clad(sw,N,S,0,EAVE,core);
-  skirt(nw,W,E,core);skirt(se,W,E,core);skirt(ne,N,S,core);skirt(sw,N,S,core);
+  const nw=(t,h,d=0)=>[t,N+DEEP-d,h],se=(t,h,d=0)=>[t,S+d,h],ne=(t,h,d=0)=>[W-d,t,h],sw=(t,h,d=0)=>[E+d,t,h];
+  clad(nw,W,E,0,EAVE+1.12,core);clad(se,W,E,0,EAVE,core);clad(ne,N+DEEP,S,0,EAVE,core);clad(sw,N+DEEP,S,0,EAVE,core);
+  skirt(nw,W,E,core);skirt(se,W,E,core);skirt(ne,N+DEEP,S,core);skirt(sw,N+DEEP,S,core);
   // Towards Kanalvej and the lawn: a window pair on each floor.
   for(const [h0,h1] of [[.95,2.15],[3.55,4.95],[6.55,7.6]])window(sw,-1,2.2,h0,h1,core);
-  window(sw,-4.8,-3.2,3.05,5.25,core,{wings:1});window(sw,3.4,4.9,.95,2.1,core,{wings:1});
+  window(sw,-3.9,-2.4,3.05,5.25,core,{wings:1});window(sw,3.4,4.9,.95,2.1,core,{wings:1});
   for(const t of [-3.8,.8]){window(ne,t,t+1.8,.95,2.1,core);window(ne,t,t+1.8,3.85,5.05,core);window(se,t-.6,t+1.2,.95,2.1,core);window(se,t-.6,t+1.2,3.85,5.05,core);}
-  // The court side, facing number 16: stair, deck and screen.
-  for(const t of [-4.6,-1.4,2.2]){window(nw,t,t+1.8,3.05,5.2,core);window(nw,t,t+1.8,.85,2.15,core);}
-  box(out,1.6,N-.5,2.82,4.6,.16,1,'#565b5e');rail([.35,N-1],[3.9,N-1],2.95);rail([3.9,N],[3.9,N-1],2.95);
-  for(const u of [-.55,3.75])rod(out,[u,N-.9,0],[u,N-.9,2.85],.1,STEEL);
-  flight(-.3,N-1,N-4.1,2.95);
+  // The court side, facing number 16: the same balconies and a stair.
+  balconies(P,W,E,N,-1,core,[2.4]);
+  if(pick.frame)endFrame(P,E,1,N,-1,S-N);
   const light=roof(W,E,N,S,core,37,-1);
   light(-1,-2.9,-1.9,.04,.96);light(-1,2.2,3.2,.04,.96);light(1,-2.4,-1.4,.3,.92);light(1,2,3,.3,.92);
  }

@@ -7,7 +7,7 @@
   const STEPS=16,GOOD=.90,ROOM=.05,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   // Side force costs leeway and heel, so it counts a little against the drive.
   const COST=.10;
-  function tryTrim(P,s,env,c,line,trim,slack,hold){
+  function tryTrim(P,s,env,c,line,trim,slack,hold,angles){
     const sheet=P.sheetFromTrim(trim,c);
     if(line==='jib')s.cruiserRig={...s.cruiserRig,jibSheet:sheet};
     else{
@@ -15,6 +15,8 @@
       s.boom=-(Math.sign(awa)||1)*Math.min(P.boomLimit(sheet,c)+slack,Math.abs(awa));
     }
     const sail=P.aero(s,env),pull=sail.drive-COST*Math.abs(sail.sideForce);
+    // The angle the chosen sail meets the wind at, positive on the side it should. The tell tales read it.
+    angles?.push((sail[line]?.alpha??0)*(Math.sign(s.wind?.awa||0)||1));
     // A sail that heels her more than the crew can hold down only lays her over,
     // and is worth less the further past it goes.
     const over=hold.lever*Math.abs(sail.rollMoment)/hold.most;
@@ -48,9 +50,9 @@
   };
   // The whole row at once. Returns the good range and the best trim, 0 to 1.
   function look(P,state,env,line){
-    const c=P.configFor(state),s=atRest(P,state,c),slack=slackOf(P,state,c),row=[],hold={most:HELD[state.boatId]?.[1]??Infinity,lever:leverOf(state)};
-    for(let i=0;i<=STEPS;i++)row.push(tryTrim(P,s,env,c,line,i/STEPS,slack,hold));
-    return {...pick(row),row};
+    const c=P.configFor(state),s=atRest(P,state,c),slack=slackOf(P,state,c),row=[],angles=[],hold={most:HELD[state.boatId]?.[1]??Infinity,lever:leverOf(state)};
+    for(let i=0;i<=STEPS;i++)row.push(tryTrim(P,s,env,c,line,i/STEPS,slack,hold,angles));
+    return {...pick(row),row,angles};
   }
   function pick(row){
     let top=0;for(let i=1;i<=STEPS;i++)if(row[i]>row[top])top=i;
@@ -63,7 +65,7 @@
   // The same row, two trims at a time, so that a weak computer never waits.
   class Guide{
     constructor(P){this.P=P;this.clear();}
-    clear(){this.slack=.07;this.lever=1.3;this.i=0;this.row=[];this.full=null;this.key='';this.range=null;}
+    clear(){this.slack=.07;this.lever=1.3;this.i=0;this.row=[];this.angles=[];this.full=this.seen=null;this.key='';this.range=null;}
     // A big light sail has its best sheet from the crew already.
     step(state,env,line,sail,dt){
       const key=state.boatId+line+(Math.sign(state.wind?.awa||0));
@@ -84,9 +86,9 @@
         // The lever is taken slowly too, for it swings with every roll.
         this.lever+=(leverOf(state)-this.lever)*.02;
         const s=this.i?this.still:this.still=atRest(P,state,c),most=dear?1:2,hold={most:HELD[state.boatId]?.[1]??Infinity,lever:this.lever};
-        for(let n=0;n<most&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack,hold));
+        for(let n=0;n<most&&this.i<=STEPS;n++,this.i++)this.row.push(tryTrim(P,s,env,c,line,this.i/STEPS,this.slack,hold,this.angles));
         if(this.i<=STEPS)return this.range;
-        next=pick(this.row);this.i=0;this.full=this.row;this.row=[];
+        next=pick(this.row);this.i=0;this.full=this.row;this.row=[];this.seen=this.angles;this.angles=[];
         if(dear&&next.drive>0){this.goal=next;return this.range||={...next};}
       }
       if(!next)return this.range;
@@ -95,6 +97,12 @@
       const now=this.range;
       if(!now)this.range=next;else for(const k of ['from','to','best'])now[k]+=(next[k]-now[k])*.35;
       return this.range;
+    }
+    // The angles of attack at the two edges of the good range, in radians.
+    band(){
+      const row=this.seen,r=this.range;if(!r||!row)return null;
+      const at=trim=>{const x=clamp(trim,0,1)*STEPS,i=Math.min(STEPS-1,Math.floor(x));return row[i]+(row[i+1]-row[i])*(x-i);};
+      return {lo:at(r.from),hi:at(r.to),from:r.from,to:r.to};
     }
     // The share of the best pull the sail gives at a trim, 0 to 1.
     pull(trim){

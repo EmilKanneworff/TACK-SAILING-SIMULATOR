@@ -16,7 +16,7 @@ async function sail(page, boat, size = { width: 1440, height: 840 }) {
   await page.evaluate(id => { document.querySelector('#boatPicker [data-boat="'+id+'"]').click(); }, boat);
   await page.locator('#startButton').click();
   await page.waitForFunction(() => SAILING_GAME.state.time > .15);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1500));
 }
 // Flat, open water with the wind at a fixed angle to the bow.
 const place = (page, angle, extra = {}) => page.evaluate(([angle, extra]) => {
@@ -38,8 +38,12 @@ test('the word leads to a trim that pulls nearly as well as the best', async ({ 
     // Do as it says, a little at a time, until it is content. For the first few
     // seconds the boom swings out and she gathers way, and the trim moves with it.
     await page.locator('#sea').focus(); let content = 0;
+    // The trim is what is tried here, so the heading is held: left to herself she
+    // rounds up until the sheet cannot be hauled further, and is told to fall off.
+    const hold = () => page.evaluate(angle => Object.assign(SAILING_GAME.state, { theta: (90 - 200 - angle) * SailPhysics.DEG, omega: 0 }), angle);
     for (let i = 0; i < 160 && content < 6; i++) {
-      const say = await word(page).textContent(), arrow = { 'Hal ind': 'ArrowUp', 'Slæk': 'ArrowDown' }[say];
+      await hold();
+      const say = await word(page).textContent(), arrow = { 'Hal ind': 'ArrowUp', 'Slæk': 'ArrowDown', 'Båden krænger · slæk': 'ArrowDown' }[say];
       if (arrow) { await page.keyboard.down(arrow); await page.clock.runFor(i < 12 ? 120 : 40); await page.keyboard.up(arrow); content = 0; } else if (i >= 24) content++;
       await page.clock.runFor(160);
     }
