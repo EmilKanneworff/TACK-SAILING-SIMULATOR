@@ -40,7 +40,11 @@ test('the picker shows Skiff 49, and she has her own dials and places', async ({
   await page.keyboard.press('KeyB');
   const card = page.locator('[data-boat="skiff"]');
   await expect(card).toContainText('Skiff 49'); await expect(card).toHaveAttribute('aria-pressed', 'true');
-  expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
+  // The card's picture: loaded, in the card's 1.6 : 1, and sharp enough. The
+  // renders are redone now and then (806 wide since 31 Dec), so not one width.
+  const [width, height] = await card.locator('img').evaluate(img => img.decode().then(() => [img.naturalWidth, img.naturalHeight]));
+  expect(width).toBeGreaterThanOrEqual(800);
+  expect(width / height).toBeCloseTo(1.6, 1);
   await page.click('[data-close="boatPicker"]');
   // F opens the sails as on every boat, and the help with the balance is beside it.
   await expect(page.locator('#gearDials .dial-name')).toHaveText(['Vægt', 'Sejl', 'Balance', 'Trim', 'Sværd', 'Anker', 'Havn', 'Detaljer']);

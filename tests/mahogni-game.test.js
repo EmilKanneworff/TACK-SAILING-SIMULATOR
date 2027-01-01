@@ -35,7 +35,11 @@ test('the picker shows Mahogni V12, and she has her own help and no trim', async
   const card = page.locator('[data-boat="mahogni"]');
   await expect(card).toContainText('Mahogni V12');
   await expect(card).toHaveAttribute('aria-pressed', 'true');
-  expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
+  // The card's picture: loaded, in the card's 1.6 : 1, and sharp enough. The
+  // renders are redone now and then (806 wide since 31 Dec), so not one width.
+  const [width, height] = await card.locator('img').evaluate(img => img.decode().then(() => [img.naturalWidth, img.naturalHeight]));
+  expect(width).toBeGreaterThanOrEqual(800);
+  expect(width / height).toBeCloseTo(1.6, 1);
   await page.click('[data-close="boatPicker"]');
   await expect(page.locator('#gearDials [data-dial=turnPort]')).toBeVisible();
   await expect(page.locator('#gearDials [data-dial=trimOut]')).toHaveCount(0);

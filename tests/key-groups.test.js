@@ -80,7 +80,9 @@ test('the engine moves the crew inside, gives Q and E to the bow thruster, and g
   expect(await pose(page)).toBe(3);
 });
 
-test('a motor boat has its trim on 4, 5 and 6 until a group is open, and its people on 1, 2 and 3', async ({ page }) => {
+// The owner, 30 Dec: the weight keys are only needed on the small inflatable
+// (weight-keys.test.js), so a RIB keeps her people where they are.
+test('a motor boat has its trim on 4, 5 and 6 until a group is open, and 1 leaves her people be', async ({ page }) => {
   await sail(page, 'rib');
   const motor = () => page.evaluate(() => ({ trim: SAILING_GAME.state.motor.trim, auto: TackTrim.now.auto, shift: SAILING_GAME.state.motor.shift || 0 }));
   await page.keyboard.down('Digit6'); await page.clock.runFor(2000); await page.keyboard.up('Digit6');
@@ -91,13 +93,24 @@ test('a motor boat has its trim on 4, 5 and 6 until a group is open, and its peo
   await press(page, 'Digit5');
   expect((await motor()).auto).toBe(true);
   await press(page, 'Digit1', 3000);
-  expect((await motor()).shift).toBeCloseTo(1, 1);
-  await press(page, 'Digit3', 3000);
-  expect((await motor()).shift).toBeCloseTo(-1, 1);
+  expect((await motor()).shift).toBe(0);
   await press(page, 'KeyH');
   expect((await open(page)).keys[0]).toBe('4 Trosser');
+  await press(page, 'Escape');
+  expect(await open(page)).toBeNull();
+});
+
+test('on the inflatable 1, 2 and 3 send the people forward and aft, also with a group open', async ({ page }) => {
+  await sail(page, 'gummi');
+  const shift = () => page.evaluate(() => SAILING_GAME.state.motor.shift || 0);
   await press(page, 'Digit1', 3000);
-  expect((await motor()).shift).toBeCloseTo(1, 1);
+  expect(await shift()).toBeCloseTo(1, 1);
+  await press(page, 'Digit3', 3000);
+  expect(await shift()).toBeCloseTo(-1, 1);
+  await press(page, 'KeyH');
+  expect(await open(page)).not.toBeNull();
+  await press(page, 'Digit1', 3000);
+  expect(await shift()).toBeCloseTo(1, 1);
   await press(page, 'Escape');
   expect(await open(page)).toBeNull();
 });
