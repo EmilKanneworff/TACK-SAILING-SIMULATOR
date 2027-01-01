@@ -54,10 +54,17 @@ function walkOut(map,id){
 }
 
 for(const [kort,harbours] of [['faaborg',['faaborg-havn','dyreborg-havn','avernako-havn','fjellebroen-havn','lyo-havn','soeby-havn']],
-  ['oeresund',['helsingborg-norra','sletten-havn','espergaerde-havn']]]){
+  ['oeresund',['helsingborg-norra','sletten-havn','espergaerde-havn','rungsted-havn','helsingoer-nordhavn','nivaa-havn']]]){
   const map=load(kort);
   for(const id of harbours)test(`${id}: from the shore out along a jetty`,()=>walkOut(map,id));
 }
+
+// The chart's jetties may stop short of the shore and be drawn too narrow for
+// two feet: the world carries each walk of them ashore, and no plank is narrow.
+test('every wooden jetty is wide enough to walk, on both maps',()=>{
+  for(const kort of ['faaborg','oeresund'])for(const port of load(kort).ports)for(const [id,stone,,width,closed] of port.docks)
+    if(!stone&&!closed&&width!==undefined)assert.ok(width>=.85,`${id} is ${width} m wide`);
+});
 
 test('no walking out at sea',()=>{
   const map=load('faaborg');

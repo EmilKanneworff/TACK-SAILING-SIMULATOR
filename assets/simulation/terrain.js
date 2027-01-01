@@ -346,6 +346,71 @@ function reberth(port,was,now){
   for(const list of dockGrid.values()){const i=list.findIndex(e=>e.id==='moored'&&e.x===x&&e.y===y);if(i>=0)list.splice(i,1);}
   addEdge(...mooredEdge(port,now));
 }
+// The chart often ends a jetty a few metres short of the shore it stands on.
+// Jetties that touch are one walk, and a walk with no plank on land gets one
+// gangway, from its end nearest the shore: on along the jetty's own line if
+// land comes within GANGWAY metres, else straight in to the nearest land.
+// A wooden jetty is never narrower than the usual one, so two feet fit on it.
+const GANGWAY=5,INLAND=-.6,PLANKS_WIDE=.85;
+function reachShore(port){
+ for(const d of port.docks||[])if(!d[1]&&!d[4]&&d[3]<PLANKS_WIDE)d[3]=PLANKS_WIDE;
+ // How far over water a point is, asking only the lands close by, as a foot does.
+ const off=(x,y)=>{
+  let d=GANGWAY*2;
+  for(const i of ISLANDS)if(x>i.minX-d&&x<i.maxX+d&&y>i.minY-d&&y<i.maxY+d)d=Math.min(d,islandSample(i,x,y).distance);
+  return d;
+ };
+ const docks=(port.docks||[]).filter(d=>!d[4]&&d[2].length>1),half=d=>(d[3]||(d[1]?1.45:.85))/2;
+ const gap=(p,q,a,b)=>{
+  // The least distance between two segments, in both directions.
+  const to=([x,y],[ax,ay],[bx,by])=>{const dx=bx-ax,dy=by-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-ax-t*dx,y-ay-t*dy);};
+  return Math.min(to(p,a,b),to(q,a,b),to(a,p,q),to(b,p,q));
+ };
+ // Two jetties are one walk where their planks meet.
+ const box=docks.map(([,,path])=>{const xs=path.map(p=>p[0]),ys=path.map(p=>p[1]);return [Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)];});
+ const touch=(m,n)=>{
+  const d=docks[m],e=docks[n],a=box[m],b=box[n],by=half(d)+half(e);
+  if(a[0]>b[1]+by||b[0]>a[1]+by||a[2]>b[3]+by||b[2]>a[3]+by)return false;
+  for(let i=1;i<d[2].length;i++)for(let j=1;j<e[2].length;j++)if(gap(d[2][i-1],d[2][i],e[2][j-1],e[2][j])<by)return true;
+  return false;
+ };
+ const walk=docks.map((_,i)=>i);
+ const root=i=>walk[i]===i?i:walk[i]=root(walk[i]);
+ for(let i=0;i<docks.length;i++)for(let j=i+1;j<docks.length;j++)if(root(i)!==root(j)&&touch(i,j))walk[root(j)]=root(i);
+ // A walk with a plank on land: its corners first, then every two metres.
+ const members=new Map();
+ docks.forEach((_,i)=>{const r=root(i);if(!members.has(r))members.set(r,[]);members.get(r).push(docks[i][2]);});
+ const between=path=>path.some((p,i)=>{
+  if(!i)return false;
+  const [a,b]=path[i-1],n=Math.floor(Math.hypot(p[0]-a,p[1]-b)/2);
+  for(let k=1;k<n;k++)if(off(a+(p[0]-a)*k/n,b+(p[1]-b)*k/n)<-.15)return true;
+  return false;
+ });
+ const landed=new Set();
+ for(const [r,paths] of members)if(paths.some(path=>path.some(p=>off(...p)<-.15))||paths.some(between))landed.add(r);
+ const best=new Map();
+ for(let i=0;i<docks.length;i++){
+  if(landed.has(root(i)))continue;
+  const path=docks[i][2];
+  for(const first of [true,false]){
+   const end=first?path[0]:path[path.length-1],by=first?path[1]:path[path.length-2],d=off(...end);
+   if(d>0&&d<=GANGWAY&&!(best.get(root(i))?.d<=d))best.set(root(i),{path,first,end,by,d});
+  }
+ }
+ for(const {path,first,end:[x,y],by:[bx,by],d} of best.values()){
+  const len=Math.hypot(x-bx,y-by)||1,ux=(x-bx)/len,uy=(y-by)/len;
+  let to=null;
+  for(let t=.25;t<=GANGWAY+.6&&!to;t+=.25)if(off(x+ux*t,y+uy*t)<INLAND)to=[x+ux*t,y+uy*t];
+  if(!to){
+   // Down the slope of the shore's distance.
+   const e=.5,gx=off(x+e,y)-off(x-e,y),gy=off(x,y+e)-off(x,y-e),gl=Math.hypot(gx,gy)||1;
+   const q=[x-gx/gl*(d-INLAND),y-gy/gl*(d-INLAND)];
+   if(off(...q)<-.15)to=q;
+  }
+  if(to)first?path.unshift(to):path.push(to);
+ }
+}
+for(const port of g.SeaChart?.ports||[])reachShore(port);
 for(const harbour of g.SeaChart?.ports||[]){
  for(const [id,stone,path,width=stone?1.45:.85] of harbour.docks)for(let i=1;i<path.length;i++)
   addEdge(id,...path[i-1],...path[i],width/2,stone?'mole':'pier');
