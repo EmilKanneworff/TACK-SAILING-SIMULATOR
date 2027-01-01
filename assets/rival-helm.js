@@ -302,15 +302,23 @@
      * clear she does what the rules' answer says, in good time; with the right
      * of way she holds her course until it is plain the other will not keep
      * clear. */
+    /* In good time: she looks further off and keeps clear before it is close.
+     * far: boat lengths at which the rules are read; soon: seconds ahead at which
+     * she acts; spare: lengths she keeps once she has begun to keep clear; ahead:
+     * seconds her own course is run against the others; keep: the share of her
+     * length kept clear of a boat she must keep clear of; extra: lengths more
+     * than the rules' own room that she asks of herself. */
+    const GOOD = Object.assign({ far: 12, soon: 14, spare: 2, ahead: 8, keep: .6, extra: .5 },
+      typeof process !== 'undefined' && process.env?.RIVAL_B ? JSON.parse(process.env.RIVAL_B) : {});
     const rooms = new Map(), doing = new Map();
     function sailByRules(s, want, origin, others, mark) {
       const me = asRuled({ ...s, id: ME, length: c.length }, origin);
       let worst = null;
       for (const o of others) {
         const size = (c.length + (o.length ?? c.length)) / 2, distance = Math.hypot(o.x - s.x, o.y - s.y);
-        if (distance > size * 8) { rooms.delete(o.id); continue; }
+        if (distance > size * GOOD.far) { rooms.delete(o.id); continue; }
         const them = asRuled({ ...o, length: o.length ?? c.length }, origin);
-        const ctx = { windFrom: origin, mark };
+        const ctx = { windFrom: origin, mark, extra: GOOD.extra };
         // Rule 18 has a memory: who had room when the first reached the zone.
         if (mark) {
           let held = rooms.get(o.id);
@@ -326,10 +334,10 @@
         // Once she has begun to keep clear she goes on until there is a length
         // to spare, or she would swing back towards the other each time.
         const begun = doing.get(o.id);
-        if (mine && action === 'hold' && begun && time > 0 && ruling.margin < c.length) action = begun;
+        if (mine && action === 'hold' && begun && time > 0 && ruling.margin < c.length * GOOD.spare) action = begun;
         if (mine && action !== 'hold') doing.set(o.id, action); else doing.delete(o.id);
         // Boats lengths apart and a while off are left to later.
-        if (action === 'hold' || time > 8) continue;
+        if (action === 'hold' || time > GOOD.soon) continue;
         const urgency = time + distance / size;
         if (!worst || urgency < worst.urgency) worst = { them, mine, action, time, size, urgency, distance };
       }
@@ -343,7 +351,7 @@
      * need be. */
     const half = c.length / 2;
     function room(s, want, ease, origin, others) {
-      const near = others.filter(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 10);
+      const near = others.filter(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * Math.max(10, GOOD.far));
       const marks = course.model.buoys.filter(b => Math.hypot(b.x - s.x, b.y - s.y) < c.length * 5);
       if (!near.length && !marks.length) return { want, ease };
       // With the right of way over one she moves only when it is nearly too
@@ -351,7 +359,7 @@
       const me = asRuled({ ...s, id: ME, length: c.length }, origin);
       const stands = near.map(o => Rules.rightOfWay(me, asRuled({ ...o, length: o.length ?? c.length }, origin),
         { windFrom: origin }).keepClear === 'b');
-      const ahead = 6;
+      const ahead = GOOD.ahead;
       // Giving way, she goes for the other's stern rather than across her bow.
       let astern = 0;
       for (const [i, o] of near.entries()) {
@@ -389,7 +397,7 @@
           const fade = 1 - t / (ahead * 2.5);
           for (const [i, o] of near.entries()) {
             if (stands[i] && t > 2.5) continue;
-            const keep = stands[i] ? c.beam * .9 + .5 : c.beam * 1.6 + .6;
+            const keep = stands[i] ? c.beam * .9 + .5 : Math.max(c.beam * 1.6 + .6, c.length * GOOD.keep);
             const p = path[i], turned = t < 1.6 ? p.turn * step : 0, cos = Math.cos(turned), sin = Math.sin(turned);
             [p.vx, p.vy] = [p.vx * cos - p.vy * sin, p.vx * sin + p.vy * cos];
             p.theta += turned; p.x += p.vx * step; p.y += p.vy * step;
