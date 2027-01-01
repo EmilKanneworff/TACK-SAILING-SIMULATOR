@@ -5208,7 +5208,7 @@ class SailingScene {
     global.TackCharacterView.update(this);
     this.updateBoatModel(s,env,dt);globalThis.TackWalk?.unmanned(this,s);
     global.TackGuestsView.update(this,s);
-    if(this.isMotor||s.gear?.engine)(this.race??=new global.TackPropRace.Race(this)).update(s);
+    if(this.isMotor||s.gear?.engine)(this.race??=new global.TackPropRace.Race(this)).update(s,null,env);
     global.SailingGearView?.update(this,s,env);
     global.TackTubeView?.update(this,s,env);
   }
