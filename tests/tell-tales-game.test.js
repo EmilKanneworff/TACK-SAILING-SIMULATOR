@@ -68,6 +68,18 @@ test('a motor boat has no tell tales', async ({ page }) => {
   await expect(page.locator('#tellView')).toBeHidden();
 });
 
+test('an aircraft has no tell tales either', async ({ page }) => {
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 840 }); await page.goto(game);
+  await page.waitForFunction(() => window.SAILING_GAME);
+  await page.evaluate(() => document.querySelector('[data-air="libel"]').click());
+  await page.locator('#startButton').click({ force: true });
+  await page.waitForFunction(() => globalThis.TackAirMode?.active);
+  await page.waitForTimeout(600);
+  await expect(page.locator('#tellButton')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 // The owner's rule: the chart changes when the tell tales are chosen, never
 // because one goes into the sails.
 test('going into the sails leaves the chart where it is', async ({ page }) => {
