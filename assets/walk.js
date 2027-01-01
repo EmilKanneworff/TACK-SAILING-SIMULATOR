@@ -1,4 +1,4 @@
-/* Going ashore in Faaborg. When the boat lies made fast, the helm steps onto
+/* Going ashore in the harbours. When the boat lies made fast, the helm steps onto
  * the quay or jetty, walks about on foot and steps aboard again. Pure client
  * side: the boat stays where the simulation has her. SI units, world x east,
  * y north.
@@ -9,18 +9,70 @@
   'use strict';
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   // How thick he is, how high he can step, and how far from a hull he can reach.
-  const BODY=.25,POST=.32,STEP=.75,REACH=2.2,STILL=.25,TAP=260;
+  const BODY=.25,POST=.32,STEP=.8,REACH=2.2,STILL=.25,TAP=260;
   // Metres a second on foot: about 5 km/h walking and 18 km/h running. Backing is slower.
   const WALK={on:1.4,back:1.0,side:1.4},RUN={on:5,back:2.5,side:4.2};
   // Heights of what is built out over the water, as harbour-model.js draws it.
   const PLANKS=1.04,FLOATING=.55,PLATFORM=1.05,MOLE=1.35;
+  // The small island landings are drawn lower (harbours.js).
+  const LOW_PLANKS=.75,LOW_MOLE=.72;
+  // How far from its jetties a harbour still counts, and how steeply the ground
+  // climbs to a jetty that stands above the shore it starts on.
+  const AROUND=60,RAMP=1.5,SLOPE=.6,CELL=32;
   function near(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,t=clamp(((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-ax-t*dx,py-ay-t*dy);}
   function within(points,x,y){let is=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const [a,b]=points[i],[c,d]=points[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)is=!is;}return is;}
 
-  function rules({town,slip,world,tow,landing}){
+  function rules({town,slip,world,tow,landing,ports,villages}){
+    // Every harbour of the chart, by its own data. The page's lists are complete
+    // only after its last script, so they are read when first asked for.
+    let reaches=null,houses=null;
+    function harbours(){
+      return reaches||=(ports||global.SeaChart?.ports||[]).map(port=>{
+        const x=port.cx??port.x,y=port.cy??port.y,r=port.radius||80;
+        const xs=[x-r,x+r],ys=[y-r,y+r];
+        for(const d of port.docks||[])for(const [u,v] of d[2]){xs.push(u-AROUND,u+AROUND);ys.push(v-AROUND,v+AROUND);}
+        return {port,x,y,r,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)};
+      });
+    }
+    // The harbour one is in here, or nothing out at sea and far along the coast.
+    function harbour(x,y){
+      if(town.port&&town.inside(x,y))return town.port;
+      let best=null,least=Infinity;
+      for(const h of harbours()){
+        if(x<h.minX||x>h.maxX||y<h.minY||y>h.maxY)continue;
+        let off=Math.hypot(x-h.x,y-h.y)-h.r;
+        for(const [,,path] of h.port.docks||[])for(let i=1;i<path.length;i++)off=Math.min(off,near(x,y,...path[i-1],...path[i])-AROUND);
+        if(off<=0&&off<least){least=off;best=h.port;}
+      }
+      return best;
+    }
+    // The land under a point, or nothing over water.
+    function land(x,y){
+      const p=town.port;
+      // Within Faaborg's streets the town's own ground counts. Its rim is not a shore.
+      if(p&&Math.hypot(x-p.cx,y-p.cy)<(town.REACH??300)-.5)return town.shore(x,y)<-.15?landing?.height(x,y)??town.height(x,y):null;
+      // Only a land whose box holds the point can hold it. Asking every land of
+      // the sea around, as the waves do, is far too slow for a foot.
+      for(const i of world.ISLANDS){
+        if(x<i.minX||x>i.maxX||y<i.minY||y>i.maxY)continue;
+        const q=world.islandSample(i,x,y);
+        if(q.distance<-.15)return landing?.height(x,y)??world.shownHeight(x,y,q.height);
+      }
+      return null;
+    }
+    // A harbour's jetties with the box each one fills, ramp and all.
+    const boxes=new WeakMap();
+    function jetties(port){
+      let list=boxes.get(port);
+      if(!list)boxes.set(port,list=port.docks.map(d=>{
+        const xs=d[2].map(p=>p[0]),ys=d[2].map(p=>p[1]),by=RAMP+Math.max(1,(d[3]||1.45)/2);
+        return {d,minX:Math.min(...xs)-by,maxX:Math.max(...xs)+by,minY:Math.min(...ys)-by,maxY:Math.max(...ys)+by};
+      }));
+      return list;
+    }
     // What stands under a foot, or nothing where there is only water or a wall.
     function ground(x,y){
-      const port=town.port;if(!port||!town.inside(x,y))return null;
+      const port=harbour(x,y);if(!port)return null;
       if(slip){
         const {u,v}=slip.local(x,y),j=slip.jetty;
         if(u>0&&u<slip.end&&Math.abs(v)<slip.wall.at+slip.wall.half+.1){
@@ -31,14 +83,47 @@
         // The jetty along the ramp, with three steps down from the quay.
         if(u>0&&u<=j.to&&Math.abs(v-j.at)<=j.half-.05)return u>.62?j.deck:slip.top-(slip.top-j.deck)/3*(1+Math.floor(u/.62*2));
       }
-      if(town.shore(x,y)<-.15)return landing?.height(x,y)??town.height(x,y);
-      for(const [,stone,path,width=stone?1.45:.85,closed,floating] of port.docks){
-        if(closed){if(within(path,x,y))return PLATFORM;}
+      // The highest of the land and the jetties, and beside a jetty the shore
+      // climbs up to it.
+      const low=port.scale!==1;let deck=-Infinity,ramp=-Infinity;
+      for(const {d,minX,maxX,minY,maxY} of jetties(port)){
+        if(x<minX||x>maxX||y<minY||y>maxY)continue;
+        const [,stone,path,width=stone?1.45:.85,closed,floating]=d;
+        const high=stone?(low?LOW_MOLE:MOLE):low?LOW_PLANKS:floating?FLOATING:PLANKS;
+        if(closed&&!low&&within(path,x,y))deck=Math.max(deck,PLATFORM);
         const half=stone?.65:width/2;
-        for(let i=1;i<path.length;i++)if(near(x,y,...path[i-1],...path[i])<=half)return stone?MOLE:floating?FLOATING:PLANKS;
+        for(let i=1;i<path.length;i++){
+          const gap=near(x,y,...path[i-1],...path[i])-half;
+          if(gap<=0)deck=Math.max(deck,high);else if(gap<RAMP)ramp=Math.max(ramp,high-gap*SLOPE);
+        }
       }
-      return null;
+      const on=land(x,y);
+      if(deck>-Infinity)return Math.max(deck,on??deck);
+      return on===null?null:Math.max(on,ramp);
     }
+    // The houses of the other harbours and villages: the top of the one over a
+    // point, or nothing. Faaborg's own are the town's to tell of.
+    function house(x,y,margin){
+      if(!houses){
+        houses=new Map();
+        const put=(list,cx,cy,base)=>{for(const [,,,eaves,angle,...parts] of list||[])for(let k=0;k<parts.length;k+=4){
+          const q={x:cx+parts[k],y:cy+parts[k+1],c:Math.cos(angle),s:Math.sin(angle),l:parts[k+2]/2,w:parts[k+3]/2,top:base+eaves/10+.42*Math.min(parts[k+2],parts[k+3])};
+          const r=Math.hypot(q.l,q.w)+1;
+          for(let i=Math.floor((q.x-r)/CELL);i<=Math.floor((q.x+r)/CELL);i++)for(let j=Math.floor((q.y-r)/CELL);j<=Math.floor((q.y+r)/CELL);j++){
+            const key=i*65536+j;if(!houses.has(key))houses.set(key,[]);houses.get(key).push(q);
+          }
+        }};
+        for(const {port,x:cx,y:cy} of harbours())if(port!==town.port){put(port.buildings,cx,cy,port.deck??1.3);put(port.town,cx,cy,port.deck??1.3);}
+        for(const village of villages||global.IslandTowns||[])put(village.houses,0,0,1.5);
+      }
+      let top=-Infinity;
+      for(const q of houses.get(Math.floor(x/CELL)*65536+Math.floor(y/CELL))||[]){
+        const dx=x-q.x,dy=y-q.y;
+        if(Math.abs(dx*q.c+dy*q.s)<q.l+margin&&Math.abs(dy*q.c-dx*q.s)<q.w+margin)top=Math.max(top,q.top);
+      }
+      return top;
+    }
+    const roof=(x,y)=>Math.max(town.roof(x,y),house(x,y,.4));
     // Car and trailer, where the boat came by road.
     function vehicle(x,y,rig){
       const C=tow?.CAR;if(!rig||!C)return false;
@@ -52,6 +137,7 @@
       for(const [a,b] of [[.14,0],[-.14,0],[0,.14],[0,-.14]])if(ground(x+a,y+b)===null)return null;
       // Houses, parked cars, benches, poles, trunks and people.
       if(town.hit({p:{x,y,theta:0},from:-BODY,to:BODY,half:BODY})>0)return null;
+      if(!(town.port&&town.inside(x,y))&&house(x,y,BODY)>-Infinity)return null;
       for(const q of world?.mooringsNear(x,y)||[])if(q.what==='bollard'&&Math.hypot(q.x-x,q.y-y)<POST-1e-6)return null;
       if(vehicle(x,y,rig))return null;
       return h;
@@ -75,7 +161,7 @@
       }
       return {x,y,h};
     }
-    return {ground,stand,move};
+    return {ground,stand,move,harbour,roof};
   }
 
   // What can be boarded: any boat, told by where she lies and how big she is.
@@ -119,7 +205,7 @@
     return best;
   }
   // The sleepers of the harbour, measured as his own boat is.
-  const asleep=(sleepers,port,boats)=>port&&sleepers?sleepers.of(port).map(b=>({...hullOf(b,boats.get(b.id)),id:b.id,row:b.row})):[];
+  const asleep=(sleepers,port,boats)=>port&&sleepers?sleepers.of(port).map(b=>({...hullOf(b,boats.get(b.id)),id:b.id,row:b.row,port})):[];
   const SHARED='Andre både kan man ikke gå om bord i i multiplayer endnu';
   // His joints: standing, walking or running, forward, back or to the side.
   // `pace` is in m/s, `step` counts strides and `way` is where he is going, as an
@@ -302,7 +388,7 @@
       else if(boat.id&&global.FriVindLobby?.fleet?.session)this.api.toast(SHARED,4);
       else this.board(boat);
     }
-    within(){return boardable(this.boat(),asleep(global.TackSleepers,global.SailingTown.port,global.SailingBoats),this.at.x,this.at.y);}
+    within(){return boardable(this.boat(),asleep(global.TackSleepers,this.walk.harbour(this.at.x,this.at.y),global.SailingBoats),this.at.x,this.at.y);}
     // The deck where he steps off or on: of the boat given, or of his own.
     helm(boat){const s=boat?.id?boat:this.state,m=global.SailingBoats.get(boat?.id||this.state.boatId),x=stepX(m);return {x:s.x+Math.cos(s.theta)*x,y:s.y+Math.sin(s.theta)*x,h:(s.heave||0)+m.deckY};}
     stepAshore(spot){
@@ -325,7 +411,7 @@
     // Into a boat that lay asleep: she is his now, made fast where she lay, and
     // the one he came in stays where he left her, asleep in her place.
     take(boat){
-      const s=this.state,port=global.SailingTown.port,left={id:s.boatId,x:s.x,y:s.y,theta:s.theta};
+      const s=this.state,port=boat.port,left={id:s.boatId,x:s.x,y:s.y,theta:s.theta};
       this.reset();
       global.TackSleepers.swap(port,boat.row,left);
       this.api.take(boat);
@@ -351,7 +437,7 @@
       if(!this.on){
         // Whether one can get ashore is looked at a few times a second.
         if(now-this.checked<250)return;this.checked=now;
-        const spot=this.api.ready()&&this.api.free()&&this.api.keys()&&moored(this.state)&&global.SailingTown.inside(s.x,s.y)?landingSpot(this.walk,this.boat(),this.state.tow):null;
+        const spot=this.api.ready()&&this.api.free()&&this.api.keys()&&moored(this.state)&&this.walk.harbour(s.x,s.y)?landingSpot(this.walk,this.boat(),this.state.tow):null;
         const fresh=spot&&!this.spot;this.spot=spot;
         if(fresh&&!this.told){this.told=true;this.api.toast('Båden er fortøjet. Gå i land: kort tryk på E, eller H og så E',4);}
         if(!spot)this.told&&=moored(this.state);
@@ -422,7 +508,7 @@
         }else this.lookLast=null;
         look.settle(dt);
       }
-      const at=this.place(),{camera}=scene,town=global.SailingTown,rise=clamp(.33+this.tilt,-.05,1.25),reach=5.2;
+      const at=this.place(),{camera}=scene,rise=clamp(.33+this.tilt,-.05,1.25),reach=5.2;
       const head=scene.V(at.x,at.h+1.45,-at.y);
       // Coming ashore the eyes glide over from the boat's camera.
       if(!this.eye){this.eye=camera.position.clone();this.aim=head.clone();this.glide=0;this.free=1;}
@@ -430,7 +516,7 @@
       // While he climbs, the eyes move to the side, where the step is seen.
       const bearing=this.turn+(this.hop?.9*Math.sin(Math.PI*this.hop.k):0);
       const back=k=>scene.V(this.aim.x-Math.cos(bearing)*Math.cos(rise)*reach*k,this.aim.y+Math.sin(rise)*reach*k,this.aim.z+Math.sin(bearing)*Math.cos(rise)*reach*k);
-      let free=1;for(let k=.15;k<=1.001;k+=.085){const p=back(k);if(town.roof(p.x,-p.z)>p.y-.2){free=Math.max(.12,k-.1);break;}}
+      let free=1;for(let k=.15;k<=1.001;k+=.085){const p=back(k);if(this.walk.roof(p.x,-p.z)>p.y-.2){free=Math.max(.12,k-.1);break;}}
       // In at once before a wall, out again gently.
       this.free=free<this.free?free:this.free+(free-this.free)*(1-Math.exp(-dt*5));
       const eye=back(this.free);eye.y=Math.max(eye.y,.6,(this.walk.ground(eye.x,-eye.z)??-9)+.5);
