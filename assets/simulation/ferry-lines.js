@@ -18,7 +18,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // Gathering way and taking it off: about a tenth of a metre a second every second.
 const ACCEL=.12;
 // Within a harbour she keeps to harbour speed.
-const HARBOUR={radius:260,knots:4};
+const HARBOUR={radius:120,knots:4};
 /* `legs[k]` runs from stops[k] to stops[k+1] (the last back to the first), as
  * points [x, y] from the one berth to the next. `knots` is her speed at sea,
  * `dwell` the minutes alongside. A round trip takes what it takes; she then
@@ -30,13 +30,13 @@ const LINES=[
 ];
 const WAYS=/*WAYS*/{
  bjorno:[
-  [[-24.1,90.2],[-17.8,103.8],[-26.2,99],[-30.8,96],[-34.4,93.2],[-38,90],[-41.5,86.5],[-45.9,80.4],[-51.1,71.6],[-57.3,60.2],[-64.3,46.2],[-70.4,29.6],[-75.6,10.4],[-80,-11.5],[-83.5,-36],[-85.3,-55.3],[-85.3,-69.3],[-83.5,-78],[-80,-81.5],[-65.1,-114.8],[-38.9,-177.8],[-1.3,-270.5],[47.7,-393],[88.1,-490.9],[119.8,-564.3],[146.5,-619.2],[178.9,-673.8],[183,-688.2]],
-  [[183,-688.2],[178.9,-673.8],[36.2,-351.4],[-27.2,-207.3],[-58.9,-133.9],[-74.8,-95.5],[-74.8,-92],[-75.6,-88.5],[-77.4,-85],[-80,-81.5],[-83.5,-78],[-84.4,-66.6],[-82.6,-47.4],[-78.3,-20.3],[-71.3,14.7],[-65.1,41.9],[-59.9,61.1],[-55.5,72.5],[-52,76],[-48.5,79.5],[-45,83],[-41.5,86.5],[-38,90],[-34.4,93.2],[-30.8,96],[-26.2,99],[-17.8,103.8],[-24.1,90.2]]
+  [[-24.1,90.2],[-17.8,103.8],[-39.5,97.4],[-55.4,66.9],[-71.3,27.9],[-102.8,-58.8],[-144.8,-86.8],[-121.1,-173.4],[-93,-238.9],[-52.6,-312.3],[20.5,-430.2],[178.9,-673.8],[183,-688.2]],
+  [[183,-688.2],[178.9,-673.8],[-144.8,-100.8],[-136.9,-85],[-130.8,-76.3],[-123.8,-69.3],[-115,-62.3],[-104.5,-55.3],[-94.9,-42.1],[-86.1,-22.9],[-78.3,2.5],[-71.3,34],[-64.3,59.4],[-57.3,78.6],[-50.3,91.7],[-43.3,98.7],[-37.1,103.7],[-31.7,106.5],[-26.2,106.8],[-17.8,103.8],[-24.1,90.2]]
  ],
  lyo:[
-  [[97.2,-68.3],[75.1,-110.7],[63.4,-116.5],[38.9,-170.7],[-2.2,-275.2],[-61.2,-430.7],[-138.2,-637.2],[-220.5,-796.5],[-308,-908.5],[-400.7,-973.2],[-498.7,-990.7],[-615.9,-1007.3],[-752.3,-1022.9],[-951.5,-1041],[-1344.7,-1072],[-1312.8,-1107.7]],
+  [[97.2,-68.3],[75.1,-110.7],[63.4,-116.5],[38.9,-170.7],[-2.2,-275.2],[-80.5,-482.4],[-253.7,-947],[-474.2,-986.4],[-615.9,-1007.3],[-752.3,-1022.9],[-951.5,-1041],[-1344.7,-1072],[-1312.8,-1107.7]],
   [[-1312.8,-1107.7],[-1344.7,-1072],[-927.9,-1102.4],[-694.5,-1132.5],[-505.6,-1172.4],[-266.7,-1242],[166.7,-1391],[170.5,-1438.8]],
-  [[170.5,-1438.8],[166.7,-1391],[-11.4,-958.5],[-77.4,-734.7],[-90.8,-575.6],[-71.2,-433],[-18.7,-307],[21.6,-212.1],[49.8,-148.2],[66.6,-114.8],[75.1,-110.7],[97.2,-68.3]]
+  [[170.5,-1438.8],[166.7,-1391],[-149.9,-622],[-31.8,-338.5],[21.6,-212.1],[49.8,-148.2],[66.6,-114.8],[75.1,-110.7],[97.2,-68.3]]
  ]
 }/*/WAYS*/;
 for(const line of LINES)line.legs=WAYS[line.id]||null;
@@ -69,6 +69,8 @@ function plan(line,k,{cell=14,margin=1.2}={}){
  const from=out(a),to=out(b);
  const x0=Math.min(from.x,to.x)-2500,y0=Math.min(from.y,to.y)-2500,nx=Math.ceil((Math.max(from.x,to.x)+2500-x0)/cell),ny=Math.ceil((Math.max(from.y,to.y)+2500-y0)/cell);
  const at=(i,j)=>[x0+(i+.5)*cell,y0+(j+.5)*cell],key=(i,j)=>j*nx+i;
+ // Water all the way between two points, not only at them: a narrow jetty lies between squares.
+ const clear=(p,q)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);for(let s=0;s<=d;s+=3){const t=d?s/d:0;if(!wet(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,c,margin*.6))return false;}return true;};
  const ok=new Int8Array(nx*ny).fill(-1),cost=new Float32Array(nx*ny);
  const can=(i,j)=>{const n=key(i,j);if(ok[n]<0){const [x,y]=at(i,j);ok[n]=wet(x,y,c,margin)?1:0;cost[n]=ok[n]?(nearFair(x,y)?.75:1)*(root.SailingWorld.heightAt(x,y)>-(c.hullDepth+3)?1.6:1):0;}return ok[n]===1;};
  const cellOf=p=>[clamp(Math.floor((p.x-x0)/cell),0,nx-1),clamp(Math.floor((p.y-y0)/cell),0,ny-1)];
@@ -82,16 +84,23 @@ function plan(line,k,{cell=14,margin=1.2}={}){
  while(heap.length){
   const [,n]=pop(),i=n%nx,j=(n-i)/nx;
   if(i===gi&&j===gj)break;
-  for(const [di,dj,d] of steps){const a2=i+di,b2=j+dj;if(a2<0||b2<0||a2>=nx||b2>=ny||!can(a2,b2))continue;const m=key(a2,b2),v=g[n]+d*cost[m];if(v<g[m]){g[m]=v;prev[m]=n;push(v+h(a2,b2),m);}}
+  for(const [di,dj,d] of steps){const a2=i+di,b2=j+dj;if(a2<0||b2<0||a2>=nx||b2>=ny||!can(a2,b2))continue;if(!(i===si&&j===sj)&&!(a2===gi&&b2===gj)&&!clear(at(i,j),at(a2,b2)))continue;const m=key(a2,b2),v=g[n]+d*cost[m];if(v<g[m]){g[m]=v;prev[m]=n;push(v+h(a2,b2),m);}}
  }
  if(prev[key(gi,gj)]<0)return null;
  let pts=[];for(let n=key(gi,gj);n>=0;n=prev[n]){const i=n%nx,j=(n-i)/nx;pts.unshift(at(i,j));}
  pts[0]=[from.x,from.y];pts[pts.length-1]=[to.x,to.y];
  // Straight where the water allows.
- const clear=(p,q)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);for(let s=0;s<=d;s+=4){const t=d?s/d:0;if(!wet(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,c,margin*.6))return false;}return true;};
  const straight=[pts[0]];for(let i=0;i<pts.length-1;){let j=pts.length-1;while(j>i+1&&!clear(pts[i],pts[j]))j--;straight.push(pts[j]);i=j;}
- // Corners rounded twice, the ends kept.
- let round=straight;for(let r=0;r<2;r++){const next=[round[0]];for(let i=0;i<round.length-1;i++){const [p,q]=[round[i],round[i+1]];if(i)next.push([.75*p[0]+.25*q[0],.75*p[1]+.25*q[1]]);if(i<round.length-2)next.push([.25*p[0]+.75*q[0],.25*p[1]+.75*q[1]]);}next.push(round.at(-1));round=next;}
+ // Corners rounded twice, the ends kept; a corner whose cut would cross the
+ // shore keeps its point.
+ let round=straight;for(let r=0;r<2;r++){
+  const next=[round[0]];
+  for(let i=1;i<round.length-1;i++){
+   const [p,q,n]=[round[i-1],round[i],round[i+1]],a2=[.25*p[0]+.75*q[0],.25*p[1]+.75*q[1]],b2=[.75*q[0]+.25*n[0],.75*q[1]+.25*n[1]];
+   if(clear(a2,b2)&&clear(next.at(-1),a2))next.push(a2,b2);else next.push(q);
+  }
+  next.push(round.at(-1));round=next;
+ }
  return [[a.x,a.y],...round,[b.x,b.y]].map(([x,y])=>[Math.round(x*10)/10,Math.round(y*10)/10]);
 }
 
@@ -104,18 +113,24 @@ function build(line){
  const cruise=line.knots*KNOT,ports=line.stops.map(port),c=config(line.boat);
  const legs=line.legs.map((pts,k)=>{
   const at=[0];for(let i=1;i<pts.length;i++)at.push(at[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-  const L=at.at(-1),ends=[ports[k],ports[(k+1)%ports.length]],STEP=2,s=[],t=[];
+  const L=at.at(-1),harbours=[ports[k],ports[(k+1)%ports.length]],STEP=2,s=[],t=[];
   const point=d=>{let i=1;while(i<at.length-1&&at[i]<d)i++;const u=(d-at[i-1])/((at[i]-at[i-1])||1);return [pts[i-1][0]+(pts[i][0]-pts[i-1][0])*u,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*u];};
   let time=0;
   for(let d=0;d<=L+STEP;d+=STEP){
    const x=Math.min(d,L),[px,py]=point(x);
-   const near=Math.min(...ends.map(p=>Math.hypot((p.cx??p.x)-px,(p.cy??p.y)-py)));
+   const near=Math.min(...harbours.map(p=>Math.hypot((p.cx??p.x)-px,(p.cy??p.y)-py)));
    const speed=Math.max(.6,Math.min(cruise,Math.sqrt(2*ACCEL*x+.36),Math.sqrt(2*ACCEL*(L-x)+.36),near<HARBOUR.radius?HARBOUR.knots*KNOT:Infinity));
    s.push(x);t.push(time);time+=STEP/speed;if(x>=L)break;
   }
   // She lies as her berths have her, and turns from that once clear of the quay.
   const heads=[berthOf(line,line.stops[k]),berthOf(line,line.stops[(k+1)%line.stops.length])].map(q=>q?q.heading:null);
-  return {pts,at,L,s,t,time:t.at(-1),point,heads,ends:[at[1],L-at.at(-2)]};
+  const ends=[at[1],L-at.at(-2)],way=d=>{const [ax,ay]=point(Math.max(0,d-12)),[bx,by]=point(Math.min(L,d+12));return Math.atan2(by-ay,bx-ax);};
+  // Where she is on her way at the end of the turn, and which way round she
+  // turns to get there: chosen once, so a berth that points against her way
+  // (bow in, backing out) never flips her from one side to the other.
+  const settled=[way(Math.min(L/2,ends[0]+50)),way(Math.max(L/2,L-ends[1]-50))];
+  const turns=heads.map((h,i)=>h===null?0:wrap(settled[i]-h));
+  return {pts,at,L,s,t,time:t.at(-1),point,heads,ends,settled,turns};
  });
  // Her minutes at every harbour, the first included.
  const dwell=line.dwell*60,round=legs.reduce((a,l)=>a+l.time+dwell,0),period=Math.max(1,Math.ceil(round/(line.every*60)))*line.every*60;
@@ -150,8 +165,8 @@ function under(line,leg,t){
  const way=Math.atan2(by-ay,bx-ax);
  // Off the quay she keeps her berth's heading, astern if that is how she lay,
  // and turns onto her way over the next fifty metres; so too coming in.
- const [h,gone,end]=d<leg.L/2?[leg.heads[0],d,leg.ends[0]]:[leg.heads[1],leg.L-d,leg.ends[1]];
- const theta=h===null?way:wrap(h+wrap(way-h)*smooth(end,end+50,gone));
+ const i=d<leg.L/2?0:1,h=leg.heads[i],gone=i?leg.L-d:d,k=smooth(leg.ends[i],leg.ends[i]+50,gone);
+ const theta=h===null||k>=1?way:wrap(h+(leg.turns[i]+wrap(way-leg.settled[i]))*k);
  return {line:line.id,boat:line.boat,x,y,theta,speed,vx:Math.cos(way)*speed,vy:Math.sin(way)*speed,alongside:null,leaves:0};
 }
 // Every line's ferry at `clock`, but for those whose boat a player sails:
