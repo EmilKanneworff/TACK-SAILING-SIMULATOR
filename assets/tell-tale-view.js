@@ -72,7 +72,8 @@
     }
     frame(envOf,now,started){
       const state=this.api.state(),P=this.api.P,T=global.TackTellTales;
-      const there=started&&!!state&&T.sailing(P.configFor(state));
+      // In the air there are no sails to read, whatever boat waits below.
+      const there=started&&!!state&&!global.TackAirMode?.active&&T.sailing(P.configFor(state));
       if(there!==this.there){this.there=there;this.button.hidden=!there;if(!there)this.toggle(false);}
       if(!this.open||this.api.card.classList.contains('map-folded')||this.api.card.hidden)return;
       const dt=this.last?(now-this.last)/1000:.04;if(dt<.033)return;
