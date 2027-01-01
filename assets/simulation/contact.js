@@ -74,6 +74,7 @@ function bar(id,what,matter,a,b,u,v,half,low,high,{longer=0,openA=false,openB=fa
  if(openA||openB)shape.open=[false,openB,false,openA];
  return shape;
 }
+// `sheer`: a low body no hull rides up on, however she runs or drives at it.
 // A heap of stones goes down in steps as high as the stones are. Its sides are
 // upright pieces, so a bow is stopped by them and does not run up a smooth ramp.
 function heap(top,lean,step){for(let high=top;high>-2.6;high-=.55)step(lean*(top-high+.275),high-.55<=-2.6?-20:high-.55,high);}
@@ -116,7 +117,7 @@ function build(){
     // .7 m to each side on top.
     if(stone){heap(1.35,(width/2+1.1)/3.35,(out,low,high)=>bar(id,'mole','stone',a,b,u,v,.7+out,low,high,{longer:1.2,rests:true,...open}));continue;}
     // A floating jetty is one low body in the water, without posts.
-    if(floating){bar(id,'pier','timber',a,b,u,v,width/2,-.2,world().jettyDeck(true),open);continue;}
+    if(floating){bar(id,'pier','timber',a,b,u,v,width/2,-.2,world().jettyDeck(true),{sheer:true,...open});continue;}
     // A deck that goes all the way round has a beam along its edge.
     if(closed)bar(id,'pier','timber',a,b,u,v,width/2,.72,1.08,{longer:width,...open});
     else bar(id,'pier','timber',a,b,u,v,width/2,.78,1.04,open);
@@ -701,7 +702,7 @@ function hullBlock(b,shape,margin,one){
    // What she has come to lie on she goes on lying on, though a blow or her own
    // weight presses her further down into it. An edge that her stem runs at with
    // speed is no ramp: it stops her like the rest of the side.
-   let up=!shape.capped&&over>0&&(over<Math.min(.35,-least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false));
+   let up=!shape.capped&&!shape.sheer&&over>0&&(over<Math.min(.35,-least)||over<Math.min(.9,-3*least)&&aboard(b,shape,false));
    if(up&&KN)up=nearing(b)<CLIMB;
    // A wing that comes down on it as she rights herself lies on it like a mast.
    if(!up&&b.c.wings&&!shape.capped){

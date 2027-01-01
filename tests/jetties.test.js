@@ -72,3 +72,29 @@ test('the jetties off the map take no groyne away',()=>{
  assert.ok(without.length>10,`${without.length} groynes`);
  assert.deepEqual(groynes(p=>p.docks),without);
 });
+
+// A floating jetty is low, and a hull must not be driven up on it by her own
+// engine: she would lie across the planks, or come down capsized behind them.
+test('no boat with an engine gets up on a floating jetty with the throttle held open', () => {
+ const env={speed:0,direction:270,gusts:0,waveHeight:0,chop:0,difficulty:'easy'};
+ const jetties=ports.flatMap(port=>port.docks.filter(d=>d[5]).map(d=>({id:d[0],a:d[2][0],b:d[2][1],half:d[3]/2})));
+ let tried=0;
+ for(const {id,a,b,half} of jetties){
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,nx=-(b[1]-a[1])/len,ny=(b[0]-a[0])/len;
+  const side=[1,-1].find(k=>[3,5,7,9,12,20,26].every(r=>W.heightAt(x+nx*k*r,y+ny*k*r)<-.8));if(!side)continue;
+  for(const {id:boatId} of sim.profiles.ALL.filter(c=>c.kind==='motor'&&!c.sailboard))for(const off of [14,26])for(const turn of [0,20]){
+   // A long boat cannot begin clear of it from so close.
+   if(sim.profiles.get(boatId).length>off)continue;
+   const theta=Math.atan2(-ny*side,-nx*side)+turn*Math.PI/180,e={...env,boatId};
+   const s=sim.createBoat(boatId,{x:x-Math.cos(theta)*off,y:y-Math.sin(theta)*off,theta,vx:2*Math.cos(theta),vy:2*Math.sin(theta)},e);
+   let least=Infinity;
+   for(let i=0;i<10*60;i++){
+    sim.stepBoat(s,{difficulty:'easy',steer:0,trim:0,sheetTarget:.5,crewPose:1,motor:{throttle:i<7*60?1:0}},e,1/60);
+    least=Math.min(least,((s.x-x)*nx+(s.y-y)*ny)*side);
+   }
+   tried++;assert.ok(least>half+.4,`${boatId} from ${off} m at ${turn} degrees: her middle came ${least.toFixed(2)} m from the middle of ${id}`);
+   assert.ok(!s.capsized,`${boatId} capsized at ${id}`);
+  }
+ }
+ assert.ok(tried>20,`${tried} runs`);
+});
