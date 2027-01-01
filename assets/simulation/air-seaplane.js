@@ -358,7 +358,7 @@ function water(s,acc,world,dt,t,input,env){
  // On the step little of her is wet, but the water leaves it fast: there the
  // spray goes by the speed through the spray root, not the wetted area.
  s.spray=touching?clamp(sp,0,1)*Math.min(1,wetArea/(onStep?1:3)):0;s.sprayFrom=onStep?'trin':'stævn';
- s.propSpray=touching&&!ground?smooth(1100,2500,s.rpm)*(1-smooth(5,15,vf)):0;
+ s.propSpray=s.engineOn&&touching&&!ground?smooth(1100,2500,s.rpm)*(1-smooth(5,15,vf)):0;
  // A touchdown: remember how she met the water.
  if(touching&&!s.touch&&s.flown){
   // She meets the water, not the level sea: in waves the surface under her

@@ -113,7 +113,7 @@ function prepare(s,c,control,dt){
  // hull. Both 0 to 1.
  if(c.handling){
   const u=(s.vx-(s.waterX||0))*Math.cos(s.theta)+(s.vy-(s.waterY||0))*Math.sin(s.theta),turns=Math.abs(m.shaft);
-  const against=smooth(.3,1.5,-Math.sign(m.shaft)*u),bite=smooth(p.idle,.75,turns)*(m.under??1);
+  const against=smooth(.3,1.5,-Math.sign(m.shaft)*u),bite=m.key?.off?0:smooth(p.idle,.75,turns)*(m.under??1);
   m.churn=move(m.churn||0,bite*Math.max(against,.6*(1-smooth(.5,2.2,Math.abs(u)))),dt*2);
   m.shudder=move(m.shudder||0,bite*against,dt*2);
  }

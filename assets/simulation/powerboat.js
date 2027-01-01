@@ -126,6 +126,7 @@ function prepare(s,c,control,dt){
  const push=Math.abs(ask.trim)>.02?clamp(ask.trim,-1,1):0;
  if(m.off){
   m.order=m.throttle=0;for(const e of m.engines){e.order=e.gear=0;}
+  if(m.churn)m.churn=0;
   // By hand they go where they are put; else where the trailer work left them.
   if(push){m.trim=clamp(m.trim+push*(p.trim.hand[2]||20)*D*dt,p.trim.in*D,p.trim.tilt*D);m.kept=s.tow.tilted=push>0;}
   else if(m.kept!==s.tow.tilted){delete m.kept;m.trim=move(m.trim,s.tow.tilted?p.trim.tilt*D:0,20*D*dt);}
@@ -297,7 +298,7 @@ function forces(s,c,a,wind,P,env,dt){
  // Screws that fight her way through the water, or bite hard while she all but
  // stands, whip it white and set the hull shaking. 0 to 1.
  if(c.handling){
-  const now=Math.max(...m.engines.map(e=>e.gear&&e.wet?smooth(.3,.9,Math.abs(e.order))*Math.max(smooth(1,5,-e.gear*speed),.6*(1-smooth(2,7,Math.abs(speed)))):0));
+  const now=m.key?.off?0:Math.max(...m.engines.map(e=>e.gear&&e.wet?smooth(.3,.9,Math.abs(e.order))*Math.max(smooth(1,5,-e.gear*speed),.6*(1-smooth(2,7,Math.abs(speed)))):0));
   m.churn=move(m.churn||0,now,dt*4);
  }
  m.air=m.engines.every(e=>e.wet<.25)?Math.min(1,m.air+dt/.06):m.air<.01?0:m.air*Math.exp(-dt/.35);

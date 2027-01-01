@@ -45,7 +45,9 @@
       // Getting under way a propeller slips: it takes hold of only part of the
       // water and beats the rest white. At a steady speed little is left of it.
       const way=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0)),slip=e=>this.look.slip&&(e.rpm||0)>900&&(e.gear||0)>0?smooth(.25,.65,1-way/e.rpm*1000/this.look.slip):0;
-      return (m.engines||[]).map((e,i)=>({load:slip(e)*Math.pow(clamp(Math.abs(e.thrust||0)/4200,0,1),.45)*(e.wet??1),x:p.positions[i].x,z:p.positions[i].z,power:Math.pow(clamp(Math.abs(e.thrust||0)/4200,0,1),.45)*(e.wet??1),wash:Math.max(0,e.wash||0),way:(e.gear||0)<0?-1:e.gear?1:0,angle:s.rudder||0}));
+      // With her engine stopped each motor is still there, and drives nothing.
+      const dead=global.SailingPropWash?.running(s)===false;
+      return (m.engines||[]).map((e,i)=>dead?{x:p.positions[i].x,z:p.positions[i].z,load:0,power:0,wash:0,way:0,angle:s.rudder||0}:({load:slip(e)*Math.pow(clamp(Math.abs(e.thrust||0)/4200,0,1),.45)*(e.wet??1),x:p.positions[i].x,z:p.positions[i].z,power:Math.pow(clamp(Math.abs(e.thrust||0)/4200,0,1),.45)*(e.wet??1),wash:Math.max(0,e.wash||0),way:(e.gear||0)<0?-1:e.gear?1:0,angle:s.rudder||0}));
     }
     // How white the propellers beat the water behind her, from 0 to 1.
     churn(s){const list=this.streams(s);return smooth(3,9,Math.hypot(s.vx,s.vy))*smooth(.15,.8,s.motor?.wetArea??0)*smooth(.1,.6,list.reduce((sum,q)=>sum+(q.way>0?q.power:0),0)/Math.max(1,list.length));}
@@ -178,7 +180,7 @@
     // one that is out of the water, or slow, throws nothing.
     tail(s,V,i){
       const c=this.scene.model,t=c.propulsion.trim,e=s.motor?.engines?.[i];
-      if(c.shafts||c.sailboard||!e||!(t?.out>1)||(e.gear||0)<=0)return null;
+      if(c.shafts||c.sailboard||!e||!(t?.out>1)||(e.gear||0)<=0||global.SailingPropWash?.running(s)===false)return null;
       const up=smooth(1,t.out,(s.motor.trim||0)*180/Math.PI),power=smooth(1800,4200,Math.abs(e.rpm||0))*smooth(.05,.45,e.under??e.wet??1)*smooth(6,15,V);
       // Metres a second upwards: 5 carries the top of the tail some 1.2 m high.
       return {up,power,vh:.5+.04*V+5*up*smooth(6,16,V),strength:power*(.25+.75*up)};
