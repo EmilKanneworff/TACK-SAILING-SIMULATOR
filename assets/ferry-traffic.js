@@ -13,7 +13,7 @@ const KNOT = .514444;
 let game = null, fleet = null, states = new Map(), ghosts = new Map(), shown = [];
 
 function stop() {
-  fleet?.resetWorld?.(); fleet = null; game = null; states = new Map(); ghosts = new Map(); shown = [];
+  blasts.clear();fleet?.resetWorld?.(); fleet = null; game = null; states = new Map(); ghosts = new Map(); shown = [];
 }
 
 // Boats sailed by people: the player, and in a shared game the others too.
@@ -42,19 +42,30 @@ function dress(id, at, env) {
   if (!s || s.boatId !== at.boat) { s = Sim.createBoat(at.boat, { x: at.x, y: at.y, theta: at.theta, vx: 0, vy: 0 }, env); states.set(id, s); }
   const line = globalThis.TackFerryLines.LINES.find(l => l.id === at.line), ramp = globalThis.SailingFerry?.RAMP?.seconds || 9;
   Object.assign(s, { x: at.x, y: at.y, theta: at.theta, vx: at.vx, vy: at.vy, omega: 0, time: game.bridge.state().time });
-  const m = s.motor;
-  if (m) {
-    const lying = !!at.alongside, since = at.since ?? 0;
-    // Lines on as she comes alongside; the ramp down after them, up before she goes.
-    m.moored = lying ? at.alongside : null;
-    m.ramp = lying ? Math.max(0, Math.min(1, (since - 4) / ramp, (at.leaves - 4) / ramp)) : 0;
-    m.rampOrder = m.ramp > 0 ? 1 : 0;
-    const way = Math.hypot(at.vx, at.vy), cruise = (line?.knots || 8) * KNOT;
-    m.order = m.throttle = m.shaft = lying ? 0 : Math.min(1, way / cruise);
-    m.passengers = 6 + (Math.floor(at.trip ?? 0) % 7);
-    m.lastPort = at.alongside || m.lastPort;
-  }
+  // Her bridge as a skipper works it, through the ferry's own engine, gate and
+  // lines (ferry.js): the lever by the way she makes, lines on alongside, the
+  // ramp down once she lies still and up again before she goes. The passengers
+  // come and go at the quay as they do on the player's ferry.
+  const F = globalThis.SailingFerry, c = Sim.profiles.get(at.boat), lying = !!at.alongside, since = at.since ?? 0;
+  const way = Math.hypot(at.vx, at.vy), cruise = (line?.knots || 8) * KNOT;
+  const motor = { throttle: lying ? 0 : Math.max(.15, Math.min(1, way / cruise)), moor: lying && at.leaves > 2,
+    ramp: lying && since > 6 && at.leaves > ramp + 5, horn: horn(id, at, s) };
+  // After a jump in the clock (a page left in the background) she is where the
+  // clock says, and lies at no quay she has left.
+  if (s.motor?.moored && s.motor.moored !== at.alongside) s.motor.moored = null;
+  if (F && c) { F.prepare(s, c, { motor }, Sim.fixedDt); s.motor.thrust = (s.motor.shaft || 0) * 15900; }
   return s;
+}
+// One long blast as she leaves the quay; five short ones when a boat lies in
+// her way close ahead and does not get out of it (the rules of the road).
+const blasts = new Map();
+function horn(id, at, s) {
+  if (at.alongside) return at.leaves > 0 && at.leaves < 4;
+  const player = game.bridge.state(), t = player.time, b = blasts.get(id) || { until: -1, next: -1 };
+  blasts.set(id, b);
+  const dx = player.x - at.x, dy = player.y - at.y, ahead = dx * Math.cos(at.theta) + dy * Math.sin(at.theta), aside = Math.abs(-dx * Math.sin(at.theta) + dy * Math.cos(at.theta));
+  if (t >= b.next && ahead > 0 && ahead < 70 && aside < 12 && Math.hypot(at.vx, at.vy) > .8) { b.from = t; b.until = t + 5; b.next = t + 20; }
+  return t < b.until && (t - b.from) % 1 < .55;
 }
 
 // After each step of the player's boat.

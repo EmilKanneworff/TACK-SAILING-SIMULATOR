@@ -7083,7 +7083,7 @@ window.addEventListener('error',e=>{
 });
 window.addEventListener('unhandledrejection',e=>survive(e.reason));
 
-const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet;return fleet?.inWorld?fleet.boats:globalThis.TackRivalView?.fleet?.boats??null;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
+const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet,boats=fleet?.inWorld?fleet.boats:globalThis.TackRivalView?.fleet?.boats??null,ferries=globalThis.TackFerryTraffic?.fleet?.boats;return ferries?.size?new Map([...(boats||[]),...ferries]):boats;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,tellView=null,launch=null,walker=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
 function clearInput(){
@@ -8649,7 +8649,7 @@ function frame(now){
     if(loading)globalThis.TackLoader.drawn(world);
     const chartInterval=(touchLayout.matches?90:55)+cpuDetail*25;
     if(started&&raceMap&&!$('courseCard').hidden&&!mapPlace.folded&&!tellView?.open&&(!raceMap.lastRenderAt||now-raceMap.lastRenderAt>=chartInterval)){
-      raceMap.remoteBoats=globalThis.TackRivalView?.fleet?.mapBoats()||fleet?.mapBoats()||[];
+      raceMap.remoteBoats=[...(globalThis.TackRivalView?.fleet?.mapBoats()||fleet?.mapBoats()||[]),...(globalThis.TackFerryTraffic?.fleet?.mapBoats()||[])];
       const mapDt=raceMap.lastRenderAt?Math.min(.12,(now-raceMap.lastRenderAt)/1000):renderDt;
       raceMap.lastRenderAt=now;raceMap.update(render,weather,course,track,mapDt);
     }
