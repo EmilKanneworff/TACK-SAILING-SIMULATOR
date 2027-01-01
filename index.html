@@ -6775,7 +6775,7 @@ class SailingScene {
     this.blurred=options.motionBlur!==false?this.motionBlur(s):null;
     (this.crestSpray??=new global.TackCrestSpray.CrestSpray(this)).on=options.crestSpray!==false;this.crestSpray.update(s,env,options);
     if(this.rudderDebug)this.rudderDebug.visible=false;
-    if(global.TackAirMode?.active)global.TackAirMode.draw(this,env,dt);
+    if(global.TackAirMode?.active)global.TackAirMode.draw(this,env,dt,s.time);
     this.hullWater.reflect(s,env);
     this.updateRudderDebug(s,env,options.rudderDebug);
     global.TackDamageView?.frame(this,s,env);
