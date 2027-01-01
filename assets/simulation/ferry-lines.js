@@ -143,20 +143,21 @@ function build(line){
  * whether she lies alongside, and where. Null for a line without a way. */
 function at(line,clock){
  const b=build(line);if(!b)return null;
- let t=((clock%b.period)+b.period)%b.period;
+ let t=((clock%b.period)+b.period)%b.period;const trip=Math.floor(clock/b.period);
  // She leaves the first harbour as the period begins, lies her minutes at each
  // of the others, and at the first again until the next departure.
  for(let k=0;k<b.legs.length;k++){
-  if(k){if(t<b.dwell)return alongside(line,b,k,t,b.dwell);t-=b.dwell;}
-  if(t<b.legs[k].time)return under(line,b.legs[k],t);
+  if(k){if(t<b.dwell)return {...alongside(line,b,k,t,b.dwell),trip};t-=b.dwell;}
+  if(t<b.legs[k].time)return {...under(line,b.legs[k],t),trip};
   t-=b.legs[k].time;
  }
  const rest=b.period-(b.round-b.dwell);
- return alongside(line,b,0,t,rest);
+ // Back at the first harbour after the last leg: the next trip's wait.
+ return {...alongside(line,b,0,t,rest),trip:trip+1};
 }
 function alongside(line,b,k,t,wait){
  const berth=berthOf(line,line.stops[k]),pts=b.legs[k].pts,[x,y]=pts[0];
- return {line:line.id,boat:line.boat,x,y,theta:berth?berth.heading:0,speed:0,vx:0,vy:0,alongside:line.stops[k],leaves:wait-t};
+ return {line:line.id,boat:line.boat,x,y,theta:berth?berth.heading:0,speed:0,vx:0,vy:0,alongside:line.stops[k],since:t,leaves:wait-t};
 }
 function under(line,leg,t){
  let lo=0,hi=leg.t.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(leg.t[m]<=t)lo=m;else hi=m;}

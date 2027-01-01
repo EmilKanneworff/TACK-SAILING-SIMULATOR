@@ -1007,6 +1007,7 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <!-- TACK_ARCHIPELAGO_FIELDS -->
 <script src="assets/simulation/ferry.js"></script>
 <script src="assets/simulation/ferry-azimuth.js"></script>
+<script src="assets/simulation/ferry-lines.js"></script>
 <script src="assets/simulation/ignition.js"></script>
 <script src="assets/simulation/powerboat.js"></script>
 <script src="assets/simulation/jetski.js"></script>
@@ -6867,6 +6868,7 @@ global.SailingScene=SailingScene;
 <script src="assets/rival-helm.js"></script>
 <script src="assets/rivals.js"></script>
 <script src="assets/rival-view.js"></script>
+<script src="assets/ferry-traffic.js"></script>
 <script src="assets/direct-link.js"></script>
 <script src="assets/lobby.js"></script>
 <script src="assets/boat-comparison.js"></script>
@@ -7373,7 +7375,7 @@ function drawStartLocationMarker(map){
 function reset(which=mode,preparedCourse,at){
   cancelRecoveryWatchdog();lastNetworkCorrection=null;networkView.x=networkView.y=networkView.theta=0;spinCommand=false;crewRequest=null;resetRigControls();recoveryNotice=null;focusPaused=false;resumeRecoveryOnFocus=false;toggleTelemetry(false);
   
-  speedReadout=null;globalThis.TackRivalView?.stop();
+  speedReadout=null;globalThis.TackRivalView?.stop();globalThis.TackFerryTraffic?.start({scene:()=>world,env:()=>liveEnv(),state:()=>state,limit:()=>personal.fpsLimit});
   const fleet=globalThis.FriVindLobby?.fleet;
   if(!fleet?.inWorld)delete env.courseScaleBoatId;
   if(!fleet?.inWorld)env.crewPose=2;
@@ -8431,7 +8433,7 @@ const boatWater=new globalThis.SailingBoatWater.BoatWater({depth:globalThis.Sail
 // The buoys of the course lie in the water she sails in.
 function waters(){
   const fleet=globalThis.FriVindLobby?.fleet;
-  boatWater.main=state;boatWater.peers=fleet?.inWorld?[...fleet.boats.values()]:globalThis.TackRivalView?.peers??[];boatWater.pads=state.gear?.tube?.pads??null;
+  boatWater.main=state;boatWater.peers=[...(fleet?.inWorld?[...fleet.boats.values()]:globalThis.TackRivalView?.peers??[]),...(globalThis.TackFerryTraffic?.peers??[])];boatWater.pads=state.gear?.tube?.pads??null;
   return mode==='course'&&course?.model?{...env,marks:course.model.buoys,boatWater}:{...env,boatWater};
 }
 const airGame={get state(){return state;},env:()=>waters(),bottom:box=>standsAtBottom(box)};
@@ -8459,7 +8461,7 @@ function fixedStep(stepNowMs=performance.now()){
   if(state.recovering||previous.recovering)sheetTarget=state.sheet;
   else if(control.trimKey)sheetTarget=state.sheetWish??state.sheet;
   if(!live?.fleet?.inWorld)raceEvents(course.update(previous,state,Sim.fixedDt,{nowMs:stepNowMs,discontinuity:!!(state.recovering||previous.recovering||state.capsized||previous.capsized)}));
-  globalThis.TackRivalView?.step();
+  globalThis.TackRivalView?.step();globalThis.TackFerryTraffic?.step();
   synchronizeRecovery(performance.now());
   if(state.ground?.contact&&!previous.ground?.contact&&!state.tow){const dock=state.ground.dockId;if(!live?.fleet?.inWorld)course.invalidate(dock?'Kontakt med mole eller bro':'Kontakt med havbunden');if(!dock)toast('Lavt vand · kontakt med bunden bremser båden.',4);}
   if(!state.recovering&&!state.capsized&&state.time-lastTrack>.35){track.push({x:state.x,y:state.y,t:state.time,time:state.time});lastTrack=state.time;if(track.length>600)track.shift();}
@@ -8638,7 +8640,7 @@ function frame(now){
     world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);
     // The old level is drawn until the next one's programs are built.
     const level=globalThis.TackShaderAhead.level(world,effectiveQuality);world.setGraphicsProfile(level);world.setCpuDetail(cpuDetail);
-    globalThis.FriVindLobby?.render(renderDt);globalThis.TackRivalView?.render(renderDt);
+    globalThis.FriVindLobby?.render(renderDt);globalThis.TackRivalView?.render(renderDt);globalThis.TackFerryTraffic?.render(renderDt);
     launch.draw(world,render);(world.afoot=walker).frame(world,render,renderDt,active);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[]),...(globalThis.TackRivalView?.fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     if(loading)globalThis.TackLoader.before(world);
