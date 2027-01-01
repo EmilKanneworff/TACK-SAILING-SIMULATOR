@@ -674,6 +674,7 @@ body.clear-view #hud .course-card{display:none}
 .launch-tip{margin:0;min-height:2.7em;font-size:12px;line-height:1.35;color:var(--muted);opacity:0;transition:opacity .5s}.launch-tip.shown{opacity:1}
 .launch-dash{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
 .launch-dash .speed span{display:flex;align-items:baseline;justify-content:center;gap:3px}.launch-dash .gear{display:grid;justify-items:center;font-size:11px;color:var(--muted)}.launch-dash .gear b{font-size:30px;line-height:1;color:var(--cream)}.launch-dash output{color:var(--cream);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.launch-dash .lamps .motor{grid-column:1/-1;color:#c4e0df;font-weight:500}
 .launch-dash .lamps{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;justify-items:center;align-items:center;font-size:11px;font-weight:600;color:#ffffff40}
 .launch-dash .park{grid-column:1/-1;line-height:0}.launch-dash svg{width:42px;height:31px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .launch-dash .park.on{color:#ff5a45}.launch-dash .park.held{animation:launch-held .5s steps(2,jump-none) infinite}.launch-dash .four.on{color:#7fdc6e}.launch-dash .bend{color:var(--muted);font-variant-numeric:tabular-nums}.launch-dash .bend.on{color:var(--orange)}
