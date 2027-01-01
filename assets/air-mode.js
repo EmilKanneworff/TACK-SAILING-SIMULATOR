@@ -149,7 +149,7 @@ function enter(id,game){
  if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06,theta:pad.theta};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
  const s=craft.physics.create(world,{...at});s.time=st.time||0;
  const saved={};for(const k of ['x','y','theta','vx','vy','omega','heave','airborne'])saved[k]=st[k];
- Object.assign(mode,{active:true,id,s,camera:0,world,game,saved,camPos:null});
+ Object.assign(mode,{active:true,id,s,prev:null,camera:0,world,game,saved,camPos:null});
  document.body.classList.add('air-on');
  hud(true);
  message(craft.physics.CARD.name+': '+(craft.help||'I starter motoren.')+(airDifficulty()==='hard'?' Svær er uden hjælp, som i virkeligheden. L skifter til Let.':' Let. L skifter til Svær.'));
@@ -222,6 +222,7 @@ function fixed(state,env,dt,game){
  mode.game=game;mode.hard=airDifficulty()==='hard';
  const craft=CRAFT[mode.id],s=mode.s,world=mode.world;world.now.env=env;world.now.boat=state;
  const input={...inputFrom(mode.keys,mode.stick),...(mode.pending||{})};mode.pending=null;wheelInput(input,s,dt,mode.hard);
+ mode.prev=poseOf(s);
  craft.physics.step(s,input,world,dt,{difficulty:airDifficulty(),waveHeight:env.waveHeight,wind:env.speed});
  const ang=A.angles(s.q);
  state.time=(state.time||0)+dt;s.time=state.time;
@@ -229,6 +230,21 @@ function fixed(state,env,dt,game){
  state.x=s.x;state.y=s.y;state.theta=ang.theta;state.vx=0;state.vy=0;state.omega=0;state.airborne=true;
  for(const e of new Set(s.events.splice(0))){const now=performance.now();if(mode.said?.[e]>now-4000)continue;(mode.said??={})[e]=now;
   if(e==='havari')message('Havari: '+s.crashed+'. Tryk R for at starte igen.');if(e==='loft')message('Højdegrænse: 1.200 m.');if(e==='kant')message('Kortets kant.');if(e==='vandvarsel')message('Vand under dig: Libel kan ikke lande på vandet. Hold S for at sætte mederne i alligevel.');}
+}
+
+// The pictures come at the screen's own pace, the physics sixty times a second.
+// She is drawn between her last two steps, as the boats are (interpolate in
+// index.html); drawn at the latest step she stood still in some pictures and
+// jumped in others.
+function poseOf(s){return {x:s.x,y:s.y,z:s.z,q:[...s.q],time:s.time,rotorAngle:s.rotorAngle,tailAngle:s.tailAngle,propAngle:s.propAngle,tilt:s.tilt&&[...s.tilt]};}
+function between(s,was,time){
+ if(!was||!Number.isFinite(time)||!(s.time>was.time)||Math.hypot(s.x-was.x,s.y-was.y,s.z-was.z)>20)return s;
+ const a=Math.max(0,Math.min(1,1-(s.time-time)/(s.time-was.time)));if(a===1)return s;
+ const mix=(p,n)=>p+(n-p)*a,turned=(p,n)=>p+Math.atan2(Math.sin(n-p),Math.cos(n-p))*a,v={...s,x:mix(was.x,s.x),y:mix(was.y,s.y),z:mix(was.z,s.z),time:mix(was.time,s.time)};
+ const sign=was.q.reduce((sum,q,i)=>sum+q*s.q[i],0)<0?-1:1,q=s.q.map((n,i)=>mix(was.q[i]*sign,n)),len=Math.hypot(...q)||1;v.q=q.map(n=>n/len);
+ for(const k of ['rotorAngle','tailAngle','propAngle'])if(s[k]!=null&&was[k]!=null)v[k]=turned(was[k],s[k]);
+ if(s.tilt&&was.tilt)v.tilt=s.tilt.map((n,i)=>mix(was.tilt[i],n));
+ return v;
 }
 
 // A rotor tells the shared water and wind where it blows (rotor-wash.js), so
@@ -243,23 +259,24 @@ function wash(craft,s,world,ang){
 
 // Cameras: behind and above, from the cockpit, and from the side.
 const CAMERAS=[{name:'Bagfra',back:14,up:4.5},{name:'Cockpit',cockpit:true},{name:'Fra siden',side:16,up:2},{name:'Langt bagfra',back:40,up:12}];
-function draw(scene,env,dt){
+function draw(scene,env,dt,time){
  const s=mode.s,craft=CRAFT[mode.id],T=scene.T;mode.scene=scene;
+ const v=between(s,mode.prev,time);
  if(!mode.model){mode.model=craft.build(scene);scene.scene.add(mode.model.group);}
  scene.boatRoot.visible=false;
  // The hidden boat must not cut her hull's shape out of the water under the craft.
  const bounds=scene.waterUniforms?.hullBounds?.value;if(bounds){if(!mode.bounds)mode.bounds=bounds.clone();bounds.set(1e6,-1e6,0,-1e6);}
- const ang=A.angles(s.q),g=mode.model.group;
+ const ang=A.angles(v.q),g=mode.model.group;
  // The map of what stands about her, for the blades (solid above).
  if(global.TackCameraClear&&mode.id==='libel'){mode.clear??=new global.TackCameraClear();mode.clear.learn(scene,g.position.x,g.position.z,dt);}
  // World x east, y north, z up; three.js has y up and z south.
- g.position.set(s.x,s.z,-s.y);
- g.quaternion.set(s.q[1],s.q[3],-s.q[2],s.q[0]);
- craft.update(mode.model,s,dt,mode);
+ g.position.set(v.x,v.z,-v.y);
+ g.quaternion.set(v.q[1],v.q[3],-v.q[2],v.q[0]);
+ craft.update(mode.model,v,dt,mode);
  // The camera.
  const cam=CAMERAS[mode.camera];mode.cockpit=!!cam.cockpit;const pos=g.position,f=new T.Vector3(Math.cos(ang.theta),0,-Math.sin(ang.theta)),c=scene.camera;
- if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(s,eye),ahead=A.pointWorld(s,[eye[0]+10,eye[1],eye[2]-(craft.look??.4)]);
-  c.position.set(p[0],p[2],-p[1]);c.up.set(...(()=>{const u=A.angles(s.q).up;return [u[0],u[2],-u[1]];})());c.lookAt(ahead[0],ahead[2],-ahead[1]);c.fov=70;}
+ if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(v,eye),ahead=A.pointWorld(v,[eye[0]+10,eye[1],eye[2]-(craft.look??.4)]);
+  c.position.set(p[0],p[2],-p[1]);c.up.set(...(()=>{const u=ang.up;return [u[0],u[2],-u[1]];})());c.lookAt(ahead[0],ahead[2],-ahead[1]);c.fov=70;}
  else{
   let want;if(cam.side){const l=new T.Vector3(-f.z,0,f.x);want=pos.clone().addScaledVector(l,-cam.side).add(new T.Vector3(0,cam.up,0));}
   else want=pos.clone().addScaledVector(f,-cam.back).add(new T.Vector3(0,cam.up,0));
