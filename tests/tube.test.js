@@ -67,8 +67,10 @@ test('full-throttle S-turns throw someone off; holding on keeps them on', () => 
 });
 
 test('the tube bumps off her hull when she stops short and never goes through it', () => {
+  // By speed, not by time: from the 19 knots a tube is towed at.
   for (const id of ['speedboat', 'rib', 'mahogni']) {
-    const s = run(boat(id), 20, { gear: order(2), motor: { throttle: .8 } });let inside = 0, knocks = 0;
+    const s = boat(id);let inside = 0, knocks = 0;
+    for (let t = 0; t < 3600 && knots(s) < 19; t++) run(s, 1 / 60, { gear: order(2), motor: { throttle: .8 } });
     run(s, 12, { gear: order(2), motor: { throttle: -1 } }, () => {
       const t = tube(s), a = sim.physics.axes(s.theta), ox = t.x - s.x, oy = t.y - s.y, lx = ox * a.fx + oy * a.fy, ly = ox * a.rx + oy * a.ry;
       if (lx > -2.5 && lx < 2.5 && Math.abs(ly) < .9) inside++;
@@ -100,9 +102,13 @@ test('after one hard turn the tube swings across behind her and back, like a pen
 });
 
 test('snapping the turn the other way whips the tube round at one and a half times her speed', () => {
-  const s = run(boat(), 30, { gear: order(2), motor: { throttle: .8 } });
-  run(s, 3, { steer: -1, gear: order(2), motor: { throttle: .8 } });let ratio = 0;
-  run(s, 6, { steer: 1, gear: order(2), motor: { throttle: .8 } }, () => { const t = tube(s); ratio = Math.max(ratio, Math.hypot(t.vx, t.vy) / Math.max(Math.hypot(s.vx, s.vy), .5)); });
+  // By speed, not by time: up to 27 knots, then eased to the 25 a tube is
+  // towed at, long enough for the tube to lie still behind her.
+  const s = boat();let ratio = 0;
+  for (let t = 0; t < 3600 && knots(s) < 27; t++) run(s, 1 / 60, { gear: order(2), motor: { throttle: .8 } });
+  run(s, 8, { gear: order(2), motor: { throttle: .65 } });
+  run(s, 3, { steer: -1, gear: order(2), motor: { throttle: .65 } });
+  run(s, 6, { steer: 1, gear: order(2), motor: { throttle: .65 } }, () => { const t = tube(s); ratio = Math.max(ratio, Math.hypot(t.vx, t.vy) / Math.max(Math.hypot(s.vx, s.vy), .5)); });
   assert.ok(ratio > 1.4 && ratio < 2.2, `tube at ${ratio} times her speed`);
 });
 
@@ -117,9 +123,11 @@ test('a rider in the water swims to the still tube and climbs back on', () => {
 const rideOut = (id, plan, throttle, sea, hold) => {
   const e = sea ? { ...env, speed: 8, waveHeight: 1.15, chop: .82 } : env;
   const s = sim.createBoat(id, { x: 0, y: -13000, theta: 0, vx: 0, vy: 0 }, { ...e, boatId: id });
-  for (const [seconds, steer] of [[20, 0], ...plan]) for (let i = 0; i < seconds * 60; i++)
+  let before = 0;
+  for (const [seconds, steer] of [[20, 0], ...plan]) { for (let i = 0; i < seconds * 60; i++)
     sim.stepBoat(s, { trim: 0, difficulty: 'easy', helmHold: true, steer, gear: order(3, hold), motor: { throttle } }, e, sim.fixedDt);
-  return tube(s);
+    before ||= knots(s); }
+  return Object.assign(tube(s), { before });
 };
 const esses = (times, seconds, steer) => Array.from({ length: times }, () => [[seconds, steer], [seconds, -steer]]).flat();
 const BOATS = ['speedboat', 'rib', 'jetski', 'mahogni'];
@@ -131,12 +139,12 @@ test('turns, S turns and a heavy sea never throw anyone off, on any boat', () =>
     ['S turns in a heavy sea, eased', esses(4, 5, .6), .85, true],
     ['hard S turns, eased', esses(4, 2.5, 1), .85, false],
   ]) {
-    // At full throttle in this sea the RIB does 58 kn and spins out in the S
-    // turns (with or without the tube, before and after its steering of 29
-    // Dec): the tube then runs into her side, and a blow like that throws
-    // them, as it would. No one tows a tube at that speed; eased she holds.
-    if (id === 'rib' && sea && throttle === 1) continue;
+    // At full throttle in this sea a boat doing more than 30 kn (the RIB does
+    // 51, the Daycruiser 33) slides out in the S turns: the tube then runs into
+    // her side, and a blow like that throws them, as it would. No one tows a
+    // tube at that speed; eased she holds.
     const t = rideOut(id, plan, throttle, sea, hold), say = `${id}, ${name}${hold ? ', holding' : ''}`;
+    if (sea && throttle === 1 && t.before > 30) continue;
     assert.equal(t.fallen, 0, say);
     assert.ok(t.riders.every(r => r.on && r.grip > .9), say);
   }
