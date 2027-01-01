@@ -16,13 +16,13 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | --- | --- |
 | Vand, hækbølge | `hull-water.js`, `fast-water.js`, `foam-map.js`, `v-wake.js`, `simulation/boat-water.js`, `simulation/wakes.js`, `simulation/prop-wash.js` |
 | Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
+| Nat: lanterner, fyr, sømærker, kajlamper | `night-lights.js` (`lanterns` følger bådens `length`, `deckY`, `mastTop`, `kind`, `sailboard`, `oars`; nye både lyser af sig selv), fyrenes karakter i `night-lights-data.js` (`scripts/extract-night-lights.cjs`, OpenStreetMap). Vejret `night` 0–1 er fælles for alle |
 | Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
 | Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
 | Kapsejladsregler (vigepligt, zone, start, straf) | `race-rules.js`, beskrevet i `docs/KAPSEJLADSREGLER.md` |
 | Former til både | `craft-kit.js` (bløde kasser, loft, bøjede rør, `sweep`: bjælke der bliver smallere langs en kurve) |
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
-| Nat: lanterner, fyr, sømærker, kajlamper | `night-lights.js` (`lanterns` følger bådens `length`, `deckY`, `mastTop`, `kind`, `sailboard`, `oars`; nye både lyser af sig selv), fyrenes karakter i `night-lights-data.js` (`scripts/extract-night-lights.cjs`, OpenStreetMap). Vejret `night` 0–1 er fælles for alle |
 
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
