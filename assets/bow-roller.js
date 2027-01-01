@@ -37,6 +37,24 @@ function roll(thrown,gap,pace){
   });
 }
 
+/* How clearly a sailing hull shows that she is going fast, from 0 to 1. She
+   raises a white wave when she nears the speed of the waves as long as her
+   waterline, and any hull does at seven or eight knots. Only her speed and her
+   waterline decide, so a new boat has it from the start. */
+function drive(way,model){
+  const froude=way/Math.sqrt(G*(model.referenceWaterline??model.length*.91));
+  return smooth(2.6,3.9,way)*Math.max(smooth(.28,.50,froude),.6*smooth(3,5,way));
+}
+/* The wave at the stem, `back` metres aft of where the water first meets her:
+   how high it stands, how white it is and how far out from the side it lies.
+   It is up at once, runs aft at a slant and sinks again. */
+function stemWave(back,strength,model){
+  if(!(strength>0)||back<-.15)return {rise:0,white:0,out:0};
+  const line=model.referenceWaterline??model.length*.91,beam=model.hullBeam??model.beam;
+  const reach=.20*line,height=Math.min(.125,.085*Math.sqrt(beam))*strength,aft=Math.max(0,back);
+  return {rise:height*(.6+.4*smooth(0,.35,aft))*Math.exp(-aft/reach),white:Math.min(1,1.25*strength)*Math.exp(-((aft/(1.9*reach))**2)),out:.06+.20*Math.min(aft,2*reach)};
+}
+
 class BowRoller{
   constructor(scene){
     this.scene=scene;this.state=new Map();
@@ -44,6 +62,7 @@ class BowRoller{
       g.setAttribute(name,new T.BufferAttribute(new Float32Array(n*size),size).setUsage(T.DynamicDrawUsage));
     attribute('position',3);attribute('water',4);attribute('lean',3);
     g.setIndex(new T.BufferAttribute(new Uint16Array(rows*ACROSS*6),1).setUsage(T.DynamicDrawUsage));g.setDrawRange(0,0);
+    this.entry=null;
     const foam=root.SailingFoamMap;
     this.mesh=scene.mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
       uniforms:{...scene.waterUniforms},
@@ -84,7 +103,7 @@ class BowRoller{
         }`}));
     this.mesh.name='Bow roll';this.mesh.frustumCulled=false;this.mesh.renderOrder=2.5;this.mesh.visible=false;
   }
-  clear(){this.state.clear();this.fallen=[];this.fell=NaN;this.mesh.geometry.setDrawRange(0,0);this.mesh.visible=false;}
+  clear(){this.entry=null;this.state.clear();this.fallen=[];this.fell=NaN;this.mesh.geometry.setDrawRange(0,0);this.mesh.visible=false;}
   // hulls: one entry for each hull, with the water thrown on its two sides.
   update(s,hulls,gap,way){
     // Sailing hulls only. A boat under engine breaks her bow wave into the foam
@@ -99,6 +118,11 @@ class BowRoller{
     const m=this.scene.model,wings=m.wings,whole=STANDS*(wings?m.hullBeam:m.beam)/(hulls?.length>1?2:1);
     // Under a wing it is struck flat, and comes out white behind it.
     const room=i=>{const x=wings?m.hullSections[0][0]+i*gap:0;return wings&&x>wings.from-.1&&x<wings.to+.2?Math.min(whole,.4*(wings.low-wings.thick)):whole;};
+    // Where the water first meets her: the foremost station that is wet.
+    const first=m.hullSections[0][0];let front=-1;
+    for(const sides of hulls??[])for(const {lanes} of sides)for(let i=lanes.length-1;i>front;i--)if(lanes[i]){front=i;break;}
+    this.entry=front<0?null:first+front*gap;
+    const fast=drive(way,m);
     const cos=Math.cos(s.theta),sin=Math.sin(s.theta),pace=Math.max(.8,.9*way),ease=1-Math.exp(-dt/.10);
     if(on)for(const [h,sides] of hulls.slice(0,SIDES/2).entries())for(let side=0;side<2;side++){
       const {lanes,launch}=sides[side],id=h*2+side,n=lanes.length;
@@ -106,7 +130,8 @@ class BowRoller{
       let state=this.state.get(id);
       if(state?.length!==n)this.state.set(id,state=Array.from({length:n},()=>({rise:0,away:0,white:0,reach:0,down:0})));
       roll(thrown,gap,pace).forEach((to,i)=>{for(const k of ['rise','away','white','reach','down'])state[i][k]+=(to[k]-state[i][k])*ease;});
-      if(!state.some(p=>p.white>.06&&p.rise>.03))continue;
+      const stem=lanes.map((p,i)=>p?stemWave(this.entry-(first+i*gap),fast,m):{rise:0,white:0,out:0});
+      if(!state.some(p=>p.white>.06&&p.rise>.03)&&!stem.some(p=>p.rise>.03))continue;
       const ox=sin*(side*2-1),oz=cos*(side*2-1);let last=-1;
       // Where the side lifts clear, what was thrown further forward still
       // stands in the sea, straight aft of where it left her.
@@ -117,10 +142,12 @@ class BowRoller{
       for(let r=0;r<=(n-1)*2;r++){
         const i=r>>1,j=Math.min(n-1,i+(r&1)),a=place[i],b=place[j];
         if(!a||!b){last=-1;continue;}
-        const mean=k=>(state[i][k]+state[j][k])/2,tall=(room(i)+room(j))/2,rise=tall*-Math.expm1(-mean('rise')/tall),white=mean('white'),away=CLINGS*mean('away');
-        const x=(a.x+b.x)/2,y=(a.y+b.y)/2,width=.16+away+1.25*rise,crest=clamp((away*.75+.2*rise)/width,.16,.6),start=vertex;
+        const mean=k=>(state[i][k]+state[j][k])/2,tall=(room(i)+room(j))/2,thrownRise=tall*-Math.expm1(-mean('rise')/tall),away=CLINGS*mean('away');
+        // At speed the wave at her stem stands over what the spray alone gives.
+        const crestRise=(stem[i].rise+stem[j].rise)/2,rise=Math.max(thrownRise,crestRise),white=Math.max(mean('white'),(stem[i].white+stem[j].white)/2);
+        const x=(a.x+b.x)/2,y=(a.y+b.y)/2,width=.16+Math.max(away,(stem[i].out+stem[j].out)/2)+1.25*rise,crest=clamp((away*.75+.2*rise)/width,.16,.6),start=vertex;
         // Where the drops come down: most of them at the end of their flight.
-        const landed=white*mean('down');
+        const landed=mean('white')*mean('down');
         if(!(r&1)&&landed>.04)fallen.push({x,z:-y,ox,oz,reach:mean('reach'),white:landed});
         // The water lets go of the side as the crest runs out from it.
         const root=.78*Math.exp(-away/.55),along=x*cos+y*sin;
@@ -150,7 +177,7 @@ class BowRoller{
     if(quads){for(const name of ['position','water','lean'])g.attributes[name].needsUpdate=true;g.index.needsUpdate=true;}
   }
 }
-BowRoller.roll=roll;
+BowRoller.roll=roll;BowRoller.drive=drive;BowRoller.stemWave=stemWave;
 root.SailingBowRoller=BowRoller;
 if(typeof module!=='undefined'&&module.exports)module.exports=BowRoller;
 })(typeof window==='undefined'?globalThis:window);

@@ -106,6 +106,11 @@ const BIG_SHIP_CELL=1.25,FERRY_CELL=1,FERRY_SHARE=.7,FERRY_CURRENT_SECONDS=20,FE
  * (V² - |u|²)/2g. RELIEF is what is left of it because water also passes under
  * her (tunable), and STERN what her own boundary layer leaves of it aft. */
 const RELIEF=.4,STERN=.6;
+// Faster than about her hull speed that standing water cannot grow any higher:
+// the wave breaks, and she rides up over it. Without this it grew with the speed
+// squared, and stood as a dark hump free of the stem. So the flow is counted at
+// no more than her hull speed, and less of it still stands the faster she goes.
+const bulgeShare=(speed,length)=>{const froude=speed/Math.sqrt(G*length);return Math.min(1,(.4/Math.max(1e-6,froude))**2)*(1-.6*smooth(.45,.9,froude));};
 // The most the ferry sinks into her own hollow, m, and how quickly.
 const SQUAT=.35,SQUAT_SECONDS=1;
 // The race against a quay: how far off it still strikes, m, the most it stands
@@ -854,6 +859,7 @@ class BoatWater{
   was.ahead+=(ahead-was.ahead)*ease;was.aside+=(aside-was.aside)*ease;
   const speed=Math.max(Math.hypot(was.ahead,was.aside),Math.hypot(before.ahead,before.aside));
   if(speed<.15)return;
+  const standsNow=bulgeShare(Math.hypot(was.ahead,was.aside),length),stoodBefore=bulgeShare(Math.hypot(before.ahead,before.aside),length);
   const n=this.size,d=this.cell,a=length/2,b=beam/2,R=a+b,R2=R*R/4,m=(a*a-b*b)/4,reach=length*1.4;
   const x0=Math.max(R_,Math.floor((x-reach)/d-this.i0)),y0=Math.max(R_,Math.floor((y-reach)/d-this.j0));
   const x1=Math.min(n-1-R_,Math.ceil((x+reach)/d-this.i0)),y1=Math.min(n-1-R_,Math.ceil((y+reach)/d-this.j0));
@@ -879,7 +885,7 @@ class BoatWater{
     return (V2-Math.min(flow,3*V2))/(2*G);
    };
    const fade=smooth(reach,a,away),part=RELIEF*fade*(f<-a*.5?STERN:1);
-   const now=part*height(was.ahead,was.aside),gone=part*height(before.ahead,before.aside)-now;
+   const now=part*standsNow*height(was.ahead,was.aside),gone=part*stoodBefore*height(before.ahead,before.aside)-now;
    field.lift[k]+=now;
    if(gone>1e-5||gone<-1e-5){field.eta[k]+=gone;field.old[k]+=gone;}
   }
