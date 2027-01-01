@@ -162,7 +162,9 @@
 
     const k = pair[keep], r = pair[other(keep)], ktack = keep === 'a' ? ta : tb;
     const near = closest(k, r);
-    const need = (over ? RULE.sideClear : (lengthOf(k) + lengthOf(r)) / (2 * big) + RULE.crossClear) * big;
+    // A helm that keeps clear in good time asks for more room (ctx.extra,
+    // lengths of the larger boat); the umpire asks for none.
+    const need = (over ? RULE.sideClear : (lengthOf(k) + lengthOf(r)) / (2 * big) + RULE.crossClear) * big + Math.max(0, finite(ctx.extra, 0)) * big;
     const margin = near.distance - need;
     let action = 'hold';
     if (margin < 0) action = actionFor(rule, k, r, ktack, wind, over);
