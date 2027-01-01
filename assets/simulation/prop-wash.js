@@ -19,11 +19,25 @@ const smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);};
 const WIDENS=.2,NARROW=.3536;
 const speedOf=(K,b,V)=>(Math.sqrt(V*V+4*K/(b*b))-V)/2;
 
+// The one rule for every propeller, jet and rotor: it throws water only while
+// its engine runs. Not on the trailer, not once the key is turned off, not while
+// the starter still turns her, and not at a standstill of the crankshaft,
+// however the boat drifts, coasts or where the lever stands. A boat that sails
+// without an engine in her state has none running.
+function running(s){
+  const m=s.motor||s.gear?.engine;if(!m||m.off)return false;
+  const key=m.key,I=root.TackIgnition;
+  if(key&&(key.off||I&&key.t<I.KINDS[I.kindOf(s.boatId)].crank))return false;
+  const all=m.engines||m.diesels;
+  return all?.length?!all.every(e=>e.rpm===0):m.rpm!==0;
+}
+
 // Every stream of water the machinery of a boat drives: where it starts, seen
 // from the boat, its width there, the force behind it and which way it leaves.
 // `air` is the share of it that is torn white from the start.
 function streams(s,m){
   const motor=s.motor||{},p=m.propulsion,out=[];
+  if(!running(s))return out;
   if(m.kind==='motor'&&!m.vee){
     const T=motor.thrust||0,ahead=motor.shaft>0,bend=ahead?.75*(s.rudder||0):0;
     // A pod throws its race the way it points, against its own thrust.
@@ -109,5 +123,5 @@ function pushOn(s,others,dt){
   const k=1-Math.exp(-dt/1.4);s.waterX=(s.waterX||0)+(x-(s.waterX||0))*k;s.waterY=(s.waterY||0)+(y-(s.waterY||0))*k;
   if(!x&&!y&&Math.hypot(s.waterX,s.waterY)<.002)s.waterX=s.waterY=0;
 }
-root.SailingPropWash={streams,flowFrom,pushOn,open,speedOf,WIDENS,NARROW};
+root.SailingPropWash={running,streams,flowFrom,pushOn,open,speedOf,WIDENS,NARROW};
 });

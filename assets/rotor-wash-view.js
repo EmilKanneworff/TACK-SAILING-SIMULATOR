@@ -121,7 +121,7 @@ function blow(scene,mode,s,time){
   const A=root.TackAir,world=mode.mode.world,angle=A.angles(s.q),hub=A.pointWorld(s,p.at);
   const g=world.ground?.(hub[0],hub[1]),h=world.water(hub[0],hub[1],time);
   scene.jetId='prop:'+s.card.id;
-  W.prop(scene.jetId,{x:hub[0],y:hub[1],agl:hub[2]-h,thrust:s.thrust,radius:p.radius,speed:Math.hypot(s.vx,s.vy),heading:angle.theta,pitch:angle.pitch,time,water:g==null||g<h});
+  W.prop(scene.jetId,{x:hub[0],y:hub[1],agl:hub[2]-h,thrust:s.engineOn&&s.rpm>720?s.thrust:0,radius:p.radius,speed:Math.hypot(s.vx,s.vy),heading:angle.theta,pitch:angle.pitch,time,water:g==null||g<h});
   return W.jet(time);
 }
 

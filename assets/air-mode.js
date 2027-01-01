@@ -235,7 +235,7 @@ function fixed(state,env,dt,game){
 // boats rock, sails and flags feel it and the water shows it.
 function wash(craft,s,world,ang){
  const R=global.TackRotorWash,c=craft.physics.CARD;if(!R||!c.rotor)return;
- if(s.crashed||!(s.rotorSpeed>0)){R.clear(mode.id);return;}
+ if(s.crashed||!s.engineOn||!(s.rotorSpeed>0)){R.clear(mode.id);return;}
  const hub=A.pointWorld(s,c.rotor.hub),g=world.ground?.(hub[0],hub[1]),w=world.water(hub[0],hub[1],s.time),water=g==null||g<w;
  R.set(mode.id,{x:hub[0],y:hub[1],agl:hub[2]-(water?w:g),thrust:s.thrust||0,collective:s.collective||0,mass:c.mass,speed:Math.hypot(s.vx,s.vy),
   heading:Math.atan2(s.vy,s.vx),radius:c.rotor.radius,time:s.time,water});
