@@ -6865,6 +6865,8 @@ global.SailingScene=SailingScene;
 <script src="assets/live-protocol.js"></script>
 <script src="assets/fleet.js"></script>
 <script src="assets/rival-helm.js"></script>
+<script src="assets/race-rules.js"></script>
+<script src="assets/give-way.js"></script>
 <script src="assets/rivals.js"></script>
 <script src="assets/rival-view.js"></script>
 <script src="assets/direct-link.js"></script>
@@ -8638,7 +8640,7 @@ function frame(now){
     world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);
     // The old level is drawn until the next one's programs are built.
     const level=globalThis.TackShaderAhead.level(world,effectiveQuality);world.setGraphicsProfile(level);world.setCpuDetail(cpuDetail);
-    globalThis.FriVindLobby?.render(renderDt);globalThis.TackRivalView?.render(renderDt);
+    globalThis.FriVindLobby?.render(renderDt);globalThis.TackRivalView?.render(renderDt);globalThis.TackGiveWay?.update(world,render,weather,{course});
     launch.draw(world,render);(world.afoot=walker).frame(world,render,renderDt,active);
     if(debug||showShapes||shapesOn)TackContactView.update(world,[render,...(fleet?.mapBoats()||[]),...(globalThis.TackRivalView?.fleet?.mapBoats()||[])],shapesOn=debug||showShapes);
     if(loading)globalThis.TackLoader.before(world);
