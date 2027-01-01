@@ -8446,6 +8446,7 @@ function fixedStep(stepNowMs=performance.now()){
     globalThis.TackCrashLog?.record('contained',e,{part:'fysik'});restoreLastGood('Fejl i fysikken: '+(e?.message||e));return;
   }
   if(!keepIfWhole())return;
+  globalThis.TackDamageView?.fixed(state,Sim.fixedDt);
   if(live?.fleet?.inWorld)live.fleet.remember(state);
   if(isFerry())bridge.notices(state);
   launch.notices();

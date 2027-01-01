@@ -24,7 +24,7 @@ let run=null,lastTime=performance.now();
 // ---- One wreck at a time -----------------------------------------------------
 function begin(scene,key,card,air){
  end();const T=scene.T;
- run={scene,key,card,air,d:D().create(card),parts:[],puffs:[],people:[],group:new T.Group(),n:0,prev:null,hole:null,camera:null,hidden:[],kept:[],bent:[],rig:null,fireAt:null,burst:0,world:null};
+ run={scene,key,card,air,d:D().create(card),parts:[],puffs:[],people:[],group:new T.Group(),n:0,prev:null,hole:null,camera:null,hidden:[],kept:[],bent:[],rig:null,fireAt:null,burst:0,world:null,shown:[]};
  scene.scene.add(run.group);
  warm(scene);
 }
@@ -354,7 +354,13 @@ function boatBlow(s,speedBefore){
  r.bed=bed;
  if(!blow)return;
  const stage=dmg.stageFor(r.d.cls,{...blow,mass});
- if(dmg.hit(r.d,stage,{target:blow.target,x:blow.x,side:blow.side||1,nx:blow.nx,ny:blow.ny,speed:blow.speed}))boatStage(s,stage);
+ if(dmg.hit(r.d,stage,{target:blow.target,x:blow.x,side:blow.side||1,nx:blow.nx,ny:blow.ny,speed:blow.speed})){shove(s,stage);r.shown.push(stage);}
+}
+// What the blow does to the boat herself. It is done in the game's fixed step
+// (fixed below), so she moves the same at any number of frames a second.
+function shove(state,stage){
+ const d=run.d;
+ if(d.cls==='inflatable'&&stage===1){const v=Math.min(4,(d.speed||2)*.6);state.vx+=(d.nx||0)*v;state.vy+=(d.ny||0)*v;}
 }
 // Where the blow landed on her. The hull is found with rays from outside, so
 // that the hole lies on her own skin whatever shape she has.
@@ -428,7 +434,7 @@ function boatStage(s,stage){
  SOUND[stage]();r.camera={t:0,seconds:CAMERA_SECONDS[stage],stage,bearing:s.theta-d.side*1.35};
  say(NAMES[stage]+': '+(WORDS[cls]?.[stage]||'')+'. Tryk R for at starte forfra.');
  if(stage>=D().CLASSES[cls].jumpAt)jump([s.x,s.y,p[2]+.3],out,cls==='jetski'?1:cls==='big'?4:2,d.speed||0,r.way??s.theta,d.side||1);
- if(cls==='inflatable'&&stage===1){const v=Math.min(4,(d.speed||2)*.6),real=global.SAILING_GAME?.state;if(real){real.vx+=(d.nx||0)*v;real.vy+=(d.ny||0)*v;}splash(p,10,3);return;}
+ if(cls==='inflatable'&&stage===1){splash(p,10,3);return;}
  if(cls==='jetski'&&stage===1){splash(p,10,3);return;}
  if(stage===1){if(cls!=='big')makeScratches(at.local,d.side);burst('chip',cls==='big'?40:26,p,3,1);burst('spark',8,p,3,1);return;}
  splash(p,cls==='big'?20:8,cls==='big'?5:3);burst('chip',50,p,5,1.2);
@@ -467,16 +473,13 @@ function wetSlap(scene,s,world,L){
 const PEOPLE=['guests','ferry-passengers'];
 function boatFrame(scene,s,state,env,dt,world){
  const r=run,d=r.d,dmg=D();
- boatBlow(state,r.prev??0);r.prev=Math.hypot(state.vx,state.vy);
- // Which way she was going, for those thrown from her at the next blow.
- if(r.prev>1)r.way=Math.atan2(state.vy,state.vx);
+ // The blows were taken in the fixed step; here they are only drawn.
+ while(r.shown.length)boatStage(s,r.shown.shift());
  dmg.step(d,dt);
  if(!d.stage)return;
  const L=r.card.length||6,beam=r.card.beam||2,deck=r.card.deckY||.5;
  if(d.stage>=dmg.CLASSES[d.cls].jumpAt){
-  // The engine is dead and the way goes off her; nobody is left aboard.
-  const e=state.gear?.engine;if(e){e.order=0;e.shaft=0;e.rpm=0;}
-  const k=Math.exp(-dt*.9);state.vx*=k;state.vy*=k;
+  // Nobody is left aboard (the engine and her way: see fixed).
   for(const o of [scene.sailor,...(scene.racingCrew||[]).map(c=>c.person?.group)])if(o){if(o.visible)r.hidden.push(o);o.visible=false;}
   // Guests and passengers leave her too, whatever craft she is. Their own code
   // shows them each frame, so they are hidden again every frame (kept).
@@ -617,11 +620,26 @@ function frame(scene,s,env){
  movePeople(dt,world,s.time);drawPuffs(dt,wind);
  follow(scene,air?air.model.group.position.clone():scene.boatRoot.position.clone().setY(Math.max(0,scene.boatRoot.position.y)),card.length||8,dt,world);
 }
+// ---- One call a fixed step ---------------------------------------------------
+// Everything that changes the boat herself: the blow is read from the contact
+// the step wrote, and when she is out of the game her engine dies and her way
+// goes off her, by the step's own time, not by the frames drawn.
+function fixed(state,dt){
+ const r=run,dmg=D();
+ if(!r||r.air||r.key!==state||!dmg?.enabled()||global.FriVindLobby?.fleet?.inWorld)return;
+ boatBlow(state,r.prev??0);r.prev=Math.hypot(state.vx,state.vy);
+ // Which way she was going, for those thrown from her at the next blow.
+ if(r.prev>1)r.way=Math.atan2(state.vy,state.vx);
+ if(r.d.stage>=dmg.CLASSES[r.d.cls].jumpAt){
+  const e=state.gear?.engine;if(e){e.order=0;e.shaft=0;e.rpm=0;}
+  const k=Math.exp(-dt*.9);state.vx*=k;state.vy*=k;
+ }
+}
 // For tests and videos: a blow of the given stage where she lies now.
 function force(stage,info={}){
  const r=run,s=global.SAILING_GAME?.state;if(!r||r.air)return false;
  const t=s.theta;if(!D().hit(r.d,stage,{target:'quay',x:(r.card.length||6)*.3,side:1,nx:-Math.cos(t),ny:-Math.sin(t),speed:D().CLASSES[r.d.cls].at[stage-1],...info}))return false;
- boatStage(s,stage);return true;
+shove(s,stage);boatStage(s,stage);return true;
 }
 
 // R puts a damaged boat back as new (a flying craft has its own R).
@@ -643,5 +661,5 @@ function setting(){
 }
 if(global.document)document.readyState==='loading'?document.addEventListener('DOMContentLoaded',setting):setting();
 
-global.TackDamageView={frame,end,force,get run(){return run;}};
+global.TackDamageView={frame,fixed,end,force,get run(){return run;}};
 })(globalThis);
