@@ -9,7 +9,7 @@
 .drill-bar #drillTake,.drill-bar #drillRetry,.drill-winds button[aria-pressed="true"]{background:#92eddb;border-color:#92eddb;color:#0a2128;font-weight:600}
 .drill-bar button:disabled{opacity:.45;cursor:default}
 .drill-card[hidden],.drill-card.covered,.drill-bar [hidden]{display:none}
-.drill-stars{margin:4px 0 12px;font-size:46px;line-height:1.1;letter-spacing:8px;color:#ffd166}
+.drill-modal .drill-stars{margin:4px 0 12px;font-size:46px;line-height:1.1;letter-spacing:8px;color:#ffd166}
 #drillList{display:grid;gap:9px;margin:14px 0}
 #drillList button{display:grid;grid-template-columns:1fr auto;gap:2px 14px;text-align:left;padding:11px 14px;border-radius:11px;border:1px solid #ffffff2e;background:#12323c;color:#eaf4f6;font:inherit;cursor:pointer}
 #drillList b{font-size:14px}#drillList small{grid-column:1;font-size:11px;opacity:.75}
