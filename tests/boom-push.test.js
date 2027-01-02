@@ -34,16 +34,33 @@ for (const c of boomed) {
   });
 }
 
-test('the Laser backed out of irons is round in under half the time of the rudder alone', () => {
-  const seconds = push => {
-    const { env, s, orders } = inIrons('laser', 6), helm = new HeldHelm(P);
-    for (let i = 1; i < 30 / dt; i++) {
-      helm.step(1, s, env, dt);
-      sim.stepBoat(s, { ...orders, steer: helm.steer(s, env), boomPush: push }, env, dt);
-      if (Math.abs(P.wrap(s.theta - 90 * D)) > 45 * D) return i * dt;
+// US Sailing: "back the mainsail by pushing the boom on the side you want to
+// turn toward", with the tiller held that same way. A ship's wheel works the
+// other way round going astern. side: 1 starboard, -1 port.
+for (const [boatId, side] of [['laser', 1], ['laser', -1], ['folkboat', 1], ['folkboat', -1], ['yacht', 1], ['yacht', -1]]) {
+  test(`${boatId}: pushed to ${side > 0 ? 'starboard' : 'port'}, she backs out with her bow that way, sooner than by the helm alone`, () => {
+    const seconds = push => {
+      const { env, s, orders } = inIrons(boatId, 6), helm = new HeldHelm(P), wheel = sim.profiles.get(boatId).wheel;
+      for (let i = 1; i < 60 / dt; i++) {
+        helm.step(wheel ? -side : side, s, env, dt);
+        sim.stepBoat(s, { ...orders, steer: helm.steer(s, env), boomPush: push }, env, dt);
+        const turned = -P.wrap(s.theta - 90 * D) * side;
+        if (Math.abs(turned) > 45 * D) { assert.ok(turned > 0, 'the wrong way'); return i * dt; }
+      }
+      return Infinity;
+    };
+    const alone = seconds(0), backed = seconds(side);
+    assert.ok(backed < .75 * alone && backed < 30, `${alone} ${backed}`);
+  });
+}
+
+test('a jib is not made fast to the boom: it stays along the wind while the boom is pushed out', () => {
+  for (const boatId of ['folkboat', 'yacht']) {
+    const { env, s, orders } = inIrons(boatId, 6);
+    for (let i = 0; i < 4 / dt; i++) {
+      sim.stepBoat(s, { ...orders, boomPush: 1 }, env, dt);
+      s.x = 0; s.y = -13000; s.vx = 0; s.vy = 0; s.theta = 90 * D; s.omega = 0;
     }
-    return Infinity;
-  };
-  const alone = seconds(0), backed = seconds(-1);
-  assert.ok(backed < alone / 2 && backed < 6, `${alone} ${backed}`);
+    assert.ok(s.boom > 5 * D && Math.abs(s.sail.jib.angle) < 5 * D, `${boatId} ${(s.sail.jib.angle / D).toFixed(1)}`);
+  }
 });

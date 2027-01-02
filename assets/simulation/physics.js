@@ -2300,7 +2300,10 @@ function aero(s,inputEnv,overrideWind){
   const coupled=coupledJib(s.boom,1-smooth(.02,.22,s.sheet),reach);
   const windSide=reach<150*DEG&&reach>5*DEG?-Math.sign(wind.awa):Math.sign(s.boom||-1);
   const limit=(76-69*jibSheet)*DEG;
-  const own=cruiser?.jibSheet==null?coupled:windSide*Math.min(limit,reach);
+  // A jib is not made fast to the boom. While the sailor's hand holds the boom
+  // out, it is left on its own sheet and lies along the wind.
+  const trimmed=cruiser?.jibSheet==null?coupled:windSide*Math.min(limit,reach);
+  const own=s.jibFree?trimmed+(windSide*Math.min(jibHauled(s,c),reach)-trimmed)*s.jibFree:trimmed;
   const base=s.jibHeld?own+(Math.sign(s.jibHeld)*Math.max(10*DEG,jibHauled(s,c))-own)*smooth(0,1,Math.abs(s.jibHeld)):own;
   const beta=(s.gear?.hove?root.SailingGear.jibAngle(s,base):base)+sailFlutter(s.rig,.60,true)*.42;
   const tackY=c.jibTackY??c.deckY,p={x:c.jibTackX+(c.jibCPX-c.jibTackX)*jibScale,y:tackY+(c.jibCPHeight-tackY)*jibScale,z:.65*jibScale*Math.sin(beta)};
@@ -3204,6 +3207,7 @@ function stepOnce(s,controls,inputEnv,dt){
  if(c.id==='yacht'||extra||ctrl.rig?.reef||s.cruiserRig||(c.jibArea&&Number.isFinite(ctrl.rig?.jibSheet)))updateSoftRig(s,ctrl,env,h);
  if(extra)updateCruiserSail(s,ctrl,env,c,h);
  const hand=boomPushTorque(s,c,ctrl.boomPush),oldBoomRate=s.boomRate,beforeCrew=(s.crewJoints||B.crewPoseAt(s)).segments;
+ if(c.jibArea&&!c.cloth&&(hand||s.jibFree))s.jibFree=move(s.jibFree||0,ctrl.boomPush?1:0,h/.4);
  const net=c.cloth?sailCloth(s,c,{...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},h,lively,hand):null;
  let sail=net?net.sail:aero(s,env);const awa=sail.wind.awa;
  const boom=net?net.boom:updateBoom(s,c,sail,env,h,lively,hand);
