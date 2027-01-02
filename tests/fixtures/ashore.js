@@ -76,7 +76,7 @@ function findWay(wanted) {
   const boats = TackWalk.asleep(TackSleepers, town.port, SailingBoats).filter(b => !wanted || b.id === wanted), key = (i, j) => i + ',' + j;
   const toGo = (x, y) => Math.min(...boats.map(b => Math.hypot(b.x - x, b.y - y)));
   // A star, its open points in buckets of a metre.
-  const from = new Map([[key(0, 0), null]]), open = [], push = (i, j, gone) => {
+  const from = new Map([[key(0, 0), null]]), high = new Map([[key(0, 0), at.h]]), open = [], push = (i, j, gone) => {
     const f = Math.floor(gone + 1.5 * toGo(at.x + i * STEP, at.y + j * STEP));
     (open[f] ||= []).push([i, j, gone]);
     return f;
@@ -93,8 +93,10 @@ function findWay(wanted) {
     }
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const k = key(i + a, j + b);
-      if (from.has(k) || walk.stand(at.x + (i + a) * STEP, at.y + (j + b) * STEP) === null) continue;
-      from.set(k, key(i, j)); f = Math.min(f, push(i + a, j + b, gone + STEP));
+      // No higher or lower at a step than he can take (walk.js).
+      const z = from.has(k) ? null : walk.stand(at.x + (i + a) * STEP, at.y + (j + b) * STEP);
+      if (z === null || Math.abs(z - high.get(key(i, j))) > .8) continue;
+      high.set(k, z); from.set(k, key(i, j)); f = Math.min(f, push(i + a, j + b, gone + STEP));
     }
   }
   return null;
