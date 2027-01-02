@@ -38,6 +38,11 @@ De hvide arme ved planende fart og sprøjtet langs dem styres af `rails` i udsee
 Sejlbådes glatte stribe lægges af `slickAstern` i `foam-map.js` og vises i vandshaderen (`slick`), kun i svag vind og ikke på Lav.
 Vandet bag planende motorbåde (hulrum ved hækken, pukkel længere bagude jo hurtigere, to vægge i et V hvis vinkel følger farten (`RIDGE_V`), i sving en høj ydervæg; på Lav udelades de fine skumstriber) bor i `ridgeOf`/`ridgeShape` og `ridgeLook` (hvidt skum, glat stribe, grøn indervæg) i `hull-water.js`, sprøjtet i `ridgeSpray` i `fast-water.js`. Alt kommer af bredde, fart, planing og sporet; en ny motorbåd får det uden egne tal (katamaraner, foilere og motorbåde over 10 m har intet). Kun tegningen, ikke fysikken. Test: `tests/wake-ridge.test.js`.
 
+Færgerne på ruterne (`ferry-traffic.js`) har kølvand efter uret, ens i alle vinduer: `TackFerryLines.wakes` lægger
+deres vej ind i `wakes.js` (gynger spillerens båd uden for vandnettet, `BoatWater.ships`), og `drawn` giver skumsporet
+(`writeFoamRibbon`) og V-armene (`v-wake.js`). Et skib (`shipHull`, stort) får længere levende bølger (`SHIP_LIFE`).
+Ny rute eller nyt færgeskrog får alt af sig selv. Test: `tests/ferry-wake.test.js`.
+
 Andre både mærker hækbølgen af sig selv: spillerens båd i vandnettet (`boat-water.js`), både uden net (computerbåde, gæster hos værten) gennem `wakes.js`. Den, der stepper flere både, kalder `wakes.record(både, tid)` og giver `wakes` til `stepFleetBoat`.
 
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`

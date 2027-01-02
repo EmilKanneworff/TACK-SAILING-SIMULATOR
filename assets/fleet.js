@@ -438,6 +438,8 @@ class Fleet {
     if(this.built){stand();continue;}
     this.built=true;
     actor=scene.createBoatActor(s.boatId,lookOf(id));
+    // Her wake is drawn from her timetable (ferry-traffic.js).
+    actor.timetable=!!this.timetable;
     actor.nameplate=this.makeNameplate(scene,id,s.boatId);actor.hull.add(actor.nameplate);
     this.actors.set(id,actor);
    }

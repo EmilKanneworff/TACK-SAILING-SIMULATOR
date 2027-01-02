@@ -173,6 +173,28 @@ function under(line,leg,t){
 // Every line's ferry at `clock`, but for those whose boat a player sails:
 // that one is hers to sail, and two of the same ferry would meet at the quay.
 function all(clock,sailed=[]){return LINES.filter(l=>l.legs&&!sailed.includes(l.boat)).map(l=>at(l,clock)).filter(Boolean);}
+/* Her way over the last `seconds`, oldest first, on a grid of `apart` seconds
+ * of the clock so that the points stand still in the water: her pose, the
+ * clock it was (`c`) and the grid's number. Every window works out the same. */
+function history(line,clock,seconds,apart=.5){
+ const out=[];
+ for(let n=Math.ceil((clock-seconds)/apart);n*apart<=clock;n++){const p=at(line,n*apart);if(p)out.push({...p,c:n*apart,n});}
+ return out;
+}
+/* The stern waves of the ferries out on their lines, as `state` feels them at
+ * `clock` (her own time `time`), through the same arms as every boat's
+ * (wakes.js). `wakes` is kept by the caller. Null where none can reach her. */
+const WAKE_REACH=700,WAKE_ROUND=50;
+function wakes(into,clock,time,state,sailed=[],grid=48){
+ for(const line of LINES){
+  const now=!sailed.includes(line.boat)&&at(line,clock);
+  if(!now||Math.hypot(now.x-state.x,now.y-state.y)>WAKE_REACH){into.tracks.delete(line);continue;}
+  into.lay(line,history(line,clock,root.SailingWakes.SHIP_LIFE).map(p=>({x:p.x,y:p.y,t:time-(clock-p.c),vx:p.vx,vy:p.vy,boatId:p.boat})),time);
+ }
+ // Within the grid of the hulls' water round her (boat-water.js) that has the
+ // waves already.
+ return into.tracks.size?into.reader(state,{reach:WAKE_ROUND,from:.5*grid,to:.9*grid}):null;
+}
 // The next departure of each line from each of its harbours after `clock`.
 function departures(line,clock){
  const b=build(line);if(!b)return [];
@@ -183,5 +205,5 @@ function departures(line,clock){
 // The time of day the page goes by.
 const clock=()=>Date.now()/1000;
 
-root.TackFerryLines={LINES,plan,build,at,all,departures,clock,berthOf,wet,HARBOUR};
+root.TackFerryLines={LINES,plan,build,at,all,history,wakes,departures,clock,berthOf,wet,HARBOUR};
 });

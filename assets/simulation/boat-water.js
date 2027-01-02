@@ -295,6 +295,8 @@ class BoatWater{
   this.main=null;this.peers=[];this.readers=new WeakMap();
   // The surf waves the others pull now (wakes.js): too tall for the field.
   this.surfs=[];
+  // The waves of ships far off, which no grid holds (ferry-lines.js wakes).
+  this.ships=null;
   // Extra patches of pressure, such as a towed tube: {x,y,heading,length,beam,draught,u}.
   this.pads=null;
   this.reset();
@@ -1035,6 +1037,8 @@ class BoatWater{
    if(!here)continue;
    height+=here;dx+=(shape(wave,time,x+.2,-y)-here)/.2;dy+=(shape(wave,time,x,-(y+.2))-here)/.2;
   }
+  const far=this.ships?.(x,y);
+  if(far){height+=far.height;dx+=far.dx;dy+=far.dy;rise+=far.rise;}
   this.drift(x,y,own,out);
   const flowX=out[4],flowY=out[5];
   if(!height&&!dx&&!dy&&!flowX&&!flowY)return null;
@@ -1057,10 +1061,11 @@ class BoatWater{
   if(sunk){const along=clamp(((x-sunk.x)*sunk.c+(y-sunk.y)*sunk.s)/sunk.half,-1,1);height+=(1-this.selfShare)*(sunk.fore*(1+along)+sunk.aft*(1-along))/2;}
   if(this.wave)height+=this.followAt(x,y);
   for(const wave of this.surfs)height+=root.SailingWakes.surfShape(wave,this.time??0,x,-y);
+  if(this.ships)height+=this.ships.height(x,y);
   return height;
  }
  // The highest the hulls' waves stand anywhere.
- get crest(){return this.own.max+this.others.max+this.past.max+(this.wave?.height??0)+this.surfs.reduce((sum,w)=>sum+w.size[1]+w.size[2],0);}
+ get crest(){return this.own.max+this.others.max+this.past.max+(this.wave?.height??0)+this.surfs.reduce((sum,w)=>sum+w.size[1]+w.size[2],0)+(this.ships?.water.crest??0);}
 }
 
 /* The hulls' water for every boat: `at(x,y)` gives height h, slope sx and sy,

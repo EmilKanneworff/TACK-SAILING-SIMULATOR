@@ -20,6 +20,9 @@ const SPREAD=.333;
 const LIFE=18,APART=.15;
 // The highest the arms of all boats stand together at one place, m.
 const MOST=.6;
+// A ship's waves run much further than a boat's: seconds hers are followed, at
+// most, and how fast the wave train behind the first crest dies (a boat's: 2).
+const SHIP_LIFE=110,SHIP_TRAIN=.6;
 
 // The big wave a loaded tow boat pulls behind her: her transom and way
 // forward, and her half beam, the height at surfing speed (6 to 14 knots) and
@@ -66,7 +69,8 @@ function wave(s){
   const height=clamp(.16*size*smooth(.3,1.1,froude)*Math.min(1,Math.pow(Math.max(froude,1.6)/1.6,-.58))*rise,0,.45);
   // Never so short for its height that it would break.
   const long=clamp(.6*TAU*speed*speed/G,Math.max(3,14*height),2*m.length+4);
-  return {speed,height,long,near:(m.hullBeam??m.beam)+1};
+  const ship=root.SailingBoatCards.form(m).shipHull?smooth(1.6,2.6,size):0;
+  return {speed,height,long,near:(m.hullBeam??m.beam)+1,life:LIFE+(SHIP_LIFE-LIFE)*ship,fade:2+(SHIP_TRAIN-2)*ship};
 }
 
 class Wakes{
@@ -83,15 +87,23 @@ class Wakes{
       if(last&&(time<last.t||Math.hypot(s.x-last.x,s.y-last.y)>30+40*(time-last.t)))points.length=0;
       const before=points[points.length-1];
       if(!before||time-before.t>=APART&&Math.hypot(s.x-before.x,s.y-before.y)>=1)points.push({x:s.x,y:s.y,t:time,...wave(s)});
-      while(points.length&&time-points[0].t>LIFE)points.shift();
+      while(points.length&&time-points[0].t>(points[0].life??LIFE))points.shift();
     }
     for(const [s,track] of this.tracks)if(track.seen!==time)this.tracks.delete(s);
+  }
+  /* A whole track at once, oldest first, for a boat whose way is known (the
+   * ferries by their timetable): points {x,y,t,vx,vy,boatId}. */
+  lay(key,poses,time){
+    this.time=time;
+    this.tracks.set(key,{seen:time,surf:null,points:poses.map(p=>({x:p.x,y:p.y,t:p.t,...wave(p)}))});
   }
   /* What `state` feels of the other boats, as the physics reads the hulls'
    * water (env.hullWater), or null where no wave can touch her. Only the part
    * of each track abreast of her is kept, as a straight line. */
-  reader(state){
-    const half=root.SailPhysics.configFor(state).length*.6,now=this.time,arms=[],surfs=[];
+  reader(state,{reach=0,from=0,to=0}={}){
+    // `reach` widens the search to water that far round her; between `from` and
+    // `to` metres off a track her arms fade in (nearer, the water's grid has them).
+    const half=Math.max(reach,root.SailPhysics.configFor(state).length*.6),now=this.time,arms=[],surfs=[];
     for(const [other,track] of this.tracks){
       if(other===state)continue;
       if(track.surf){const [x,z]=track.surf.at;if(Math.hypot(state.x-x,-state.y-z)<34+half)surfs.push(track.surf);}
@@ -103,11 +115,11 @@ class Wakes{
         const r=Math.hypot(state.x-x,state.y-y),age=now-(a.t+(b.t-a.t)*share);
         // How far she is from where the arms from here have got to.
         const off=Math.abs(r-SPREAD*b.speed*age);
-        if(b.height>.005&&age<LIFE&&off<away&&off<2.5*b.long+half){away=off;best={x,y,age,span,ux,uy,b};}
+        if(b.height>.005&&age<b.life&&off<away&&off<2.5*b.long+half){away=off;best={x,y,age,span,ux,uy,b,r};}
       }
       if(!best)continue;
-      const {b}=best,len=Math.sqrt(best.span);
-      arms.push({x:best.x,y:best.y,ux:best.ux/len,uy:best.uy/len,age:best.age,speed:Math.max(.5,b.speed),height:b.height,long:b.long,near:b.near});
+      const {b}=best,len=Math.sqrt(best.span),share=to>from?smooth(from,to,best.r):1;
+      if(share>0)arms.push({x:best.x,y:best.y,ux:best.ux/len,uy:best.uy/len,age:best.age,speed:Math.max(.5,b.speed),height:share*b.height,long:b.long,near:b.near,life:b.life,fade:b.fade});
     }
     if(!arms.length&&!surfs.length)return null;
     const read=(x,y)=>{
@@ -116,11 +128,11 @@ class Wakes{
         const px=x-w.x,py=y-w.y,along=px*w.ux+py*w.uy,side=py*w.ux-px*w.uy,r=Math.abs(side);
         // Water further along her track was passed later.
         const age=w.age-along/w.speed;
-        if(age<=0||age>=LIFE)continue;
-        const out=SPREAD*w.speed,u=(r-out*age)/w.long;
-        if(u>1.6||u<-1.6)continue;
-        const top=w.height*Math.cbrt(w.near/Math.max(w.near,r))*Math.exp(-u*u*2)*smooth(0,1,age)*(1-smooth(.65*LIFE,LIFE,age));
-        const turn=TAU*u,cos=Math.cos(turn),slope=top*(-TAU*Math.sin(turn)-4*u*cos)/w.long,over=side<0?-1:1;
+        if(age<=0||age>=w.life)continue;
+        const out=SPREAD*w.speed,u=(r-out*age)/w.long,wide=w.fade<2?2.6:1.6;
+        if(u>wide||u<-wide)continue;
+        const top=w.height*Math.cbrt(w.near/Math.max(w.near,r))*Math.exp(-u*u*w.fade)*smooth(0,1,age)*(1-smooth(.65*w.life,w.life,age));
+        const turn=TAU*u,cos=Math.cos(turn),slope=top*(-TAU*Math.sin(turn)-2*w.fade*u*cos)/w.long,over=side<0?-1:1;
         height+=top*cos;dx+=-w.uy*over*slope;dy+=w.ux*over*slope;rise-=out*slope;
       }
       if(height>MOST||height<-MOST){const k=MOST/Math.abs(height);height*=k;dx*=k;dy*=k;rise*=k;}
@@ -131,10 +143,24 @@ class Wakes{
       }
       return height||dx||dy?{height,dx,dy,rise,flowX:0,flowY:0}:null;
     };
-    read.height=(x,y)=>read(x,y)?.height??0;
+    // The height alone, as read() gives it, without the slopes: asked for at
+    // many points of a hull and of the drawn sea.
+    read.height=(x,y)=>{
+      let height=0;
+      for(const w of arms){
+        const px=x-w.x,py=y-w.y,age=w.age-(px*w.ux+py*w.uy)/w.speed;
+        if(age<=0||age>=w.life)continue;
+        const r=Math.abs(py*w.ux-px*w.uy),u=(r-SPREAD*w.speed*age)/w.long,wide=w.fade<2?2.6:1.6;
+        if(u>wide||u<-wide)continue;
+        height+=w.height*Math.cbrt(w.near/Math.max(w.near,r))*Math.exp(-u*u*w.fade)*smooth(0,1,age)*(1-smooth(.65*w.life,w.life,age))*Math.cos(TAU*u);
+      }
+      height=clamp(height,-MOST,MOST);
+      for(const wave of surfs)height+=surfShape(wave,now,x,-y);
+      return height;
+    };
     read.water={crest:MOST+surfs.reduce((sum,s)=>sum+s.size[1]+s.size[2],0),streams:[]};
     return read;
   }
 }
-root.SailingWakes={Wakes,surfOf,surfShape,SPREAD,LIFE,MOST};
+root.SailingWakes={Wakes,surfOf,surfShape,SPREAD,LIFE,SHIP_LIFE,MOST};
 });
