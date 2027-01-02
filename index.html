@@ -7347,38 +7347,57 @@ function lessonGame(){
       :globalThis.TackAirMode?.active||!globalThis.TackTellTales.sailing(P.configFor(state))?'Lektionen er for sejlbåde. Vælg en sejlbåd under Vælg båd.':'',
     // Open water and a steady wind across the boat. Only in memory: the
     // player's own weather is what is saved, and it comes back afterwards.
-    sail:sea=>{
+    sail(sea){
       drills?.stop();
       if(!started)startView('free');
-      lessonHold={helmHold:env.helmHold};
-      Object.assign(env,{speed:sea.speed,direction:sea.direction,gusts:0,waveHeight:0,chop:0,current:0,shelter:false,helmHold:true});
+      lessonHold??={helmHold:env.helmHold,difficulty:env.difficulty};
+      Object.assign(env,{speed:sea.speed,direction:sea.direction,gusts:sea.gusts||0,waveHeight:0,chop:0,current:0,shelter:false,helmHold:true});
+      // Where the lesson is not about her weight, the crew moves over by
+      // itself, as on Let, and she is not capsized by a tack, unless the
+      // player chose to take it on Svær.
+      if(sea.balanced)env.difficulty=lessons?.level==='hard'?'hard':'easy';
       const theta=(90-sea.direction-sea.angle)*P.DEG,spot=R.safeLocation(sea,B.get(env.boatId),theta);
       // A fresh boat at that spot, not at a quay or on a trailer.
       reset('free',null,{x:spot.x,y:spot.y,theta});
       const initial={x:spot.x,y:spot.y,theta,vx:2*Math.cos(theta),vy:2*Math.sin(theta),sheet:.5};
       initial.crewSide=P.windwardCrewSide(P.windForState({...initial,time:0},env))||-1;
-      state=Sim.createBoat(env.boatId,initial,env);
-      state.windClimate={speed:sea.speed,direction:sea.direction,gusts:0};
+      // Where a step asks for way on at once, the sail is set to the wind.
+      const start=sea.trimmed?trimAtLaunch(initial,B.get(env.boatId),{...P.windAt(spot.x,spot.y,0,{...env,gusts:0}),speed:sea.speed}):initial;
+      state=Sim.createBoat(env.boatId,start,env);
+      state.windClimate={speed:sea.speed,direction:sea.direction,gusts:sea.gusts||0};
       bridge?.reset(state);heldHelm.centre();
       sheetTarget=state.sheet;previous=snapshot(state);acc=0;track=[];lastTrack=-1;
       if(world){world.lastTime=-1;world.cameraReady=false;}
       $('sheetControl').value=String(Math.round(P.trimFromSheet(state.sheet,state)*100));
       syncSettings();updateUI();$('sea').focus({preventScroll:true});
     },
+    // A practice boat on the course the step gives, set to meet her.
+    meet(sea,spec){
+      this.sail({...sea,angle:spec.angle});
+      globalThis.TackRivalView.meet({scene:()=>world,env:()=>liveEnv(),state:()=>state,lee:sails=>{env.lee=sails;},limit:()=>personal.fpsLimit},
+        {theta:(90-sea.direction-spec.other)*P.DEG,pace:spec.pace});
+    },
+    // Let or Svær for this lesson only: the player's own comes back after.
+    level:value=>{if(!lessonHold)return;env.difficulty=value;crewRequest=null;syncSettings();updateUI();},
     calm:()=>{
+      globalThis.TackRivalView?.part();
       if(!lessonHold)return;
       Object.assign(env,localWeather,lessonHold);lessonHold=null;
       if(state?.windClimate)state.windClimate={speed:env.speed,direction:env.direction,gusts:env.gusts};
       syncWeatherFields();updateWeatherWind();syncSettings();
     },
-    // On Let a sailboard's sailor never hauls past his best angle.
-    can:what=>what!=='overhaul'||!(P.configFor(state).sailboard&&env.difficulty==='easy'),
+    // On Let a sailboard's sailor never hauls past his best angle. A square
+    // sail cannot be put through the wind.
+    can:what=>what==='tack'?!P.configFor(state).squareSail:what!=='overhaul'||!(P.configFor(state).sailboard&&env.difficulty==='easy'),
     away:()=>!started||!!globalThis.TackAirMode?.active||!!globalThis.FriVindLobby?.fleet?.session,
     covered:()=>gamePanels.some(id=>!$(id).hidden),
     facts:()=>({tells:!!tellView?.open,
       // A sailboard has no word at the sheet: her close-up's own is taken.
       word:helmView?.heard(state)??(tellView?.open?globalThis.TackTellTales.say(helmView?.seen,'main'):null),
       
+      speed:Math.hypot(state.vx,state.vy)*1.943844,twa:(P.windForState(state,liveEnv()).twa??0)/P.DEG,windward:P.windwardCrewSide(P.windForState(state,liveEnv()))||0,
+      puff:(w=>w.gust>.3&&w.tws>w.meanSpeed*1.1)(P.windForState(state,liveEnv())),
+      meet:globalThis.TackRivalView?.met,
       // A sailboard's boom is on the lever of her own controls, not the sheet.
       trim:P.configFor(state).sailboard?bridge.order.throttle:$('sheetControl').value/100,heading:state.theta,time:state.time})
   };
