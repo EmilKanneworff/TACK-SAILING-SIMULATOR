@@ -308,8 +308,7 @@
      * seconds her own course is run against the others; keep: the share of her
      * length kept clear of a boat she must keep clear of; extra: lengths more
      * than the rules' own room that she asks of herself. */
-    const GOOD = Object.assign({ far: 12, soon: 14, spare: 2, ahead: 8, keep: .6, extra: .5 },
-      typeof process !== 'undefined' && process.env?.RIVAL_B ? JSON.parse(process.env.RIVAL_B) : {});
+    const GOOD = { far: 12, soon: 14, spare: 2, ahead: 8, keep: .6, extra: .5 };
     const rooms = new Map(), doing = new Map();
     function sailByRules(s, want, origin, others, mark) {
       const me = asRuled({ ...s, id: ME, length: c.length }, origin);
@@ -482,7 +481,10 @@
           const home = open(s, origin + Math.PI / 2, 40) ? origin + Math.PI / 2 : deepest(s) ?? s.theta;
           const free = room(s, home, false, origin, others);
           order.noExtra = true; order.steer = steerTo(s, free.want);
-          if (!free.acted || free.ease) order.sheet = 0;
+          // With a boat close by she keeps way on: a boat with her sheet let go
+          // cannot steer, and drifts onto the one beside her.
+          const crowded = others.some(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 4);
+          if (!crowded && (!free.acted || free.ease)) order.sheet = 0;
           return controls(P, c, s, env, order);
         }
         if (now < course.gunAtMs / 1000) {
