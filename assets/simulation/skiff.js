@@ -41,7 +41,7 @@ const config=()=>({
  rollInertia:140,pitchInertia:265,yawInertia:300,
  // Main and self-tacking jib together 21.2 m2. The main has a wide head, so more
  // of its pressure sits high up than in the pin-headed sails of the other boats.
- sailArea:21.2,mainArea:15.0,jibArea:6.2,mastX:.50,mastTop:8.75,boomY:1.02,boomLength:2.86,sailLuff:7.55,headWidth:.36,sailStrips:[[.44,.16],[.34,.49],[.22,.81]],
+ boomPush:200,sailArea:21.2,mainArea:15.0,jibArea:6.2,mastX:.50,mastTop:8.75,boomY:1.02,boomLength:2.86,sailLuff:7.55,headWidth:.36,sailStrips:[[.44,.16],[.34,.49],[.22,.81]],
  // Her mainsail and jib are drawn as cloth, see sail-cloth.js. The physics sails her by the table.
  drawnCloth:true,oneRig:true,sailCPChord:1.10,sailCPHeight:4.05,mainCPX:-.55,mainCPHeight:4.05,jibCPX:1.30,jibCPHeight:2.95,selfTacking:true,
  jibTackX:2.38,jibTackY:.56,jibHeadX:.50,jibHeadY:7.05,jibLuff:6.75,
@@ -92,7 +92,7 @@ const config29=()=>({...config(),
  planingStrips:[[-.44,.30],[0,.40],[.44,.30]],
  hullMass:72,rigMass:13,equipmentMass:5,hullCGX:-.28,hullCGY:.14,rigCGY:2.8,equipmentCGX:-.09,crewMass:135,
  rollInertia:45,pitchInertia:160,yawInertia:180,
- sailArea:12.5,mainArea:8.8,jibArea:3.7,mastX:.45,mastTop:6.85,boomY:.92,boomLength:2.25,sailLuff:5.75,headWidth:.34,
+ boomPush:170,sailArea:12.5,mainArea:8.8,jibArea:3.7,mastX:.45,mastTop:6.85,boomY:.92,boomLength:2.25,sailLuff:5.75,headWidth:.34,
  sailCPHeight:3.15,mainCPX:-.45,mainCPHeight:3.15,jibCPX:1.15,jibCPHeight:2.35,sailCPChord:.86,
  jibTackX:2.12,jibTackY:.50,jibHeadX:.45,jibHeadY:5.40,jibLuff:5.17,
  mastDragArea:.17,boomInertia:5,boomDamping:14,
