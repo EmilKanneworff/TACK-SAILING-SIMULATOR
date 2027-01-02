@@ -93,24 +93,21 @@
       const ridge=scene.hullWater?.ridges?.find(r=>r.state===s);
       this.torn=(this.torn||0)+dt;if(!ridge||this.torn<.04)return;
       const elapsed=Math.min(.1,this.torn),V=Math.hypot(s.vx,s.vy),wind=s.wind||{vx:0,vy:0},random=()=>scene.sprayRandom();this.torn=0;
-      for(let i=1;i<5;i++){
-        const p=ridge.points[i],q=ridge.points[i+1];
-        for(let n=Math.round(700*p.height*smooth(6,16,V)*elapsed/i+random()*.6);n>0;n--){
-          const u=random(),x=mix(p.x,q.x,u),y=mix(p.y,q.y,u),h=mix(p.height,q.height,u),born=scene.spray.length;
-          scene.shedDrops(s,{x:x+(random()-.5)*p.wide,y:y+(random()-.5)*p.wide,h:scene.P.waveHeightAt(x,y,s.time,env)+h*.9,
-            vx:s.vx*.12+(random()-.5)*1.6,vy:s.vy*.12+(random()-.5)*1.6,vh:.8+random()*2.2*Math.min(1,h*2),ax:wind.vx*.12,ay:wind.vy*.12,strength:.8,drops:true,life:.25+.3*random()},1,.6,elapsed);
-          for(let k=born;k<scene.spray.length;k++){const drop=scene.spray[k];drop.size=.12+.33*random();drop.alpha=.6+.3*random();}
-        }
-      }
-      // The wall of the outer arm in a turn tears off a higher curtain, outward.
-      for(let i=1;i<7;i++){
+      // The broad hump behind her, then the crest of each wall; the outer wall in
+      // a turn throws its spray furthest.
+      const fast=smooth(6,16,V),many=scene.quality==='balanced'?.35:.7;
+      for(let i=1;i<9;i++){
         const p=ridge.points[i],q=ridge.points[i+1],len=Math.max(.1,Math.hypot(q.x-p.x,q.y-p.y)),nx=(q.y-p.y)/len,ny=-(q.x-p.x)/len;
-        for(let n=Math.round(520*p.wall*smooth(6,16,V)*elapsed*Math.sqrt(len)/2+random()*.5);n>0;n--){
-          const u=random(),offset=mix(p.offset,q.offset,u),wall=mix(p.wall,q.wall,u),out=Math.sign(offset)*(1+2*random()),
-            x=mix(p.x,q.x,u)+nx*offset,y=mix(p.y,q.y,u)+ny*offset,born=scene.spray.length;
-          scene.shedDrops(s,{x,y,h:scene.P.waveHeightAt(x,y,s.time,env)+wall*(.5+.6*random()),
-            vx:s.vx*.12+nx*out,vy:s.vy*.12+ny*out,vh:1+random()*3*Math.min(1,wall),ax:wind.vx*.12,ay:wind.vy*.12,strength:.8,drops:true,life:.3+.4*random()},1,.5,elapsed);
-          for(let k=born;k<scene.spray.length;k++){const drop=scene.spray[k];drop.size=.15+.4*random();drop.alpha=.55+.35*random();}
+        for(const side of [0,1,-1]){
+          const height=side?Math.max(0,side>0?p.port:p.star):Math.max(0,p.centre);
+          // The normal (nx,ny) of the track going aft points to port.
+          for(let n=Math.round(many*(side?420:300)*(side&&height>1.5*Math.max(0,side>0?p.star:p.port)?3:1)*height*height*fast*elapsed*Math.min(3,len)/2+random()*.5);n>0;n--){
+            const u=random(),off=side*mix(p.off,q.off,u),out=side?side*(.6+2*random()):(random()-.5)*1.6,
+              x=mix(p.x,q.x,u)+nx*(off+(random()-.5)*p.wide),y=mix(p.y,q.y,u)+ny*(off+(random()-.5)*p.wide),born=scene.spray.length;
+            scene.shedDrops(s,{x,y,h:scene.P.waveHeightAt(x,y,s.time,env)+height*(.7+.5*random()),
+              vx:s.vx*.14+nx*out,vy:s.vy*.14+ny*out,vh:.8+random()*2.4*Math.min(1,height),ax:wind.vx*.12,ay:wind.vy*.12,strength:.8,drops:true,life:.25+.35*random()},1,.55,elapsed);
+            for(let k=born;k<scene.spray.length;k++){const drop=scene.spray[k];drop.size=.12+.36*random();drop.alpha=.55+.35*random();}
+          }
         }
       }
     }
@@ -425,7 +422,10 @@
       this.path.unshift({...now,wx:s.x+(stern-.35)*a.fx,wy:s.y+(stern-.35)*a.fy,rx:a.rx,rz:-a.ry,t:s.time,V,sway,wet,drive,pull,load});
       while(this.path.length>2&&s.time-this.path.at(-1).t>KEEP)this.path.pop();
       const plane=smooth(5.5,11,V),fast=smooth(11,24,V),semi=smooth(1.6,4.8,V),t=s.time,low=this.scene.quality==='low',R=railsOf(this.look,low);
-      const quarter=stern+.25*(stem-stern),slope=V=>wakeSlope(V,m.referenceWaterline??m.length*.91),arm=(d,V)=>w(quarter)*.92+.2+d*slope(V);
+      // A motor boat whose water stands up in two walls (hull-water.js) has her
+      // white arms on them.
+      const vee=!actor.isCat&&!(m.kind==='motor'&&m.length>10)&&global.SailingHullWater?.ridge?.spread;
+      const quarter=stern+.25*(stem-stern),slope=vee||(V=>wakeSlope(V,m.referenceWaterline??m.length*.91)),arm=(d,V)=>w(quarter)*.92+.2+d*slope(V);
       if(V>.4){
         // Rows along the path she has run, close together near the stern.
         const rows=[];let next=0;
@@ -464,16 +464,6 @@
           const k=this.look.crests*(R?mix(1,R.crests,plane):1),gap=this.look.gap||0,fan=this.look.fan||0,run=clamp((motor.wetLength??6)+.25,0,6);
           if(k)for(const side of [-1,1])strip(q=>{const d=Math.max(0,q.age*Math.max(3,q.V)-.8-.10*q.V)/Math.max(3,q.V);return side*(.12+3.7*d-.32*d*d);},q=>.24+.12*Math.sqrt(q.age)+.006*q.V,q=>{
             const d=smooth(.5+.06*q.V,1.6+.16*q.V,q.age*q.V),p=q.wet*d*smooth(3.6,9,q.V)*(.70+.30*q.drive)*beat(q,side+5)*Math.exp(-q.age/3.2);return [.98*k*p,.03*p,.30*p,0];},.8);
-          // The ridge that the water behind her heaps up into is white on top
-          // (hull-water.js lifts the sea there).
-          const crest=global.SailingHullWater?.ridge,planing=clamp((s.forces?.planingLift||0)/(m.mass*9.81),0,1),beam=m.hullBeam??m.beam;
-          if(crest&&!actor.isCat&&!(m.kind==='motor'&&m.length>10))strip(()=>0,q=>beam*.17+.012*(q.V*q.age),q=>{
-            const d=q.V*q.age,p=q.wet*smooth(.08,.35,crest.height(m,q.V,planing))*smooth(0,1.5*beam,d)*(.82+.18*Math.sin(d*1.31)*Math.sin(d*.47))*Math.exp(-q.age/3.5);
-            return [.95*p,.25*p,.8*p,0];},1.25);
-          // So is the wall the outer arm stands up as in a turn.
-          if(crest&&!actor.isCat&&!(m.kind==='motor'&&m.length>10))strip(q=>-Math.sign(q.pull)*(beam*.5+q.V*q.age*slope(q.V)*1.15),q=>beam*.22+.01*(q.V*q.age),q=>{
-            const d=q.V*q.age,p=q.wet*smooth(.06,.3,Math.abs(q.pull))*smooth(.08,.35,crest.height(m,q.V,planing))*smooth(0,1.5*beam,d)*(.8+.2*Math.sin(d*1.31+2)*Math.sin(d*.47))*Math.exp(-q.age/3.2);
-            return [.9*p,.35*p,.9*p,0];},1.3);
           // What the sheets beside her leave as they fall behind.
           // Planing, the outer white lies along the two arms of her wake: it
           // leaves her at the aft quarter and spreads at the angle her speed
@@ -482,7 +472,7 @@
             const behind=q=>q.V*q.age+quarter-(stern-.35),half=q=>(.20+.11*Math.sqrt(behind(q)))*(1+.18*Math.sin(q.t*11.3+side)+.14*Math.sin(q.t*5.9+2*side));
             const lit=q=>q.wet*(.42*smooth(2.2,5.5,q.V)+R.lit*smooth(6,14,q.V))*clamp(1+side*q.sway*.17,.4,1.7)*beat(q,side+3);
             for(const [out,wide,share] of [[0,1,1],[1.1,2.1,.42]])
-              strip(q=>side*(arm(behind(q)*R.spread,q.V)+out*half(q)),q=>R.wide*wide*half(q),q=>{
+              strip(q=>side*(arm(behind(q)*(vee?1:R.spread),q.V)+out*half(q)),q=>R.wide*wide*half(q),q=>{
                 const p=share*lit(q),b=this.look.sides,held=Math.exp(-q.age/(R.trace*this.grow(q.V)));return [Math.min(1,R.white*b*p*held),R.lace*b*p*(R.fade?Math.exp(-q.age/R.fade):held),.60*b*p*Math.exp(-q.age/.7),0];},R.torn);
           }else for(const side of [-1,1]){
             const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
