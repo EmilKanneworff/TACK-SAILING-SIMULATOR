@@ -71,6 +71,13 @@ test('taking over a sleeper: her row goes, the boat left behind lies in it, and 
 
 const inside = (path, x, y) => path.reduce((is, [a, b], i) => { const [p, q] = path[(i || path.length) - 1]; return (b > y) !== (q > y) && x < (p - a) * (y - b) / (q - b) + a ? !is : is; }, false);
 
+// On the planks of a jetty or mole itself: the walls of the moored boats do not count.
+const onJetty = (port, x, y) => (port.docks || []).some(([, stone, path, width = stone ? 1.45 : .85]) => path.some(([p, q], i) => {
+  if (!i) return false;
+  const [a, b] = path[i - 1], dx = p - a, dy = q - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - a - t * dx, y - b - t * dy) < (stone ? .65 : width / 2);
+}));
+
 // One can walk to every sleeper and step aboard, and she has water under her keel.
 for (const map of ['faaborg', 'oeresund']) test(map + ': every sleeper floats clear of the bottom and can be boarded on foot', () => {
   const scope = harbours(map), { SeaChart, SailingBoats, SailingWorld, TackSleepers } = scope;
@@ -90,7 +97,7 @@ for (const map of ['faaborg', 'oeresund']) test(map + ': every sleeper floats cl
       const w = v * model.beam / 2 * Math.min(1, (.5 - u) / .35), c = Math.cos(b.theta), s = Math.sin(b.theta);
       const x = b.x + c * u * model.length - s * w, y = b.y + s * u * model.length + c * w;
       const planked = (port.docks || []).some(([, , path, , closed]) => closed && inside(path, x, y));
-      if ((planked || !SailingWorld.dockClear(x, y, .1)) && !bad.includes(b.id + ' lies in a jetty in ' + port.id)) bad.push(b.id + ' lies in a jetty in ' + port.id);
+      if ((planked || onJetty(port, x, y)) && !bad.includes(b.id + ' lies in a jetty in ' + port.id)) bad.push(b.id + ' lies in a jetty in ' + port.id);
     }
   }
   assert.deepEqual(bad, []);

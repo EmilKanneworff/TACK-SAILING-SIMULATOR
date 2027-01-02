@@ -84,7 +84,35 @@
       const P=scene.P,a=P.axes(s.theta),V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy;
       const list=this.streams(s);
       if(scene.model.sailboard)this.splash(scene,s,a,env);this.throwDrops(scene,s,a,V,dt,list,env);
-      if(!scene.isRemoteActor)this.plume(scene,s,a,V,dt,list,env);
+      if(!scene.isRemoteActor){this.plume(scene,s,a,V,dt,list,env);this.ridgeSpray(scene,s,dt,env);}
+    }
+    // Drops torn from the top of the ridge behind her, where it stands highest.
+    // Low throws none: drops cost frames there.
+    ridgeSpray(scene,s,dt,env){
+      if(scene.quality==='low'||!scene.shedDrops)return;
+      const ridge=scene.hullWater?.ridges?.find(r=>r.state===s);
+      this.torn=(this.torn||0)+dt;if(!ridge||this.torn<.04)return;
+      const elapsed=Math.min(.1,this.torn),V=Math.hypot(s.vx,s.vy),wind=s.wind||{vx:0,vy:0},random=()=>scene.sprayRandom();this.torn=0;
+      for(let i=1;i<5;i++){
+        const p=ridge.points[i],q=ridge.points[i+1];
+        for(let n=Math.round(700*p.height*smooth(6,16,V)*elapsed/i+random()*.6);n>0;n--){
+          const u=random(),x=mix(p.x,q.x,u),y=mix(p.y,q.y,u),h=mix(p.height,q.height,u),born=scene.spray.length;
+          scene.shedDrops(s,{x:x+(random()-.5)*p.wide,y:y+(random()-.5)*p.wide,h:scene.P.waveHeightAt(x,y,s.time,env)+h*.9,
+            vx:s.vx*.12+(random()-.5)*1.6,vy:s.vy*.12+(random()-.5)*1.6,vh:.8+random()*2.2*Math.min(1,h*2),ax:wind.vx*.12,ay:wind.vy*.12,strength:.8,drops:true,life:.25+.3*random()},1,.6,elapsed);
+          for(let k=born;k<scene.spray.length;k++){const drop=scene.spray[k];drop.size=.12+.33*random();drop.alpha=.6+.3*random();}
+        }
+      }
+      // The wall of the outer arm in a turn tears off a higher curtain, outward.
+      for(let i=1;i<7;i++){
+        const p=ridge.points[i],q=ridge.points[i+1],len=Math.max(.1,Math.hypot(q.x-p.x,q.y-p.y)),nx=(q.y-p.y)/len,ny=-(q.x-p.x)/len;
+        for(let n=Math.round(520*p.wall*smooth(6,16,V)*elapsed*Math.sqrt(len)/2+random()*.5);n>0;n--){
+          const u=random(),offset=mix(p.offset,q.offset,u),wall=mix(p.wall,q.wall,u),out=Math.sign(offset)*(1+2*random()),
+            x=mix(p.x,q.x,u)+nx*offset,y=mix(p.y,q.y,u)+ny*offset,born=scene.spray.length;
+          scene.shedDrops(s,{x,y,h:scene.P.waveHeightAt(x,y,s.time,env)+wall*(.5+.6*random()),
+            vx:s.vx*.12+nx*out,vy:s.vy*.12+ny*out,vh:1+random()*3*Math.min(1,wall),ax:wind.vx*.12,ay:wind.vy*.12,strength:.8,drops:true,life:.3+.4*random()},1,.5,elapsed);
+          for(let k=born;k<scene.spray.length;k++){const drop=scene.spray[k];drop.size=.15+.4*random();drop.alpha=.55+.35*random();}
+        }
+      }
     }
     // The sailor and the rig hit the water each at their own moment and place.
     // How much they throw up depends on how hard they come down: slung over the
@@ -436,6 +464,16 @@
           const k=this.look.crests*(R?mix(1,R.crests,plane):1),gap=this.look.gap||0,fan=this.look.fan||0,run=clamp((motor.wetLength??6)+.25,0,6);
           if(k)for(const side of [-1,1])strip(q=>{const d=Math.max(0,q.age*Math.max(3,q.V)-.8-.10*q.V)/Math.max(3,q.V);return side*(.12+3.7*d-.32*d*d);},q=>.24+.12*Math.sqrt(q.age)+.006*q.V,q=>{
             const d=smooth(.5+.06*q.V,1.6+.16*q.V,q.age*q.V),p=q.wet*d*smooth(3.6,9,q.V)*(.70+.30*q.drive)*beat(q,side+5)*Math.exp(-q.age/3.2);return [.98*k*p,.03*p,.30*p,0];},.8);
+          // The ridge that the water behind her heaps up into is white on top
+          // (hull-water.js lifts the sea there).
+          const crest=global.SailingHullWater?.ridge,planing=clamp((s.forces?.planingLift||0)/(m.mass*9.81),0,1),beam=m.hullBeam??m.beam;
+          if(crest&&!actor.isCat&&!(m.kind==='motor'&&m.length>10))strip(()=>0,q=>beam*.17+.012*(q.V*q.age),q=>{
+            const d=q.V*q.age,p=q.wet*smooth(.08,.35,crest.height(m,q.V,planing))*smooth(0,1.5*beam,d)*(.82+.18*Math.sin(d*1.31)*Math.sin(d*.47))*Math.exp(-q.age/3.5);
+            return [.95*p,.25*p,.8*p,0];},1.25);
+          // So is the wall the outer arm stands up as in a turn.
+          if(crest&&!actor.isCat&&!(m.kind==='motor'&&m.length>10))strip(q=>-Math.sign(q.pull)*(beam*.5+q.V*q.age*slope(q.V)*1.15),q=>beam*.22+.01*(q.V*q.age),q=>{
+            const d=q.V*q.age,p=q.wet*smooth(.06,.3,Math.abs(q.pull))*smooth(.08,.35,crest.height(m,q.V,planing))*smooth(0,1.5*beam,d)*(.8+.2*Math.sin(d*1.31+2)*Math.sin(d*.47))*Math.exp(-q.age/3.2);
+            return [.9*p,.35*p,.9*p,0];},1.3);
           // What the sheets beside her leave as they fall behind.
           // Planing, the outer white lies along the two arms of her wake: it
           // leaves her at the aft quarter and spreads at the angle her speed

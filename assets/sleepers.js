@@ -24,7 +24,8 @@ function lot(seed){
 }
 const PI=Math.PI,hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 const origin=port=>[port.cx||0,port.cy||0];
-const clearOfRoutes=(x,y,by)=>(chart.routes||[]).every(([,,pts])=>pts.every((p,i)=>{
+// The fairways and the Bjørnø ferry's way, which the chart keeps apart.
+const clearOfRoutes=(x,y,by)=>[...(chart.routes||[]).map(r=>r[2]),chart.ferryRoute||[]].every(pts=>pts.every((p,i)=>{
  if(!i)return true;
  const [a,b]=pts[i-1],dx=p[0]-a,dy=p[1]-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
  return Math.hypot(x-a-t*dx,y-b-t*dy)>by;
@@ -137,7 +138,8 @@ function quays(port,c){
    // The ferries, their ways and the water one starts on are left free.
    if((port.piles||[]).map(([u,v])=>[u+origin(port)[0],v+origin(port)[1]]).some(([u,v])=>Math.hypot(u-at.x,v-at.y)<half+1.5&&off(u,v,[at.x-Math.cos(angle)*half,at.y-Math.sin(angle)*half],[at.x+Math.cos(angle)*half,at.y+Math.sin(angle)*half])<c.beam/2+1))continue;
    if(ferries.some(m=>Math.hypot(m.x-at.x,m.y-at.y)<half+30)||spawn&&Math.hypot(spawn.x-at.x,spawn.y-at.y)<half+45)continue;
-   if(lines.some(leg=>leg.some((pt,k)=>k&&off(at.x,at.y,leg[k-1],pt)<c.beam/2+12)))continue;
+   // Nor does she lie in a fairway.
+   if(lines.some(leg=>leg.some((pt,k)=>k&&off(at.x,at.y,leg[k-1],pt)<c.beam/2+12))||!hull(at,c.length,c.beam).every(([x,y])=>clearOfRoutes(x,y,8)))continue;
    out.push({port,x:at.x,y:at.y,angle:at.theta,length:c.length,beam:c.beam});
   }
  }
@@ -154,17 +156,27 @@ function byLot(list,ok,random){
  }
  return null;
 }
+// Something right off both her ends would hold her in a slot: a quay, jetty or
+// pile, or another moored boat as terrain.js walls her.
+const slot=(port,at,c,own)=>[-1,1].every(side=>{
+ const d=(c.length/2+1.5)*side,x=at.x+Math.cos(at.theta)*d,y=at.y+Math.sin(at.theta)*d,[ox,oy]=origin(port);
+ return (world.docksNear(x,y)||[]).some(e=>off(x,y,[e.x,e.y],[e.x+e.dx,e.y+e.dy])<e.half+.1)||(port.boats||[]).some(r=>{
+  if(r===own)return false;
+  const half=r[3]*(r[4]===2||r[4]>3?.11:.15),reach=r[3]/2-half,t=r[2]*PI/180,u=Math.cos(t)*reach,v=Math.sin(t)*reach;
+  return off(x,y,[ox+r[0]-u,oy+r[1]-v],[ox+r[0]+u,oy+r[1]+v])<half+.1;
+ });
+});
 // A place for her in this harbour, drawn by lot: a berth of about her size, or
 // any she fits.
 function berth(h,c,random){
- const ok=p=>{const at=where(p);return deep(at,c)&&boardable(h.port,at,c);};
+ const ok=p=>{const at=where(p);return deep(at,c)&&!slot(h.port,at,c,p.row)&&boardable(h.port,at,c);};
  const found=byLot(h.list.filter(p=>fits(p,c)&&p.length<c.length+4),ok,random)||byLot(h.list.filter(p=>fits(p,c)),ok,random);
  if(found)take(found,c);
  return !!found;
 }
 // For one that no berth takes: alongside a mole or a broad pier.
 function alongQuay(h,c,random){
- const found=byLot(along(h.port,c),p=>{const at=where(p);return deep(at,c)&&boardable(h.port,at,c)&&beside(h.port,at,c)&&clear(h.port,at,c)&&roomy(h.port,at,c);},random);
+ const found=byLot(along(h.port,c),p=>{const at=where(p);return deep(at,c)&&!slot(h.port,at,c,p.row)&&boardable(h.port,at,c)&&beside(h.port,at,c)&&clear(h.port,at,c)&&roomy(h.port,at,c);},random);
  if(found)take(found,c);
  return !!found;
 }
@@ -177,7 +189,7 @@ function anchor(port,c,seed,room){
  const ferries=world.mooringsOf(port.id).filter(m=>m.carFerry);
  for(let r=radius*.55;r<=radius;r+=9)for(let k=0;k<48;k++){
   const a=(k/48+hash(seed)*1)*2*PI,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
-  if(!afloat(x,y,c.hullDepth+1,half+4)||!world.dockClear(x,y,half+room)||!clearOfRoutes(x,y,c.beam/2+12))continue;
+  if(!afloat(x,y,c.hullDepth+1,half+4)||!world.dockClear(x,y,half+room)||!clearOfRoutes(x,y,Math.max(half,c.beam/2)+12))continue;
   const [ox,oy]=origin(port);
   if(!free(port,x,y,half+5)||ferries.some(m=>Math.hypot(m.x-x,m.y-y)<230+half))continue;
   (port.boats||=[]).push([x-ox,y-oy,35+(hash(seed+3)-.5)*24,...rowFor(c)]);return true;
@@ -221,6 +233,8 @@ function lay(){
  }
 }
 lay();
+// The walls of the moored boats follow the lists as they now are.
+for(const port of chart.ports||[])if(port.boats)world.remoor?.(port);
 // The sleeping boats of a harbour in world measure, for drawing and boarding.
 function of(port){
  const [ox,oy]=origin(port);

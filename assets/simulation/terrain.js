@@ -326,26 +326,33 @@ for(const i of ISLANDS.filter(q=>q.id!=='fyn'&&q.id!=='faaborg-havnekvarter'&&!q
 const dockGrid=new Map(),cell=x=>Math.floor(x/32),key=(i,j)=>i*65536+j;
 function addEdge(id,x,y,u,v,half,what=id){
   const dx=u-x,dy=v-y,len2=dx*dx+dy*dy;
-  if(len2<.01)return;
-  const edge={id,x,y,dx,dy,len2,half,what};
+  if(len2<.01)return null;
+  const edge={id,x,y,dx,dy,len2,half,what},keys=[];
   for(let col=cell(Math.min(x,u)-22);col<=cell(Math.max(x,u)+22);col++)
    for(let row=cell(Math.min(y,v)-22);row<=cell(Math.max(y,v)+22);row++){
     const k=key(col,row);
     if(!dockGrid.has(k))dockGrid.set(k,[]);
-    dockGrid.get(k).push(edge);
+    dockGrid.get(k).push(edge);keys.push(k);
    }
+  edge.keys=keys;return edge;
 }
-function mooredEdge({cx,cy},[x,y,bearing,length,kind]){
+// A harbour without a middle of its own lists its boats in world measure.
+function mooredEdge({cx=0,cy=0},[x,y,bearing,length,kind]){
   // Ships are slimmer for their length than yachts.
   const a=bearing*Math.PI/180,half=length*(kind===2||kind>3?.11:.15),reach=length/2-half,c=Math.cos(a)*reach,d=Math.sin(a)*reach;
   return ['moored',cx+x-c,cy+y-d,cx+x+c,cy+y+d,half];
 }
-// One moored boat is gone and another lies somewhere else (sleepers.js).
-function reberth(port,was,now){
-  const [,x,y]=mooredEdge(port,was);
-  for(const list of dockGrid.values()){const i=list.findIndex(e=>e.id==='moored'&&e.x===x&&e.y===y);if(i>=0)list.splice(i,1);}
-  addEdge(...mooredEdge(port,now));
+// The moored boats of a harbour as walls, made again from its list as it is
+// now. sleepers.js puts boats of the game in the places of the small ones and
+// lays new ones out, and a boat taken leaves another where she is: a wall kept
+// from the old list stood round water where no boat lay.
+const mooredWalls=new Map();
+function remoor(port){
+  for(const edge of mooredWalls.get(port)||[])for(const k of edge.keys){const list=dockGrid.get(k),i=list?.indexOf(edge)??-1;if(i>=0)list.splice(i,1);}
+  mooredWalls.set(port,(port.boats||[]).map(row=>addEdge(...mooredEdge(port,row))).filter(Boolean));
 }
+// One moored boat is gone and another lies somewhere else (sleepers.js).
+function reberth(port){remoor(port);}
 // The chart often ends a jetty a few metres short of the shore it stands on.
 // Jetties that touch are one walk, and a walk with no plank on land gets one
 // gangway, from its end nearest the shore: on along the jetty's own line if
@@ -414,7 +421,7 @@ for(const port of g.SeaChart?.ports||[])reachShore(port);
 for(const harbour of g.SeaChart?.ports||[]){
  for(const [id,stone,path,width=stone?1.45:.85] of harbour.docks)for(let i=1;i<path.length;i++)
   addEdge(id,...path[i-1],...path[i],width/2,stone?'mole':'pier');
- for(const row of harbour.boats||[])addEdge(...mooredEdge(harbour,row));
+ remoor(harbour);
  const {cx,cy}=harbour;
  for(const [x,y] of harbour.piles||[])addEdge('pile',cx+x-.06,cy+y,cx+x+.06,cy+y,.12);
 }
@@ -510,6 +517,6 @@ function docksNear(x,y){
 }
 // Every hull meets a quay with circles at least this wide.
 const dockRadius=c=>clamp(.19*c.beam,.26,.88);
-g.SailingWorld={jettyDeck,surveyedDepth:(x,y)=>SURVEY?surveyedDepth(x,y):null,shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,reberth,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,floorAt,seabedDepth};
+g.SailingWorld={jettyDeck,surveyedDepth:(x,y)=>SURVEY?surveyedDepth(x,y):null,shownHeight,ISLANDS,LANDMARKS,dockClear,dockRadius,docksNear,reberth,remoor,mooringsNear,mooringsOf:id=>moorings.get(id)||NONE,ROADS:DATA.roads||[],bounds:areaBounds,version:DATA.version,radius,islandSample,shorePoint,sample,heightAt,floorAt,seabedDepth};
 
 });
