@@ -14,6 +14,8 @@
   const COLORS=['skyTop','skyBottom','waterNear','waterDeep','horizon','sunColor','hemiSky','hemiGround','cloudColor'];
   const BASE={skyTop:'#438ebd',skyBottom:'#c5e0ed',waterNear:'#3a6a60',waterDeep:'#35534f',horizon:'#9abaca',sunColor:'#fff0d6',hemiSky:'#d3edff',hemiGround:'#315d5d',cloudColor:'#f6fbfa',sunIntensity:2.8,hemiIntensity:1.80,exposure:1.04,sunElevation:.75,sunWarmth:.12};
   const make=(id,name,description,conditions,visual)=>Object.freeze({id,name,description,...conditions,visual:Object.freeze({...BASE,...visual})});
+  // Moonlight and the glow of the sky on a clear night.
+  const NIGHT=Object.freeze({skyTop:'#03060f',skyBottom:'#101a30',waterNear:'#0b1a22',waterDeep:'#08121c',horizon:'#131d31',sunColor:'#9db2d6',hemiSky:'#5d74a4',hemiGround:'#1c262a',cloudColor:'#1a2234',sunIntensity:.5,hemiIntensity:.95,exposure:.68,sunElevation:.24,sunWarmth:0});
   const PRESETS=Object.freeze({
     clear:make('clear','Solskin','Klart lys, små skyer og roligt vand.',
       {speed:5,gusts:.20,waves:.35,rain:0,fog:.04,clouds:.18},{}),
@@ -41,7 +43,7 @@
   function normalized(env={}){
     const daylight=Number.isFinite(env.daylight)?clamp(env.daylight,0,1):undefined;
     const p=daylight===undefined?PRESETS[env.weather]||PRESETS.clear:PRESETS.clear;
-    return {weather:p.id,daylight,speed:clamp(finite(env.speed,p.speed),0,root.SailingWind.CONFIG.maxSpeed),gusts:clamp(finite(env.gusts,p.gusts),0,1),waves:clamp(finite(env.waves,p.waves),0,1),rain:clamp(finite(env.rain,p.rain),0,1),fog:clamp(finite(env.fog,p.fog),0,1),clouds:clamp(finite(env.clouds,p.clouds),0,1)};
+    return {weather:p.id,daylight,night:clamp(finite(env.night,0),0,1),speed:clamp(finite(env.speed,p.speed),0,root.SailingWind.CONFIG.maxSpeed),gusts:clamp(finite(env.gusts,p.gusts),0,1),waves:clamp(finite(env.waves,p.waves),0,1),rain:clamp(finite(env.rain,p.rain),0,1),fog:clamp(finite(env.fog,p.fog),0,1),clouds:clamp(finite(env.clouds,p.clouds),0,1)};
   }
   function target(env={}){
     const n=normalized(env),p=PRESETS[n.weather],v=p.visual,evening=PRESETS.sunset,light=n.daylight??0;
@@ -58,11 +60,15 @@
     for(const key of COLORS){
       const clear=rgb(v[key]),grey=rgb(PRESETS.overcast.visual[key]);
       const sunset=light?rgb(evening.visual[key]):clear;
+      const dark=rgb(NIGHT[key]);
       a[key]=clear.map((value,i)=>{
-        const lit=blend(value,sunset[i]);
-        return lit+(grey[i]-lit)*overcast;
+        const lit=blend(value,sunset[i]),day=lit+(grey[i]-lit)*overcast;
+        return day+(dark[i]-day)*n.night;
       });
     }
+    // Night: the sun gives way to the moon, and the eye opens no further.
+    a.night=n.night;
+    for(const key of ['sunIntensity','hemiIntensity','exposure','sunElevation','sunWarmth'])a[key]+=(NIGHT[key]-a[key])*n.night;
     return a;
   }
   function applyPreset(env,id){

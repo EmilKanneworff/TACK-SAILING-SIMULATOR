@@ -12,7 +12,7 @@ test('solo sliders preserve exact values and hold the simulated weather until re
   steer:g.state.steerIntent,env:{...g.env},actual:SailingSettings.live(g.env,g.state),
   rain:g.state.atmosphere.rain,clouds:g.state.atmosphere.clouds,fog:g.state.atmosphere.fog,warmth:g.state.atmosphere.sunWarmth};});
  const before=await read();
- await expect(page.locator('#weatherControls input[type=range]')).toHaveCount(9);
+ await expect(page.locator('#weatherControls input[type=range]')).toHaveCount(10);
  for(const [id,value,label] of [['waveHeight','0.45','0,45 m'],['chop','0.64','64 %'],['windGusts','0.23','23 %'],['cloudCover','0.37','37 %'],
   ['rainLevel','0.20','20 %'],['fogLevel','0.10','10 %'],['eveningLight','0.40','40 %']]){
   await page.locator('#'+id).fill(value);
@@ -230,10 +230,11 @@ test('wind arrows point and travel with local true wind in all four directions',
  await page.waitForFunction(()=>SAILING_GAME);
  const directions=await page.evaluate(()=>{
   const P=SailPhysics,{scene,env}=SAILING_GAME;
+  // The camera keeps clear of houses around the drawn boat, so put her where this state is.
   scene.quality='low';
   return [0,90,180,270].map((direction,i)=>{
    const e={...env,direction,speed:6,sea:'calm',gusts:0,shelter:false},s=P.createState({boatId:'laser',x:0,y:-5000,time:1,theta:i*.9,vx:9,vy:1},e);
-   scene.updateCamera(s,1/60,0,true,e);
+   scene.boatRoot.position.set(s.x,0,-s.y);scene.updateCamera(s,1/60,0,true,e);
    scene.windStrokeTime=null;scene.updateWindStrokes(s,e,true);
    const {position:p,alpha}=scene.windStrokeMesh.geometry.attributes;
    const index=scene.windStrokes.findIndex((stroke,k)=>stroke.shown&&alpha.getX(k*10+6)>.10),tail=index*10,tip=tail+8;
@@ -339,6 +340,7 @@ test('the Laser sails into coastal shelter and out while arrows advect with loca
  await page.waitForFunction(()=>SAILING_GAME);
  const observations=await page.evaluate(()=>{
   const {scene,env}=SAILING_GAME,P=SailPhysics,e={...env,waveHeight:0,chop:0,speed:7,direction:0,gusts:0};
+  // The camera keeps clear of houses around the drawn boat, so put her where this state is.
   // Cross the wake of Dyreborg's headland on the georeferenced chart.
   const start=ArchipelagoData.fromMetric(-2280,-3060);
   const s=P.createState({boatId:'laser',...start,theta:0,vx:4,vy:0,sheet:.36},e);
@@ -348,7 +350,7 @@ test('the Laser sails into coastal shelter and out while arrows advect with loca
   for(let step=0;step<=3240;step++){
    P.step(s,{steer:0,trim:0,crewPose:2},e,1/60);
    if(![0,1920,3240].includes(step))continue;
-   scene.updateCamera(s,1/60,0,true,e);
+   scene.boatRoot.position.set(s.x,0,-s.y);scene.updateCamera(s,1/60,0,true,e);
    scene.updateWindStrokes(s,e,true);
    const index=scene.windStrokes.findIndex(arrow=>arrow.shown),arrow=scene.windStrokes[index],x=arrow.x,y=arrow.y,dt=.06;
    scene.updateWindStrokes({...s,time:s.time+dt},e,false);
@@ -375,11 +377,12 @@ test('wind arrows on the sheltered coast follow the strength and direction of gu
  await page.waitForFunction(()=>SAILING_GAME);
  const evidence=await page.evaluate(()=>{
   const {scene,env}=SAILING_GAME,P=SailPhysics;
+  // The camera keeps clear of houses around the drawn boat, so put her where this state is.
   const weather={...env,speed:8.5,direction:0,gusts:.65,waveHeight:.24,shelter:true};
   // The camera sees both sheltered water east of Dyreborg and the open fjord.
   const start=ArchipelagoData.fromMetric(-1388.75,-2293.75);
   const s=P.createState({boatId:'laser',...start,theta:-20*P.DEG},weather);
-  scene.updateCamera(s,1/60,0,true,weather);
+  scene.boatRoot.position.set(s.x,0,-s.y);scene.updateCamera(s,1/60,0,true,weather);
   const {position,alpha}=scene.windStrokeMesh.geometry.attributes;
   let slowest=Infinity,fastest=0,angleShift=0,gustChange=0,maxDriftError=0,minAlignment=1,observations=0,minWater=Infinity;
   const dt=.1;
