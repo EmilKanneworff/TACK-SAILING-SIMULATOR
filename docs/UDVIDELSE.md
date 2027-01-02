@@ -35,6 +35,8 @@ Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler,
 Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, højden i `wakes.js`, grøn flade og hvid kam i `hull-water.js`).
 De hvide arme ved planende fart og sprøjtet langs dem styres af `rails` i udseenderne i `fast-water.js` (`trace`, `lace`, `core`, `crests`, `spread`, `wide`, `spray`; `rails:null` slår dem fra). Nye planende både får dem af sig selv.
 Sejlbådes glatte stribe lægges af `slickAstern` i `foam-map.js` og vises i vandshaderen (`slick`), kun i svag vind og ikke på Lav.
+Midterryggen bag planende motorbåde (hækhjørnernes bølger mødes, løber langs sporet, væg på ydersiden i sving) bor i `ridgeOf`/`ridgeShape` i `hull-water.js`, med hvid top og sprøjt i `fast-water.js`. Højden kommer alene af bredde, fart og planing; en ny motorbåd får den uden egne tal (katamaraner, foilere og færger over 10 m har ingen). Kun tegningen, ikke fysikken. Test: `tests/wake-ridge.test.js`.
+
 Andre både mærker hækbølgen af sig selv: spillerens båd i vandnettet (`boat-water.js`), både uden net (computerbåde, gæster hos værten) gennem `wakes.js`. Den, der stepper flere både, kalder `wakes.record(både, tid)` og giver `wakes` til `stepFleetBoat`.
 
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
