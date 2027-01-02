@@ -103,6 +103,7 @@ function create(ctx,out,{noise,breeze=out}){
   if(q.slack>.45&&loose<.25&&press>.08){const force=smooth(.35,.95,q.slack);q.slack=0;crack((.35+.75*force)*Math.sqrt(press)*r.flap,r.pitch*big);}
   else if(loose>.4)for(const name of CRACKS)Bank.load(ctx,name);
  }
+ const tack={};let ran='saet';
  return {
   // The hardest pull in the sheet since last time.
   // Every frame: the cloth is followed here, so no snap falls between two updates.
@@ -118,6 +119,19 @@ function create(ctx,out,{noise,breeze=out}){
   update(s,on,winch=0){
    audible=!!on&&!!RIGS[s.boatId];
    const t=ctx.currentTime,pull=pulled;pulled=0;if(!on){k.air.to(0,.1,t);k.flap.to(0,.05,t);k.taut.to(0,.05,t);for(const b of [wind,stays,cloth])b.to(0,1,.1,t);for(const h of k.howl)h.to(0,.1,t);sheet=s.sheet;return;}
+   // The old jib sheet runs out round its winch when it is let go in a tack.
+   // Flagline on a mast is the running rope at hand; the anchor warp uses it too.
+   const c=global.SailingBoats.get(s.boatId);
+   if(c.winchX&&global.TackPhase){
+    const {phase}=global.TackPhase.read(tack,s);
+    if(phase==='klar'||phase==='drejer')Bank.load(ctx,'anker-tov');
+    if(phase==='slip'&&ran!=='slip'){
+     Bank.load(ctx,'anker-tov');
+     const run=Bank.shot(ctx,'anker-tov',out,{gain:.35,rate:1.5});
+     if(run){run.level.setTargetAtTime(0,t+.5,.12);run.stop(t+1);}
+    }
+    ran=phase;
+   }
    const dt=clamp(t-at,0,.2);at=t;const aws=number(s.wind?.aws),r=RIGS[s.boatId],rig=s.rig,phase=number(rig?.flutterPhase);
    if(boat!==s.boatId){boat=s.boatId;main=sail(0);top=sail(0);jib=sail(1.9);light=sail(.7);sheet=s.sheet;teeth=0;gybe=9;strain=9;}
    const slow=calls++%4===0||boat!==heard;heard=boat;
