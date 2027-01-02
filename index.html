@@ -2539,6 +2539,12 @@ class SailingScene {
           rough=max(rough,.20*laid.z);
         }
         small*=1.-.42*laid.w*(1.-laid.z);small*=1.-.55*glassy;small+=heave;
+        // Where a hull has been, the finest ripples are gone for a long while. In a
+        // light air that slick is all that shows of her way: a smooth stripe that
+        // mirrors the sky where the water round it is ruffled. A fresh wind
+        // ruffles it again at once. Low goes without.
+        float slick=waterDetail>.8?laid.w*(1.-laid.z)*(1.-smoothstep(3.5,8.,air.z))*smoothstep(.8,2.,air.z):0.;
+        small*=1.-.85*slick;rough*=1.-.8*slick;
         // The water closing behind a small motor boat is broken, not a mirror.
         if(sternChurnSize.z>0.&&distanceToEye<90.){
           vec2 from=vWorld.xz-sternChurn.xy;
@@ -2664,7 +2670,9 @@ class SailingScene {
             reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96*reach,0.,.96));
           }
         }
-        float finest=finestSlope(air.z),reflectance=roughFresnel(dot(eye,optical),rough);
+        // The small waves of the sea itself lie flatter there too.
+        optical=normalize(mix(optical,vec3(0.,1.,0.),.6*slick));
+        float finest=finestSlope(air.z*(1.-.55*slick)),reflectance=roughFresnel(dot(eye,optical),rough)+.028*slick;
         // Light that has passed through the water: brighter where a face turns
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
@@ -2740,7 +2748,7 @@ class SailingScene {
           glint*=mix(1.,.04+2.1*clump*clump*(3.-2.*clump),(1.-stillAir)*(1.-.6*broken));
         }
         // Facets below the horizon see other water, not sky.
-        vec3 color=seen(body,reflection,reflectance,finest)*gustShade*cloudDim+glint;
+        vec3 color=seen(body,reflection,reflectance,finest)*gustShade*cloudDim*(1.+.3*slick)+glint;
         // The wall of a surf wave is lit from within: dark at the foot, clear
         // green where it grows thin. It mirrors little of the sky.
         color=mix(color,mix(vec3(.015,.055,.034),vec3(.150,.320,.180),surf.w*surf.w)*(.35+.65*sunStrength)*cloudDim+.12*reflectance*reflection.rgb+glint,.92*surf.x);
