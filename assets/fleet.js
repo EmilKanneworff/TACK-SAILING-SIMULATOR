@@ -278,23 +278,55 @@ class Fleet {
   const shown=hull.visible;hull.visible=true;hull.updateWorldMatrix(true,true);
   const fromHull=new T.Matrix4().copy(hull.matrixWorld).invert(),fromBoom=new T.Matrix4();
   if(pivot)fromBoom.makeTranslation(at).multiply(new T.Matrix4().copy(pivot.matrixWorld).invert());
-  const parts={fixed:[],boom:[],sails:[],crew:[]},point=new T.Vector3(),local=new T.Matrix4();
+  // Counted first and written straight into typed arrays: grown as plain arrays
+  // and converted afterwards, one boat held a picture for tens of milliseconds.
+  const parts={fixed:[],boom:[],sails:[],crew:[]},local=new T.Matrix4();
   const within=(object,group)=>{for(let o=object;o&&o!==hull;o=o.parent)if(o===group)return true;return false;};
   hull.traverseVisible(o=>{
    const material=Array.isArray(o.material)?o.material[0]:o.material;
    if(!o.isMesh||o.isInstancedMesh||o.name==='mirror-lid'||!material?.color||material.visible===false||material.colorWrite===false||material.transparent&&material.opacity<.5)return;
-   const part=pivot&&within(o,pivot)?'boom':within(o,actor.sailor)?'crew':o.userData.grid?'sails':'fixed';
-   const position=o.geometry.getAttribute('position'),index=o.geometry.index;if(!position)return;
-   const painted=material.vertexColors&&o.geometry.getAttribute('color');
-   local.multiplyMatrices(part==='boom'?fromBoom:fromHull,o.matrixWorld);
-   const count=index?index.count:position.count,flip=local.determinant()<0,out=parts[part];
-   for(let i=0;i<count;i++){
-    const turned=flip&&i%3?i+(i%3===1?1:-1):i,v=index?index.getX(turned):turned;
-    point.fromBufferAttribute(position,v).applyMatrix4(local);
-    const {r,g,b}=material.color;
-    out.push(point.x,point.y,point.z,painted?r*painted.getX(v):r,painted?g*painted.getY(v):g,painted?b*painted.getZ(v):b);
-   }
+   if(!o.geometry.getAttribute('position'))return;
+   parts[pivot&&within(o,pivot)?'boom':within(o,actor.sailor)?'crew':o.userData.grid?'sails':'fixed'].push(o);
   });
+  // Position and colour of every corner, six numbers each. A corner shared by
+  // several faces is turned into place once.
+  const baked=(list,from)=>{
+   let length=0;for(const o of list)length+=(o.geometry.index||o.geometry.getAttribute('position')).count*6;
+   const values=new Float32Array(length);let n=0;
+   for(const o of list){
+    const material=Array.isArray(o.material)?o.material[0]:o.material;
+    const position=o.geometry.getAttribute('position'),index=o.geometry.index;
+    const painted=material.vertexColors&&o.geometry.getAttribute('color');
+    const e=local.multiplyMatrices(from,o.matrixWorld).elements,flip=local.determinant()<0,{r,g,b}=material.color;
+    const corners=new Float64Array(position.count*6);
+    for(let v=0,k=0;v<position.count;v++,k+=6){
+     const x=position.getX(v),y=position.getY(v),z=position.getZ(v);
+     corners[k]=e[0]*x+e[4]*y+e[8]*z+e[12];corners[k+1]=e[1]*x+e[5]*y+e[9]*z+e[13];corners[k+2]=e[2]*x+e[6]*y+e[10]*z+e[14];
+     corners[k+3]=painted?r*painted.getX(v):r;corners[k+4]=painted?g*painted.getY(v):g;corners[k+5]=painted?b*painted.getZ(v):b;
+    }
+    const count=index?index.count:position.count;
+    for(let i=0;i<count;i++){
+     const turned=flip&&i%3?i+(i%3===1?1:-1):i,k=(index?index.getX(turned):turned)*6;
+     for(let j=0;j<6;j++)values[n++]=corners[k+j];
+    }
+   }
+   return values;
+  };
+  // One normal to each face, as computeVertexNormals gives a geometry without
+  // an index, at a fraction of its cost.
+  const normals=values=>{
+   const out=new Float32Array(values.length/2);
+   for(let i=0,k=0;i+17<values.length;i+=18,k+=9){
+    const cx=values[i+12]-values[i+6],cy=values[i+13]-values[i+7],cz=values[i+14]-values[i+8];
+    const ax=values[i]-values[i+6],ay=values[i+1]-values[i+7],az=values[i+2]-values[i+8];
+    out[k]=cy*az-cz*ay;out[k+1]=cz*ax-cx*az;out[k+2]=cx*ay-cy*ax;
+    const x=out[k],y=out[k+1],z=out[k+2],s=1/(Math.sqrt(x*x+y*y+z*z)||1);
+    for(let c=k;c<k+9;c+=3){out[c]=x*s;out[c+1]=y*s;out[c+2]=z*s;}
+   }
+   return out;
+  };
+  const values={};
+  for(const name in parts)values[name]=baked(parts[name],name==='boom'?fromBoom:fromHull);
   hull.visible=shown;
   this.liteMaterial??=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   // Sailcloth lets the light through.
@@ -302,15 +334,15 @@ class Fleet {
   const root=new T.Group(),body=new T.Group(),boom=new T.Group(),sails=new T.Group(),crew=new T.Group(),meshes=[];
   const mesh=(values,parent,material)=>{
    if(!values.length)return null;
-   const geometry=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(new Float32Array(values),6);
+   const geometry=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(values,6);
    geometry.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0));
    geometry.setAttribute('color',new T.InterleavedBufferAttribute(buffer,3,3));
-   geometry.computeVertexNormals();
+   geometry.setAttribute('normal',new T.BufferAttribute(normals(values),3));
    const made=scene.mesh(geometry,material,parent);meshes.push(made);return made;
   };
-  mesh(parts.fixed,body,this.liteMaterial);mesh(parts.crew,crew,this.liteMaterial);
-  mesh(parts.boom,boom,this.liteMaterial)?.position.copy(at).negate();
-  const cloth=mesh(parts.sails,sails,this.liteCloth);cloth?.position.copy(at).negate();
+  mesh(values.fixed,body,this.liteMaterial);mesh(values.crew,crew,this.liteMaterial);
+  mesh(values.boom,boom,this.liteMaterial)?.position.copy(at).negate();
+  const cloth=mesh(values.sails,sails,this.liteCloth);cloth?.position.copy(at).negate();
   body.position.copy(hull.position);boom.position.copy(at);sails.position.copy(at);
   body.add(boom,sails,crew);root.add(body);scene.scene.add(root);
   const angle=pivot?.rotation.y||0;
