@@ -469,11 +469,17 @@
     const top=scene.foilerMastPoint(scene.rig.mastTop,s),quarter=BULKHEAD+.06,out=shape.beam(quarter)-.12;
     scene.updateLine(scene.backstay,[V(quarter,D,-out),top,V(quarter,D,out)]);
     if(scene.jibSheets[0].visible){
-      const clew=scene.jibFoilerPoint(1,0,s),lee=Math.sign(clew.z)||1;
+      const clew=scene.jibFoilerPoint(1,0,s),lee=Math.sign(clew.z)||1,jib=scene.clothView(true)?.net;
       scene.jibSheets.forEach((line,i)=>{
         const side=i?1:-1,lead=V(CAR_X,D+.10,side*CAR_Z),winch=global.SailingBoats.jibWinch(m,side),end=V(winch.x,D+.245,winch.z);
         // The slack sheet goes round in front of the mast and over the roof.
-        scene.updateLine(line,side===lee?[clew,clew.clone().lerp(lead,.5),lead,end]:[clew,V(m.mastX+.32,shape.roof(m.mastX+.32,0)+.06,side*.25),V(.75,shape.side(.75,1)[1]+.04,side*(shape.side(.75,1)[2]+.02)),end]);
+        // While it is let go and hauled home in a tack the working sheet hangs.
+        const middle=clew.clone().lerp(lead,.5);
+        if(side===lee&&(jib?.tack?.phase==='slip'||jib?.tack?.phase==='hal')){
+          const long=clew.distanceTo(V(jib.car,D+.10,lee*jib.wide));
+          middle.y=Math.max(D+.05,middle.y-global.SailView.hang(long,jib.line-long));
+        }
+        scene.updateLine(line,side===lee?[clew,middle,lead,end]:[clew,V(m.mastX+.32,shape.roof(m.mastX+.32,0)+.06,side*.25),V(.75,shape.side(.75,1)[1]+.04,side*(shape.side(.75,1)[2]+.02)),end]);
       });
     }
     bag(scene,s);jacks(scene,s);

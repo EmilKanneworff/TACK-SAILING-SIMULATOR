@@ -29,6 +29,7 @@ for(const boatId of ['yacht','dinghy'])test(`${boatId}: ready about is said when
  const call=page.locator('#toast:visible');
  await page.clock.runFor(1500);
  await expect(page.locator('#toast',{hasText:'Klar til at vende'})).toHaveCount(0);
+ await page.evaluate(()=>{const shot=TackSoundBank.shot;window.ran=0;TackSoundBank.shot=(c,name,...rest)=>{if(name==='anker-tov')ran++;return shot(c,name,...rest);};});
  await page.keyboard.down('KeyD');await page.clock.runFor(1200);
  await expect(call).toHaveText('Klar til at vende');
  expect(await page.evaluate(()=>SAILING_GAME.state.rudder)).toBeGreaterThan(.22);
@@ -38,5 +39,7 @@ for(const boatId of ['yacht','dinghy'])test(`${boatId}: ready about is said when
  // The call is short, and is not made again while she comes round.
  await page.clock.runFor(2500);
  await expect(page.locator('#toast:visible',{hasText:'Klar til at vende'})).toHaveCount(0);
+ // The cruiser goes about, and her old sheet is heard to run out once.
+ if(boatId==='yacht')expect(await page.evaluate(()=>window.ran)).toBe(1);
  expect(errors).toEqual([]);
 });
