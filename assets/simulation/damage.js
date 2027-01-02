@@ -110,6 +110,34 @@ function step(d,dt){
  return d;
 }
 
+// ---- Put back whole ---------------------------------------------------------
+// How deep she reaches with all she has down: hull, keel or board, rudder, foils.
+const hullDepth=c=>Math.max(c.draft??root.SailingBoatCards?.draftOf(c)??.5,c.daggerDepth||0,(c.rudderDepth||0)-(c.deckY||0),c.foilDrop||0);
+// Where a repaired boat lies: where she is if she floats there, else the nearest
+// water deep enough for her, stem away from the land she was on. `depth(x,y)` is
+// the water's depth (negative ashore), `free(x,y,theta)` that nothing solid is
+// in her, `swell` the waves' height. Gives nothing if no water is found.
+function refloat(c,at,{depth,free=()=>true,swell=0}){
+ const deep=hullDepth(c),L=c.length/2,B=c.beam/2;
+ const floats=(x,y,h,need,end,side)=>{const cs=Math.cos(h),sn=Math.sin(h);for(const f of [-1,-.5,0,.5,1])for(const r of [-1,0,1]){const u=f*(L+end),v=r*(B+side);if(!(depth(x+cs*u-sn*v,y+sn*u+cs*v)>=need))return false;}return true;};
+ if(floats(at.x,at.y,at.theta,deep+.15,0,0)&&free(at.x,at.y,at.theta))return {x:at.x,y:at.y,theta:at.theta,moved:false};
+ const need=deep+.5+swell*.5;
+ for(let r=1;r<=1500;r+=r<60?1:6){
+  const n=Math.round(clamp(Math.PI*r,16,96));let best=null;
+  for(let j=0;j<n;j++){
+   const a=2*Math.PI*j/n,x=at.x+r*Math.cos(a),y=at.y+r*Math.sin(a);if(!(depth(x,y)>=need))continue;
+   // Away from where she was, turned at most a quarter to either side.
+   for(let k=0;k<=12;k++){
+    const turn=(k%2?1:-1)*Math.ceil(k/2)*Math.PI/12,h=a+turn;if(best&&Math.abs(turn)>=best.turn)break;
+    if(![1,2,3].every(q=>depth(x+Math.cos(h)*(L+1)*q,y+Math.sin(h)*(L+1)*q)>=deep)||!floats(x,y,h,need,1,.5)||!free(x,y,h))continue;
+    best={x,y,theta:Math.atan2(Math.sin(h),Math.cos(h)),moved:true,turn:Math.abs(turn)};break;
+   }
+  }
+  if(best){delete best.turn;return best;}
+ }
+ return null;
+}
+
 // ---- Wreckage ---------------------------------------------------------------
 // World x east, y north, z up. A part is a point with a velocity and a spin.
 const MAX_PARTS=40,PART_LIFE=40;
@@ -155,5 +183,5 @@ let on=true;try{on=root.localStorage?.getItem(KEY)!=='off';}catch{}
 const enabled=()=>on;
 function setEnabled(v){on=!!v;try{root.localStorage?.setItem(KEY,on?'on':'off');}catch{}}
 
-root.TackDamage={CLASSES,TARGET,bedBlow,MAX_PARTS,PART_LIFE,classOf,fateFor,hasFuel,effective,stageFor,airStage,breakBlades,create,hit,step,addPart,stepParts,enabled,setEnabled};
+root.TackDamage={CLASSES,TARGET,bedBlow,MAX_PARTS,PART_LIFE,classOf,fateFor,hasFuel,effective,stageFor,airStage,breakBlades,create,hit,step,hullDepth,refloat,addPart,stepParts,enabled,setEnabled};
 });

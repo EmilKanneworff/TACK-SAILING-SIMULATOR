@@ -25,6 +25,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
 | Kikkert med pejling (tast Ø) | `binoculars.js`: øje og nærklip kommer af bådens `length` og `deckY`; nye både får den af sig selv |
 
+En sejlbåd med bom har `boomPush` (N, det hendes folk kan skubbe bommen med, når spilleren holder 4 eller 6): giv det på hvert nyt sejlfartøj med bom, ellers kan hun ikke bakkes ud af vindøjet. `tests/boom-push.test.js` fejler uden. En jolle (`kind: dinghy`) holdes desuden flad af gasten, så længe tasten holdes; det følger af data og skal ikke skrives pr. båd.
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
 En båd med påhængsmotor (eller drev) har `engine:{hp,kg,x,y}` på sit kort: Motorkraft bestemmer så motorens vægt
@@ -67,6 +68,8 @@ huden `tube` (gummibåd/RIB), vægt over 15 t (stor), motorbåd, ellers sejlbåd
 mod det ramte (`TARGET`), fender/dæk (`soft`) og vægten. Grænserne står pr. klasse i `CLASSES`, og alle klasser tager skade.
 `jumpAt` er det trin, hvor folkene springer fra borde. Ild kun med motor og brændstof, i trin 3 og ikke i vand.
 Både meldes gennem `state.touch`; fly gennem deres egne `crashed` og `broken`. Skriv aldrig et fartøjs navn i de to filer.
+"Reparér båd?" (`assets/repair-prompt.js`, tasten J, kun mens spørgsmålet står) kommer 5,5 s efter, at hun er ude af spil (`jumpAt`) eller styrtet.
+`refloat` i `damage.js` finder vandet ud fra kortets `draft`, `daggerDepth`, `rudderDepth` og `foilDrop`: en ny båd får det selv.
 
 ## Sådan tilføjer du en båd
 
