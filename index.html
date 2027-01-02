@@ -6998,6 +6998,7 @@ let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocatio
 // Auto begins where it ended the last time.
 const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStartQuality,detail:0},!!personal.autoLevel),pace=new TackPerformance.Pace(),meter=new TackPerformance.Meter();
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
+let askedWind={};
 let acc=0,lastFrame=0,lastUi=0,fps=60,toastTime=0,coursePauseAt=null;
 let speedReadout=null,slimDock=null,keyLine=null,keyGroups=null,awayHud=null;
 // One place for every message: just over whatever stands at the bottom of the
@@ -8760,6 +8761,10 @@ function frame(now){
     globalThis.SailingCloth.show(render,state,active?clamp(acc/Sim.fixedDt,0,1):1);
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
+    // The wind map of the bearing asked for is made in slices once it has stood still,
+    // so that a fresh start soon after a change does not make it in one picture.
+    if(env.direction!==askedWind.direction)askedWind={direction:env.direction,at:now,ready:false};
+    else if(!askedWind.ready&&now-askedWind.at>800&&env.shelter!==false)askedWind.ready=globalThis.SailingWind.prepare(env.direction);
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
     world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);
     // The old level is drawn until the next one's programs are built.

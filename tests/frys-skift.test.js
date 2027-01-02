@@ -42,3 +42,16 @@ test('the trim picture is drawn in the wind the boat has now, also just after it
  expect(seen.length).toBeGreaterThan(0);
  expect(Math.max(...seen)).toBeLessThan(.001);
 });
+
+// The trim picture no longer makes the wind map of a new bearing on the spot, so
+// it is asked for in slices, and a fresh start soon after finds it made.
+test('the wind map of a new bearing is asked for in slices, also with the game paused',async({page})=>{
+ test.setTimeout(150000);
+ await sail(page);
+ await page.evaluate(()=>document.getElementById('sea').focus());
+ await page.keyboard.press('Space');
+ const from=await page.evaluate(()=>SAILING_GAME.state.time);
+ await page.evaluate(()=>{const W=SailingWind,prepare=W.prepare;window.asked=[];W.prepare=d=>{asked.push(d);return prepare(d);};SAILING_GAME.env.direction=(SAILING_GAME.env.direction+150)%360;});
+ await page.waitForFunction(()=>asked.includes(SAILING_GAME.env.direction),null,{timeout:30000});
+ expect(await page.evaluate(()=>SAILING_GAME.state.time),'paused').toBe(from);
+});
