@@ -24,13 +24,15 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
   const span = (what, [a, b], [u, v], half, low, high, more = {}) => box(what, (a + u) / 2, (b + v) / 2, Math.hypot(u - a, v - b) + (more.longer || 0), 2 * half, Math.atan2(v - b, u - a), low, high, more);
 
   const YACHT = [[-.5, .34], [-.3, .45], [-.05, .5], [.17, .46], [.35, .29], [.46, .11], [.5, .012]], WORK = [[-.5, .4], [-.3, .49], [0, .5], [.22, .46], [.38, .3], [.47, .12], [.5, .02]];
-  const boat = (cx, cy, [x, y, bearing, L, kind]) => {
+  const boat = (cx, cy, [x, y, bearing, L, kind, id]) => {
     const a = bearing * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [cx + x + u * c - v * s, cy + y + u * s + v * c];
     const [plan, beam, deck] = kind === 1 ? L < 7.2 ? [YACHT, .36 * L, .62] : [YACHT, .34 * L, .95 + .022 * L]
       : kind === 2 ? [WORK, 6.4, 1.75] : kind === 3 ? [WORK, .33 * L, .95 + .02 * L] : kind === 5 ? [WORK, 5.2, 1.5] : kind === 6 ? [WORK, 5.6, 1.5] : [YACHT, .335 * L, .72 + .032 * L];
+    // A boat asleep there (sleepers.js) is drawn as wide as she is.
+    const wide = id && B.get(id).beam || beam;
     // The sides fall in towards the waterline; .85 of the beam is what is drawn there.
     for (const [low, high, share] of [[-.35, .1, .62], [.1, .1 + (deck - .1) * .5, .85], [.1 + (deck - .1) * .5, deck, .955]])
-      put({ what: 'moored', low, high, angle: a, length: L, beam, kind, ring: [...plan.map(([u, v]) => at(u * L, v * beam * share)), ...plan.map(([u, v]) => at(u * L, -v * beam * share)).reverse()].reverse() });
+      put({ what: 'moored', low, high, angle: a, length: L, beam: wide, kind, ring: [...plan.map(([u, v]) => at(u * L, v * wide * share)), ...plan.map(([u, v]) => at(u * L, -v * wide * share)).reverse()].reverse() });
     if (!kind) post('mast', ...at(.1 * L, 0), .07, deck, deck + L * 1.14);
   };
   const canal = {}; require('../../assets/kanal')(canal);
@@ -59,7 +61,8 @@ function drawnWorld(sim, root = path.join(__dirname, '../..')) {
       const n = Math.max(1, Math.round(len / 4));
       for (let k = 0; k <= n; k++) for (const side of closed ? [0] : [-1, 1]) { const q = side * (width / 2 - .1); post('pile', a + (u - a) * k / n - q * s, b + (v - b) * k / n + q * c, .1, -3, 1.3); }
     }
-    (port.boats || []).forEach(q => boat(cx, cy, q));
+    // The moored boats as the game has them, those asleep among them (sleepers.js).
+    (sim.chart.ports.find(p => p.id === port.id)?.boats || port.boats || []).forEach(q => boat(cx, cy, q));
     (port.piles || []).forEach(([x, y], i) => post('pile', cx + x, cy + y, .12, -3, 1.4 + hash(i) * .6));
     for (const [, x, y, color, height] of port.beacons) {
       const base = one ? Math.max(-2, land.heightAt(x, y)) : -2, half = !one ? .19 : color === 'leading' ? .175 : .35;

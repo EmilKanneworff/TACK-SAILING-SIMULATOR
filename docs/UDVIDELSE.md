@@ -253,7 +253,12 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Sovende både i havnene (`assets/sleepers.js`): en ny båd får selv en plads på hvert kort ud fra sine mål i
   `boats.js`, og tegnes efter sit skrog (`hullSections`, `hullOffsets`, `mastHeight`, `tubes`, `sailboard`). Hun er en
   række i havnens `boats`, så hun tegnes, gynger og kan sejles på som de andre, uden fysik og uden ekstra tegnekald.
-  `tests/sleepers.test.js` kræver, at alle både i `SailingBoats.ALL` ligger et sted på hvert kort.
+  Pladsen trækkes ved lod med fast frø (`SEED`, aldrig `Math.random`), så vært og gæster tæller samme rækker: en
+  båseplads, der er dyb nok (`hullDepth`), og hvorfra man kan gå om bord. Passer hun ingen bås, ligger hun langs en mole
+  eller bred bro med `AIR` meter vand omkring sig, helst uden for den havn man starter i. Ingen anden havn får flere end
+  6, og kontaktfladen følger hendes rigtige bredde (`beam`). Antallet følger antal
+  bådtyper og havnepladser. En båd, der sejler efter køreplan (`TackFerryLines.LINES`), sover ikke; `ferry-lines.js`
+  skal derfor læses før `sleepers.js` alle steder (side, vært, server). `tests/sleepers.test.js` prøver det.
 - Ryk (gear, bump) må ikke give gratis fart: det skal gå ud og tilbage til nul, ellers driver havnetest.
 - Anker: forhøj ikke bundens holdekræfter; styr med greb på vandret træk. Prøv en hurtig båd, der når enden af kæden.
 - Kæntring ved start: `tests/all-boats-start.test.js`. Prøv flere steder i bølgerne og mål mod main, før noget kaldes en ny fejl.

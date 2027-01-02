@@ -1,11 +1,13 @@
-/* The boats of the game lying asleep in its harbours: at least one of each on
- * every map. A sleeping boat is one more row in her harbour's list of moored
- * boats, [x, y, bearing, length, kind, boat id], so she is drawn with them,
- * heaves with them and can be run into as they can. She has no physics. Where
- * she lies follows from her measures in boats.js: in a berth she fits, and if
- * no berth takes her, at anchor off the biggest harbour. A boat that sails a
- * line by the timetable (simulation/ferry-lines.js) is out on it, and so does
- * not lie asleep too. */
+/* The boats of the game lying asleep in its harbours: at least one of every
+ * kind on every map, spread by lot over the harbours. A sleeping boat is one more
+ * row in her harbour's list of moored boats, [x, y, bearing, length, kind, boat
+ * id], so she is drawn with them, heaves with them and can be run into as they
+ * can. She has no physics. Where she lies follows from the lot (SEED) and her
+ * measures in boats.js: in a berth or alongside a jetty that is long and deep
+ * enough and that one can board her from, and only if there is none, at anchor.
+ * The lot is the same in every window, so that the host of a room and its guests
+ * count the same rows. A boat that sails a line by the timetable
+ * (simulation/ferry-lines.js) is out on it, and so does not lie asleep too. */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
  else install(globalThis);
@@ -13,6 +15,13 @@
 'use strict';
 const chart=g.SeaChart,world=g.SailingWorld,boats=g.SailingBoats;
 if(!chart||!world||!boats)return;
+// The lot the boats are placed by. Another number, another harbour picture.
+const SEED=20270102;
+// Whole-number steps, so that every browser draws the same lot.
+function lot(seed){
+ let a=seed>>>0;
+ return ()=>{a=a+0x6D2B79F5>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+}
 const PI=Math.PI,hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 const origin=port=>[port.cx||0,port.cy||0];
 const clearOfRoutes=(x,y,by)=>(chart.routes||[]).every(([,,pts])=>pts.every((p,i)=>{
@@ -49,21 +58,118 @@ function places(port){
  return alongside(port).filter(p=>afloat(p.x,p.y,1,p.beam/2));
 }
 const rowFor=c=>[c.length,c.kind==='motor'?1:0,c.id];
+const centre=port=>[port.cx??port.x,port.cy??port.y];
 function take(place,c){
  const port=place.port,[cx,cy]=origin(port);
  if(place.row){place.row.splice(3,3,...rowFor(c));place.taken=true;return;}
  (port.boats||=[]).push([place.x-cx,place.y-cy,place.angle*180/PI,...rowFor(c)]);place.taken=true;
 }
-const fits=(p,c)=>!p.taken&&c.length<=p.length+1.2&&c.beam<=p.beam+.8;
-function berth(list,c,seed){
- let best=null,score=Infinity;
- for(const [i,p] of list.entries())if(fits(p,c)){
-  const v=Math.abs(p.length-c.length)+hash(seed*7.3+i)*1.5;
-  if(v<score){best=p;score=v;}
- }
- if(!best)return false;
- take(best,c);return true;
+const where=p=>{if(!p.row)return {x:p.x,y:p.y,theta:p.angle};const [ox,oy]=origin(p.port);return {x:ox+p.row[0],y:oy+p.row[1],theta:p.row[2]*PI/180};};
+// Points all over her hull, narrowing to the bow, about `step` metres apart.
+function hull(at,length,beam,step=length/4){
+ const c=Math.cos(at.theta),s=Math.sin(at.theta),out=[],n=Math.max(4,Math.ceil(length*.96/step)),m=Math.max(2,Math.ceil(beam/2/step));
+ for(let i=0;i<=n;i++){const u=-.48+.96*i/n;for(let k=-m;k<=m;k++){const w=k/m*beam/2*Math.min(1,(.5-u)/.35);out.push([at.x+c*u*length-s*w,at.y+s*u*length+c*w]);}}
+ return out;
 }
+// Within the outline of a jetty that is planked all over.
+const onPlanks=(port,x,y)=>(port.docks||[]).some(([,,path,,closed])=>{
+ if(!closed)return false;
+ let is=false;for(let i=0,j=path.length-1;i<path.length;j=i++){const [a,b]=path[i],[p,q]=path[j];if((b>y)!==(q>y)&&x<(p-a)*(y-b)/(q-b)+a)is=!is;}
+ return is;
+});
+// None of her lies in or under a jetty, mole or platform.
+// The points lie closer than a jetty is wide.
+const beside=(port,at,c)=>hull(at,c.length,c.beam,1).every(([x,y])=>world.dockClear(x,y,.6)&&!onPlanks(port,x,y));
+const deep=(at,c)=>hull(at,c.length,c.beam).every(([x,y])=>world.heightAt(x,y)<-(c.hullDepth+.3));
+// One can step aboard from a jetty or mole: its side is within reach of hers.
+function boardable(port,at,c){
+ const cos=Math.cos(at.theta),sin=Math.sin(at.theta),half=c.length/2;
+ for(const [,stone,path,width=stone?1.45:.85] of port.docks||[])for(let i=1;i<path.length;i++){
+  const [a,b]=path[i-1],[p,q]=path[i];
+  if(off(at.x,at.y,path[i-1],path[i])>half+width+3)continue;
+  const n=Math.max(1,Math.ceil(Math.hypot(p-a,q-b)/.5));
+  for(let k=0;k<=n;k++){
+   const dx=a+(p-a)*k/n-at.x,dy=b+(q-b)*k/n-at.y,u=dx*cos+dy*sin,v=dy*cos-dx*sin,wide=c.beam/2*Math.max(.15,Math.min(1,(half-u)/(c.length*.35)));
+   // Walking reaches 2.2 m from her side (walk.js), from anywhere on the planks.
+   if(Math.hypot(Math.max(0,Math.abs(u)-half),Math.max(0,Math.abs(v)-wide))<=(stone?.65:width/2)+1.6)return true;
+  }
+ }
+ return false;
+}
+// Metres from a point to a stretch.
+const off=(x,y,[a,b],[p,q])=>{const dx=p-a,dy=q-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a-t*dx,y-b-t*dy);};
+// Nothing else lies where her hull would be.
+function clear(port,at,c){
+ const [ox,oy]=origin(port),points=hull(at,c.length,c.beam,1.5);
+ return (port.boats||[]).every(b=>{
+  const x=ox+b[0],y=oy+b[1],t=b[2]*PI/180,beam=b[5]?boats.get(b[5]).beam:beamOf(b[3],b[4]),half=Math.max(0,b[3]-beam)/2;
+  if(Math.hypot(x-at.x,y-at.y)>(b[3]+c.length)/2+3)return true;
+  const end=k=>[x+Math.cos(t)*half*k,y+Math.sin(t)*half*k];
+  return points.every(([u,v])=>off(u,v,end(-1),end(1))>beam/2+.35);
+ });
+}
+// Worked out once for each harbour and kind.
+const alongsides=new Map();
+const along=(port,c)=>{const key=port.id+' '+c.id;if(!alongsides.has(key))alongsides.set(key,quays(port,c));return [...alongsides.get(key)];};
+// Metres of open water a long one alongside is given to the other sleepers.
+const AIR=14;
+const roomy=(port,at,c)=>{
+ const [ox,oy]=origin(port),ends=(x,y,t,length)=>[-1,1].map(k=>[x+Math.cos(t)*length/2*k,y+Math.sin(t)*length/2*k]);
+ const [a,b]=ends(at.x,at.y,at.theta,c.length);
+ return (port.boats||[]).every(r=>{
+  if(!r[5])return true;
+  const [p,q]=ends(ox+r[0],oy+r[1],r[2]*PI/180,r[3]),wide=(c.beam+boats.get(r[5]).beam)/2;
+  // Sampled along both: no part of one near any part of the other.
+  return [0,.25,.5,.75,1].every(k=>off(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,p,q)>wide+AIR);
+ });
+};
+// Places alongside the jetties and moles for a boat of her size, wherever the
+// water is deep enough and free: for those too long or too deep for a berth.
+function quays(port,c){
+ const out=[],half=c.length/2,ferries=world.mooringsOf(port.id).filter(m=>m.carFerry||m.ferry),lines=(g.TackFerryLines?.LINES||[]).flatMap(l=>l.legs||[]);
+ const [cx,cy]=centre(port),spawn=g.ArchipelagoData?.spawn;
+ // Only at moles and broad piers: the narrow jetties are left for one's own boat.
+ for(const [,stone,path,width=stone?1.45:.85,closed] of port.docks||[])if(stone||closed)for(let i=1;i<path.length;i++){
+  const [a,b]=path[i-1],[p,q]=path[i],len=Math.hypot(p-a,q-b),angle=Math.atan2(q-b,p-a),cos=Math.cos(angle),sin=Math.sin(angle);
+  for(let s=Math.min(len/2,half*.6);s<=len;s+=3)for(const side of [-1,1]){
+   const away=(stone?.65:width/2)+c.beam/2+.9,at={x:a+cos*s-sin*away*side,y:b+sin*s+cos*away*side,theta:side<0?angle:angle+PI};
+   if(port.radius&&Math.hypot(at.x-cx,at.y-cy)>port.radius)continue;
+   // The ferries, their ways and the water one starts on are left free.
+   if((port.piles||[]).map(([u,v])=>[u+origin(port)[0],v+origin(port)[1]]).some(([u,v])=>Math.hypot(u-at.x,v-at.y)<half+1.5&&off(u,v,[at.x-Math.cos(angle)*half,at.y-Math.sin(angle)*half],[at.x+Math.cos(angle)*half,at.y+Math.sin(angle)*half])<c.beam/2+1))continue;
+   if(ferries.some(m=>Math.hypot(m.x-at.x,m.y-at.y)<half+30)||spawn&&Math.hypot(spawn.x-at.x,spawn.y-at.y)<half+45)continue;
+   if(lines.some(leg=>leg.some((pt,k)=>k&&off(at.x,at.y,leg[k-1],pt)<c.beam/2+12)))continue;
+   out.push({port,x:at.x,y:at.y,angle:at.theta,length:c.length,beam:c.beam});
+  }
+ }
+ return out;
+}
+const fits=(p,c)=>!p.taken&&c.length<=p.length+1.2&&c.beam<=p.beam+.8;
+// One of them drawn by lot that will do. Each is only looked at when drawn, for
+// the looking is what takes time when the page loads.
+function byLot(list,ok,random){
+ while(list.length){
+  const i=Math.floor(random()*list.length),p=list[i];
+  if(ok(p))return p;
+  list[i]=list[list.length-1];list.pop();
+ }
+ return null;
+}
+// A place for her in this harbour, drawn by lot: a berth of about her size, or
+// any she fits.
+function berth(h,c,random){
+ const ok=p=>{const at=where(p);return deep(at,c)&&boardable(h.port,at,c);};
+ const found=byLot(h.list.filter(p=>fits(p,c)&&p.length<c.length+4),ok,random)||byLot(h.list.filter(p=>fits(p,c)),ok,random);
+ if(found)take(found,c);
+ return !!found;
+}
+// For one that no berth takes: alongside a mole or a broad pier.
+function alongQuay(h,c,random){
+ const found=byLot(along(h.port,c),p=>{const at=where(p);return deep(at,c)&&boardable(h.port,at,c)&&beside(h.port,at,c)&&clear(h.port,at,c)&&roomy(h.port,at,c);},random);
+ if(found)take(found,c);
+ return !!found;
+}
+// The harbours in an order drawn by lot, the big ones more often first.
+const order=(harbours,random)=>harbours.map(h=>[h,random()**(1/(h.list.length+1)**.8)]).sort((a,b)=>b[1]-a[1]).map(([h])=>h);
 // Rings in the outer half of the harbour, well off its quays if there is room.
 function anchor(port,c,seed,room){
  const [cx,cy]=port.cx===undefined?[port.x,port.y]:[port.cx,port.cy],radius=port.radius||120,half=c.length/2;
@@ -78,27 +184,43 @@ function anchor(port,c,seed,room){
  }
  return false;
 }
-function install_(){
+function lay(){
  if(chart.sleeping)return;
  chart.sleeping=true;
- const harbours=chart.ports.map(port=>({port,list:places(port)})).sort((a,b)=>b.list.length-a.list.length);
+ const harbours=chart.ports.map(port=>({port,list:places(port)}));
  if(!harbours.length)return;
+ // How many the map draws: one of every kind and a few in each harbour but the
+ // biggest. Each is one more boat to draw, so a harbour also holds no more than
+ // its few, and the biggest takes the rest.
+ const biggest=harbours.reduce((a,h)=>h.list.length>a.list.length?h:a);
+ for(const h of harbours)h.most=h===biggest?Infinity:Math.min(6,Math.ceil(h.list.length/4));
+ const hasRoom=h=>(h.port.boats||[]).filter(b=>b[5]).length<h.most;
+ const many=harbours.reduce((a,h)=>a+(h===biggest?0:h.most),boats.ALL.length);
  // Those out on a timetable here are not in harbour as well.
  const here=id=>chart.ports.some(p=>p.id===id);
  const timed=new Set((g.TackFerryLines?.LINES||[]).filter(l=>l.legs&&l.stops.every(here)).map(l=>l.boat));
- const all=boats.ALL.filter(c=>!timed.has(c.id));
- // The biggest harbour has one of every kind.
- const [first,...others]=harbours;
- const rest=all.filter((c,i)=>!berth(first.list,c,i));
- for(const [i,c] of rest.entries())[14,4].some(room=>harbours.some(h=>anchor(h.port,c,i+1,room)));
- // Every other harbour has a few, taking turns.
- let next=0;
- for(const [h,{list}] of others.entries()){
-  let want=Math.min(6,Math.ceil(list.length/4));
-  for(let tries=0;want>0&&tries<all.length;tries++,next++)if(berth(list,all[next%all.length],h*31+next))want--;
+ const all=boats.ALL.filter(c=>!timed.has(c.id)),random=lot(SEED);
+ // One of every kind, the biggest first while there is most room.
+ let placed=0;
+ for(const [i,c] of [...all].sort((a,b)=>b.length-a.length||(a.id<b.id?-1:1)).entries()){
+  const turn=order(harbours,random);
+  const open=turn.filter(hasRoom);
+  // The harbour one starts in keeps its quays free, as long as others have room.
+  const away=open.filter(h=>h!==biggest);
+  if(open.some(h=>berth(h,c,random))||away.some(h=>alongQuay(h,c,random))||open.some(h=>alongQuay(h,c,random))||turn.some(h=>berth(h,c,random))||turn.some(h=>alongQuay(h,c,random))||[14,4].some(room=>turn.some(h=>anchor(h.port,c,i+1,room))))placed++;
+ }
+ // More of some, up to as many as the map has room to draw.
+ // Only of those that fit an ordinary berth: one of each big one is enough.
+ const small=all.filter(c=>harbours.some(h=>h.list.some(p=>c.length<=p.length+1.2&&c.beam<=p.beam+.8)));
+ // First a boat in every harbour that has places for one and got none.
+ const anySmall=()=>small[Math.floor(random()*small.length)];
+ for(const h of harbours)if(small.length&&placed<many&&h.list.length&&!(h.port.boats||[]).some(b=>b[5]))for(let tries=0;tries<6;tries++)if(berth(h,anySmall(),random)){placed++;break;}
+ for(let tries=0;small.length&&placed<many&&tries<many*6;tries++){
+  const h=order(harbours,random).find(hasRoom);
+  if(h&&berth(h,anySmall(),random))placed++;
  }
 }
-install_();
+lay();
 // The sleeping boats of a harbour in world measure, for drawing and boarding.
 function of(port){
  const [ox,oy]=origin(port);

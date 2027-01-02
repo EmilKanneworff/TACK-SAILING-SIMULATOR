@@ -83,10 +83,12 @@ function heap(top,lean,step){for(let high=top;high>-2.6;high-=.55)step(lean*(top
 const straight=(p,q,r)=>{const a=Math.atan2(q[1]-p[1],q[0]-p[0]),b=Math.atan2(r[1]-q[1],r[0]-q[0]);return Math.abs(Math.atan2(Math.sin(b-a),Math.cos(b-a)))<.3;};
 // The plans of the boats that lie in the harbours, as they are drawn.
 const YACHT=[[-.5,.34],[-.3,.45],[-.05,.5],[.17,.46],[.35,.29],[.46,.11],[.5,.012]],WORK=[[-.5,.4],[-.3,.49],[0,.5],[.22,.46],[.38,.3],[.47,.12],[.5,.02]];
-function lying(cx,cy,[x,y,bearing,L,kind]){
+function lying(cx,cy,[x,y,bearing,L,kind,id]){
  const a=bearing*PI/180,c=Math.cos(a),s=Math.sin(a),at=(u,v)=>[cx+x+u*c-v*s,cy+y+u*s+v*c];
  const [plan,beam,deck]=kind===1?L<7.2?[YACHT,.36*L,.62]:[YACHT,.34*L,.95+.022*L]:kind===2?[WORK,6.4,1.75]:kind===3?[WORK,.33*L,.95+.02*L]:kind>4?[WORK,kind===5?5.2:5.6,1.5]:[YACHT,.335*L,.72+.032*L];
- const ring=share=>[...plan.map(([u,v])=>at(u*L,-v*beam*share)),...plan.map(([u,v])=>at(u*L,v*beam*share)).reverse()];
+ // A boat asleep there (sleepers.js) is as wide as she is, not as her length says.
+ const wide=id&&root.SailingBoats?.get(id).beam||beam;
+ const ring=share=>[...plan.map(([u,v])=>at(u*L,-v*wide*share)),...plan.map(([u,v])=>at(u*L,v*wide*share)).reverse()];
  // She swims up to the deck line, and is fuller there than at the water.
  const matter=kind>4?'steel':'laminate',mid=.1+(deck-.1)*.5;
  block('moored','moored',matter,ring(.90),-.5,mid,{capped:true});block('moored','moored',matter,ring(1),mid,deck,{rests:true});
