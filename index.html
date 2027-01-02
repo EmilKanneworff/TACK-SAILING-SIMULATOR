@@ -454,6 +454,7 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <link rel="stylesheet" href="assets/trim-gauge.css">
 <link rel="stylesheet" href="assets/helm-view.css">
 <link rel="stylesheet" href="assets/lessons.css">
+<link rel="stylesheet" href="assets/harbour-drills.css">
 <link rel="stylesheet" href="assets/map-place.css">
 <link rel="stylesheet" href="assets/tell-tales.css">
 <link rel="stylesheet" href="assets/part-card.css">
@@ -740,6 +741,7 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <div class="menu-card"><div class="weather-row"><label for="difficulty">Sværhedsgrad<small>Let: besætningen flytter vægten og holder kursen. Svær: du styrer alt.</small></label><select id="difficulty"><option value="easy">Let</option><option value="hard">Svær</option></select></div></div>
 <div class="menu-card">
   <button type="button" id="lessonsButton" data-sub="Korte lektioner med Prøv selv" aria-haspopup="dialog" aria-controls="lessonsPanel">Lektioner</button>
+  <button type="button" id="drillsButton" data-sub="Læg til, kast los og tag en bøje" aria-haspopup="dialog" aria-controls="drillPanel">Havneøvelser</button>
   <button type="button" id="settingsHelp" data-sub="Se taster og gode råd">Styring og sejltips</button>
   <button id="viewButton" class="menu-switch" aria-label="Skjul instrumenter" aria-pressed="false" title="Fri udsigt · skjul instrumenter"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg><span id="viewLabel">Skjul instrumenter</span></button>
 </div>
@@ -1631,6 +1633,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/tell-tale-view.js"></script>
 <script src="assets/helm-view.js"></script>
 <script src="assets/lessons.js"></script>
+<script src="assets/harbour-drills.js"></script>
 <script src="assets/craft-kit.js"></script>
 <script src="assets/ferry-people.js"></script>
 <script src="assets/guests-view.js"></script>
@@ -7166,7 +7169,7 @@ function resumeFromFocus(){
   if(resume&&started&&!course.finished)setPause(false);
 }
 function syncPause(){const p=paused||modalPaused;$('pauseBadge').hidden=!started||!paused||modalPaused||course.finished;$('pauseButton').classList.toggle('active',p);$('pauseButton').setAttribute('aria-label',p?'Fortsæt sejlads':'Pause');$('pauseLabel').textContent=p?'Fortsæt':'Pause';$('pauseIcon').innerHTML=p?'<path d="m8 5 11 7-11 7V5Z"/>':'<path d="M8 5v14M16 5v14"/>';$('coach').hidden=!started||p||!env.helpers;}
-const gamePanels=['settings','help','details','boatPicker','lobbyPanel','racePreview','courseEditor','startLocationPicker','guestsPanel','lessonsPanel'];
+const gamePanels=['settings','help','details','boatPicker','lobbyPanel','racePreview','courseEditor','startLocationPicker','guestsPanel','lessonsPanel','drillPanel','drillResult'];
 const panelOpeners=new Map();
 function syncPanelTriggers(){
   const settingsOpen=!$('settings').hidden;
@@ -7256,6 +7259,7 @@ function lessonGame(){
     // Open water and a steady wind across the boat. Only in memory: the
     // player's own weather is what is saved, and it comes back afterwards.
     sail:sea=>{
+      drills?.stop();
       if(!started)startView('free');
       lessonHold={helmHold:env.helmHold};
       Object.assign(env,{speed:sea.speed,direction:sea.direction,gusts:0,waveHeight:0,chop:0,current:0,shelter:false,helmHold:true});
@@ -7288,6 +7292,53 @@ function lessonGame(){
       
       // A sailboard's boom is on the lever of her own controls, not the sheet.
       trim:P.configFor(state).sailboard?bridge.order.throttle:$('sheetControl').value/100,heading:state.theta,time:state.time})
+  };
+}
+// What a harbour drill may do with the game (assets/harbour-drills.js). It rests
+// on the lessons' own: the same weather is held and given back.
+let drills;
+function drillGame(){
+  const lesson=lessonGame(),carries=()=>globalThis.SailingGear.list(env.boatId);
+  return {...lesson,scene:()=>world,size:()=>B.get(env.boatId),
+    open:id=>openPanel(id,null,false),close:id=>closePanel(id),
+    refuses:()=>globalThis.FriVindLobby?.fleet?.session?'Havneøvelser kan ikke tages, mens I sejler sammen.'
+      :globalThis.TackAirMode?.active||!globalThis.TackDrills.eligible(B.get(env.boatId),carries())?'Vælg en motorbåd eller en sejlbåd med motor under Vælg båd.':'',
+    sail:(drill,wind)=>{
+      lessons?.stop();
+      if(!started)startView('free');
+      lessonHold={helmHold:env.helmHold,shelter:env.shelter};
+      Object.assign(env,wind,{gusts:0,waveHeight:0,chop:0,current:0,shelter:false,helmHold:false});
+      const c=B.get(env.boatId),gear=carries(),q=globalThis.TackDrills.QUAY,off=c.beam/2+.45;
+      const from=drill.start.alongside?{x:q.x+q.out[0]*off,y:q.y+q.out[1]*off,theta:drill.start.theta}:drill.start;
+      reset('free',null,from);
+      state.windClimate={speed:wind.speed,direction:wind.direction,gusts:0};
+      // Under power with the sails down, as one comes and goes in a harbour.
+      if(gear.includes('engine')){
+        rigCommand.mainDown=rigCommand.jibDown=true;
+        state.sailSet={main:0,jib:0,mainDown:true,jibDown:true};
+        globalThis.TackGear.order('engine',0);
+      }
+      if(drill.start.alongside&&globalThis.SailingGear.holdFast(state)){
+        globalThis.TackGear.order('berth',true);
+        // At a quay her lines go ashore only, not out to piles on the other side.
+        const ashore=state.gear.berth.lines.filter(l=>l.to.height>.5);
+        if(ashore.length>1)state.gear.berth.lines=ashore;
+        if(gear.includes('fenders')){state.gear.fenders=1;globalThis.TackGear.order('fenders',true);}
+      }
+      previous=snapshot(state);
+      syncSettings();updateUI();$('sea').focus({preventScroll:true});
+    },
+    facts:drill=>{
+      const order=globalThis.TackGear.command,gear=state.gear,berth=gear?.berth,c=B.get(state.boatId);
+      const bow=P.bodyPoint(state,globalThis.SailingGear.bowPoint(c)),mark=globalThis.SailingGear.buoys.find(b=>b.id===drill.buoy);
+      return {time:state.time,x:state.x,y:state.y,speed:Math.hypot(state.vx,state.vy),
+        hands:!!(order.engine||order.bow||bridge.order.throttle||Math.abs(state.rudder||0)>.03||!!order.berth!==!!drill.start.alongside),
+        moored:!!(state.motor?.moored||berth&&(berth.phase==='fast'||drill.goal==='away')),
+        lines:state.motor?.moored?2:berth?.lines.length??0,
+        bowAway:mark?Math.hypot(bow.x-mark.x,bow.y-mark.y):Infinity,hooked:!!mark&&gear?.mooring?.buoy===mark.id,
+        fenders:carries().includes('fenders')?(gear?.fenders??0)>.8:null,
+        touch:state.touch,aground:!!(state.ground?.contact&&!state.ground.dockId)};
+    }
   };
 }
 function showGuests(){
@@ -8057,7 +8108,7 @@ function bind(){
   $('preferencesButton').onclick=e=>openSettings('personal',e.currentTarget);
   $('touchBoatMenu').onclick=e=>openPanel('boatPicker',e.currentTarget);
   $('touchRaceMenu').onclick=()=>$('raceButton').click();
-  $('settingsButton').onclick=e=>openSettings('weather',e.currentTarget);$('settingsHelp').onclick=()=>openPanel('help');$('detailsButton').onclick=()=>openPanel('details');$('lessonsButton').onclick=e=>openPanel('lessonsPanel',e.currentTarget);
+  $('settingsButton').onclick=e=>openSettings('weather',e.currentTarget);$('settingsHelp').onclick=()=>openPanel('help');$('detailsButton').onclick=()=>openPanel('details');$('lessonsButton').onclick=e=>openPanel('lessonsPanel',e.currentTarget);$('drillsButton').onclick=e=>openPanel('drillPanel',e.currentTarget);
   for(const id of ['introDifficulty','difficulty'])$(id).onchange=()=>setDifficulty($(id).value);
   $('foilBoatButton').onclick=()=>openPanel('boatPicker');
   document.querySelectorAll('[data-boat]').forEach(b=>b.onclick=()=>chooseBoat(b.dataset.boat));
@@ -9515,6 +9566,7 @@ try{
     done:()=>{if(started)$('sea').focus({preventScroll:true});}});
   gear=createGearPanel();
   lessons=globalThis.TackLessons.now=new globalThis.TackLessons.Runner(lessonGame());
+  drills=globalThis.TackDrills.now=new globalThis.TackDrills.Runner(drillGame());
   launch=globalThis.TackLaunch.now=new globalThis.TackLaunch({state:()=>state,easy:()=>env.difficulty==='easy',toast,setText,holdKey,wake:()=>audio.start(),focusSea:()=>$('sea').focus({preventScroll:true}),
     restart:()=>start('free'),camera:()=>{lastRenderAt=0;updateUI();},wanted:()=>!globalThis.TackRegion?.world&&!waveTrial&&!windTrial&&personal.launch!=='water'&&personal.launch,
     lever:()=>!!bridge.order.throttle,neutral:()=>bridge.now.neutral?.(),kept:key=>personal[key],keep:(key,value)=>{personal[key]=value;savePreferences();updateUI();},
