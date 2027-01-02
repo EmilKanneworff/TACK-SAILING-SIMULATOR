@@ -991,6 +991,12 @@ function sheetOut(t,beta,out){
  const {cut:{x,y,S},net:{clewReach:reach,chi}}=t,{car,wide}=carAt(t,beta,out);
  return Math.hypot(x-reach*Math.cos(beta)-car,y+S.clewRise*chi-S.lead.y-S.lead.hard*(S.lead.fade?1-smooth(S.lead.fade[0]*DEG,S.lead.fade[1]*DEG,Math.abs(beta)):1),reach*Math.sin(beta)-wide);
 }
+// In a tack the crew of a drawn jib with winches lets the old sheet run and takes
+// the new one in only when the jib has come through. FREE: how much more rope the
+// clew has meanwhile, by the reach of the foot (by eye). The phases are read from
+// the boat and change nothing in how she sails.
+const FREE=.2;
+const tackOf=(t,s,c)=>{const P=root.TackPhase||globalThis.TackPhase;return c.drawnCloth&&c.winchX&&P?P.read(t.tack||={},s):null;};
 function jibRopes(t,s,c,wind,h,main){
  const {side:wanted,limit,out}=jibTrim(s,c,wind),side=wanted||t.fast||s.jibLee||Math.sign(s.boom)||1,goal=sheetOut(t,limit,out),{car,wide}=carAt(t,limit,out),{cut:{S}}=t,front=c.mastX+.16;
  if(t.fast!==side||!h){
@@ -999,7 +1005,13 @@ function jibRopes(t,s,c,wind,h,main){
  }
  // What the crew lets out goes at once. A slack sheet comes in hand over hand, and
  // one that pulls harder than a man can hold is wound in on the winch.
- t.line=goal>t.line?goal:Math.max(goal,t.line-S.haul*(t.sheet<600?1:.2)*h);
+ const tack=tackOf(t,s,c),hand=S.haul*(t.sheet<600?1:.2);
+ if(tack?.phase==='slip'&&h)t.line=Math.max(t.line,goal+FREE*t.net.clewReach);
+ else{
+  // Brought home evenly while the man at the winch works, not snatched.
+  const left=tack?.phase==='hal'?(root.TackPhase||globalThis.TackPhase).HAUL-.3-(s.time-tack.slipped):0;
+  t.line=goal>t.line?goal:Math.max(goal,t.line-(left>0?Math.min(hand,(t.line-goal)/left):hand)*h);
+ }
  t.car=car;t.wide=wide;
  const cp=Math.cos(s.pitch||0);
  for(let j=0;j<ROWS;j++)behind[j]=main?besideMast(main,t.y[j*WIDE+4],c):0;

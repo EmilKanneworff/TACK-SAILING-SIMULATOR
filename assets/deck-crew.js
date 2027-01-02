@@ -195,11 +195,10 @@
   // In a tack nobody waits on the rail for the boom: they come in a second
   // before the bow is through the wind, and do not go back out on the old side.
   function errand(scene,s,q,index){
-    const crew=scene.deckCrew,own=crew.people[index],twa=s.wind?.twa||0,up=-(s.omega||0)*Math.sign(twa);
-    if(up>.07&&Math.abs(twa)<up*1.25)crew.came=s.time;
+    const crew=scene.deckCrew,own=crew.people[index],twa=s.wind?.twa||0,{came}=global.TackPhase.read(crew.tack||={},s);
     // Out again once well over on the other side.
     const lee=q.side*twa<0,over=own.side*q.side<.5;
-    return q.degree>1.1&&(crew.came===s.time||(lee||over)&&s.time-crew.came<(over?5:2.5))?{degree:1.1,side:q.side}:null;
+    return q.degree>1.1&&(came===s.time||(lee||over)&&s.time-came<(over?5:2.5))?{degree:1.1,side:q.side}:null;
   }
 
   // What a racing sailor is about: down on one knee when it is quiet, on their
