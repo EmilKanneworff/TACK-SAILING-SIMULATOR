@@ -273,7 +273,6 @@ and application hashes so results can be matched to this deliverable.
    disclosure of technical data. Physics and held-key handling are unchanged. */
 :root{--panel:rgba(12,36,44,.88);--line:#c5e9e22b;--muted:#a8c4c5}
 .topbar{left:22px;right:22px;top:18px;align-items:flex-start}.brand strong{font-size:16px;letter-spacing:2.4px}.brand svg{width:25px;height:31px}.brand small{font-size:8px;letter-spacing:1.6px;max-width:260px}.tools{gap:6px}.tools .icon{height:36px;min-width:36px;border-radius:9px;box-shadow:none}.tools .icon svg{width:17px;height:17px}.tools .icon-text{font-size:11px;padding:0 10px}.weather-button small{display:none}.tools .weather-button{width:auto!important;min-width:67px;padding:0 10px!important}.weather-button span{font-size:11px}.topbar>.segmented{display:none}
-.send-puff{position:fixed;left:24px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:18px;color:var(--cream);font-size:12px}.send-puff[hidden]{display:none}@media(pointer:coarse) and (max-width:1000px){.send-puff{left:auto;right:10px;top:152px}}.send-puff svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .coach{top:auto;bottom:150px;left:50%;transform:translateX(-50%);border:0;background:rgba(10,33,40,.76);box-shadow:none;border-radius:7px;padding:8px 12px;font-size:11px;max-width:min(650px,90vw)}.coach small{font-size:10px}.coach:not(.warn) .status-dot{box-shadow:none}.coach.quiet{opacity:0;pointer-events:none}.toast{top:auto!important;bottom:158px!important;max-width:560px;font-size:11px}.paused-badge{top:80px}.recover{z-index:8}.assist-note{position:absolute;bottom:calc(100% + 9px);left:0;width:max-content;max-width:270px;background:#173f44;border:1px solid #7ae4cf60;font-size:10px;padding:7px 10px;box-shadow:none}
 .sailing-dock{position:absolute;z-index:3;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:18px;max-width:calc(100vw - 40px);padding:15px 17px 12px;border-radius:15px;pointer-events:auto;box-shadow:0 6px 25px #07262b20}
 .sailing-dock>.glass{background:none;border:0;box-shadow:none;backdrop-filter:none}.sailing-dock .speed-card{display:block;position:relative;width:112px;min-width:112px;padding:0;border-radius:0}.sailing-dock .speed-readout{margin:4px 0 0;gap:5px}.sailing-dock .speed-readout strong{font-size:40px;font-weight:400;letter-spacing:-1.7px}.sailing-dock .speed-readout span{font-size:9px}.sailing-dock .eyebrow{font-size:7px;letter-spacing:.8px;white-space:nowrap}#speedModeLabel{max-width:100%;overflow:hidden;text-overflow:ellipsis}.control-hint{position:absolute;left:16px;top:-21px;font-size:10px;letter-spacing:1px;text-shadow:0 1px 4px #092c35;color:#fff}.control-hint span{font-size:9px;letter-spacing:0;color:#d8e9e7}
@@ -534,7 +533,6 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
   
   <div class="bottom-hints" hidden=""><div class="keys"><span><kbd>← →</kbd> Kurs</span><span><kbd>↑ ↓</kbd> Skøde</span><span><kbd>1 2 3</kbd> Vægt</span><span><kbd>F H M</kbd> Grupper</span><span class="foil-only">Foils betjenes af besætningen</span><span><kbd>?</kbd> Hjælp</span></div><span class="camera-label" id="cameraLabel">FØLGEKAMERA · BALANCEHJÆLP</span></div>
   <div class="toast" id="toast" role="status" hidden=""></div>
-  <button type="button" class="glass send-puff" id="sendPuff" title="Øv dig: et vindpust sejler ned mod dig" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>Send et pust</button>
   <div class="recover glass" id="recoverPanel" hidden=""><h2 id="recoveryTitle">Båden er kæntret</h2><p id="recoveryDescription">Besætningen får hjælp til at rejse båden. Opretningen starter automatisk.</p><button id="recoverButton" hidden="" disabled="">Automatisk opretning</button><progress id="recoveryProgress" value="0" max="1" hidden=""></progress><small id="recoveryLabel" hidden="">Retter op …</small></div>
   <aside class="debug glass" id="debug" hidden=""><strong>FYSIK / FAST 60 Hz</strong><pre id="debugValues"></pre><button id="selfTest">Kør kontrolscenarier</button><div id="testResults" class="test-results" hidden=""></div></aside>
 <section id="sailingDock" class="sailing-dock glass" aria-label="Sejladsens vigtigste instrumenter">
@@ -1962,7 +1960,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.fineWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,...this.vWake.uniforms,...global.TackRotorWashView.uniforms(T),skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},squallStrength:{value:0},puffAt:{value:new T.Vector4()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.fineWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,...this.vWake.uniforms,...global.TackRotorWashView.uniforms(T),skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},squallStrength:{value:0},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()},hullDry:{value:0}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
@@ -6769,7 +6767,6 @@ class SailingScene {
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;
     uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);uniforms.gustShift.value.set(env.gustAlong||0,env.gustAcross||0);
     uniforms.squallStrength.value=wind.squallStrength(env);
-    const puff=wind.puffCentre(env,s.time);uniforms.puffAt.value.set(puff?.x??0,puff?.y??0,puff?1:0,0);
     uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
     uniforms.waveManaged.value.set(Number(!!from.managed),Number(!!to.managed));
     const rippleTarget=to.managed?clamp(env.chop,0,1):Number.isFinite(env.waveHeight)?global.SailingSettings.seaShape(env.waveHeight).ripples:1;
@@ -7127,25 +7124,18 @@ window.addEventListener('unhandledrejection',e=>survive(e.reason));
 const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet,boats=fleet?.inWorld?fleet.boats:globalThis.TackRivalView?.fleet?.boats??null,ferries=globalThis.TackFerryTraffic?.fleet?.boats;return ferries?.size?new Map([...(boats||[]),...ferries]):boats;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,tellView=null,launch=null,walker=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
-// Wind that can be seen coming (gust-coach.js): the message, and the button
-// that sends a puff. Alone, a puff of one's own; with others, only the message,
-// since theirs is the same wind.
+// Wind that can be seen coming (gust-coach.js): a short message before a puff
+// or a squall reaches the boat.
 const coach=new globalThis.TackGustCoach.Coach(globalThis.SailingWind);
 let coachAt=0;
-function coachTick(now,multiplayer,active){
-  if(multiplayer)delete env.puff;
+function coachTick(now,active){
   const sailing=started&&globalThis.TackGustCoach.sails(B.get(state.boatId));
-  $('sendPuff').hidden=!sailing||multiplayer||mode==='course'||!!launch?.on;
   if(!sailing||!active||now<coachAt)return;
   coachAt=now+500;
   // A message already up is left to be read.
   if(!$('toast').hidden)return;
   const message=coach.watch(state,liveEnv(),P.windAt);
   if(message)toast(message,5);
-}
-function sendPuff(){
-  if(!started||globalThis.FriVindLobby?.fleet?.inWorld)return;
-  toast(coach.send(state,env),5);$('sendPuff').blur();
 }
 function clearInput(){
   bridge?.release();engineLever?.release();
@@ -8074,7 +8064,7 @@ function bind(){
   globalThis.TackAirMode?.picker(id=>{if(TackAirMode.enter(id,airGame))closePanel('boatPicker');});
   document.querySelectorAll('[data-pose]').forEach(b=>b.onclick=()=>setPose(+b.dataset.pose));
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closePanel(b.dataset.close));
-  $('restartButton').onclick=()=>start();$('sendPuff').onclick=sendPuff;$('recoverButton').onclick=recover;
+  $('restartButton').onclick=()=>start();$('recoverButton').onclick=recover;
   for(const key of ['controlSensitivity','controlRate','motionDamping'])$(key).oninput=()=>{env[key]=+$(key).value;settingChanged();};
   $('cameraResponse').oninput=()=>{env.cameraResponse=+$('cameraResponse').value;syncSettings();};
   let layoutFrame=0,dockStage=0;
@@ -8724,7 +8714,7 @@ function frame(now){
   // The dock and the sound follow the pictures. On a break they need less.
   const uiDue=now-lastUi>65;
   if(renderDue||uiDue){audio.update(state,active);updateLiveControls(uiDue);}
-  coachTick(now,multiplayer,active);
+  coachTick(now,active);
   if(uiDue){updateUI(now);lastUi=now;}if(toastTime&&now>toastTime){$('toast').hidden=true;toastTime=0;}
 }
 

@@ -427,8 +427,6 @@
   // into it, so every sailor in a game meets the same squall at the same time.
   // `edge` is how fast it strikes, `body` how far it blows, `end` where it has gone.
   const SQUALL=Object.freeze({spacing:1400,edge:60,body:260,end:500,boost:.55,veer:25,seedStep:223});
-  // A single puff sent to a sailor for practice, in metres.
-  const PUFF=Object.freeze({along:40,across:30,boost:.7,veer:10,life:40,lead:11});
   const squallStrength=env=>smooth(((env?.clouds??0)-.55)/.35)*smooth((env?.rain??0)/.35)*smooth((env?.speed??5)-1);
   // Metres since the front reached this place, 0 to `spacing`.
   const squallSince=(along,across,phase)=>{
@@ -450,24 +448,6 @@
     return {strength,since,distance,seconds:pace>0?distance/pace:Infinity,front:Math.floor((along-since+SQUALL.spacing/2)/SQUALL.spacing),
       here:strength*squallShape(since)*squallPatch(across,phase)};
   }
-  function puffCentre(env,time){
-    const p=env?.puff;
-    if(!p||!(time>=p.time-1&&time<p.time+PUFF.life))return null;
-    const d=p.direction*DEG,run=p.pace*(time-p.time);
-    return {x:p.x-Math.sin(d)*run,y:p.y-Math.cos(d)*run};
-  }
-  function puffAt(x,y,time,env){
-    const c=puffCentre(env,time);
-    if(!c)return 0;
-    const d=env.puff.direction*DEG,dx=x-c.x,dy=y-c.y,a=(dx*Math.sin(d)+dy*Math.cos(d))/PUFF.along,b=(dx*Math.cos(d)-dy*Math.sin(d))/PUFF.across;
-    return Math.exp(-a*a-b*b);
-  }
-  // A puff that starts up wind and meets a boat holding this way in `lead` seconds.
-  function sendPuff(boat,env){
-    const direction=wrap(env.direction??0),d=direction*DEG,pace=(env.speed??5)*GUST_PACE,lead=PUFF.lead,time=boat.time||0;
-    return {x:boat.x+(boat.vx||0)*lead+Math.sin(d)*pace*lead,y:boat.y+(boat.vy||0)*lead+Math.cos(d)*pace*lead,time,pace,direction};
-  }
-
   function at(x,y,time,env={},height=CONFIG.referenceHeight){
     env ||= {};
     const speed=env.speed??5,direction=wrap(env.direction??0),gusts=env.gusts??.20;
@@ -482,10 +462,10 @@
       shift=swingRange(gusts)*swing+gusts*(VEER*gust+7*Math.sin(.017*along+.013*across+phase)+21*turbulence*Math.sin(.072*along+.039*across+phase));
     }
     const meanSpeed=speed*exposure*heightFactor(height,env.windReferenceHeight);
-    const squall=squallStrength(env)>0?squallAhead(x,y,time,env).here:0,puff=env.puff?puffAt(x,y,time,env):0;
-    const strength=Math.max(0,meanSpeed*(1+gusts*gust)*(1+SQUALL.boost*squall)*(1+PUFF.boost*puff));
-    const bearing=wrap(direction+shift+SQUALL.veer*squall+PUFF.veer*puff),a=bearing*DEG;
-    return {vx:-strength*Math.sin(a),vy:-strength*Math.cos(a),speed:strength,direction:bearing,gust,exposure,meanSpeed,turbulence,squall,puff};
+    const squall=squallStrength(env)>0?squallAhead(x,y,time,env).here:0;
+    const strength=Math.max(0,meanSpeed*(1+gusts*gust)*(1+SQUALL.boost*squall));
+    const bearing=wrap(direction+shift+SQUALL.veer*squall),a=bearing*DEG;
+    return {vx:-strength*Math.sin(a),vy:-strength*Math.cos(a),speed:strength,direction:bearing,gust,exposure,meanSpeed,turbulence,squall};
   }
 
   // Evaluate exactly the same lookup, coordinates and travelling phases on the water.
@@ -508,7 +488,7 @@
   `;
   const shader=`
     uniform sampler2DArray windFields;
-    uniform float windFieldBlend,windFieldEnabled;uniform vec4 puffAt;
+    uniform float windFieldBlend,windFieldEnabled;
     ${squallShader}
     uniform sampler2D buildingLeeMap;uniform vec4 buildingLeeRect;uniform float buildingLeeOn;
     float puff(float at){return sin(at)+${fixed(FRONT)}*sin(2.*at);}
@@ -534,11 +514,9 @@
       float swing=36.*gustStrength/(1.+1.6*gustStrength)*(${swingShader});
       float heading=a+.017453292519943*(swing+gustStrength*(${fixed(VEER)}*g+7.*sin(.017*along+.013*across+windSeedPhase)+21.*terrain.b*sin(.072*along+.039*across+windSeedPhase)));
       float squall=squallAt(world);
-      // A sent puff: where its middle is now, and in z whether there is one.
-      vec2 off=world-puffAt.xy;float pa=dot(off,vec2(si,co))/${fixed(PUFF.along)},pb=dot(off,vec2(co,-si))/${fixed(PUFF.across)},puff=puffAt.z*exp(-pa*pa-pb*pb);
-      heading+=.017453292519943*(${fixed(SQUALL.veer)}*squall+${fixed(PUFF.veer)}*puff);
-      return vec3(-sin(heading),cos(heading),max(0.,windSpeed*terrain.r*(1.+gustStrength*g)*(1.+${fixed(SQUALL.boost)}*squall)*(1.+${fixed(PUFF.boost)}*puff)));
+      heading+=.017453292519943*${fixed(SQUALL.veer)}*squall;
+      return vec3(-sin(heading),cos(heading),max(0.,windSpeed*terrain.r*(1.+gustStrength*g)*(1.+${fixed(SQUALL.boost)}*squall)));
     }
   `;
-  g.SailingWind={at,squallStrength,squallAhead,sendPuff,puffCentre,squallShader,SQUALL,PUFF,terrain,field,prepare,groundRaster,shader,seedPhase,CONFIG,bounds:B,buildingLee,buildingLeeRaster};
+  g.SailingWind={at,squallStrength,squallAhead,squallShader,SQUALL,terrain,field,prepare,groundRaster,shader,seedPhase,CONFIG,bounds:B,buildingLee,buildingLeeRaster};
 });

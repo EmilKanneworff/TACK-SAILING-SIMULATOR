@@ -1,6 +1,6 @@
 'use strict';
 
-// Wind that can be seen coming: the warning, the sent puff and the squall.
+// Wind that can be seen coming: the warning before a puff or a squall, and the squall.
 // All of it must lie in the same wind the boats feel, for every boat, and be
 // the same for everyone who shares the weather, the seed and the clock.
 const assert = require('node:assert/strict');
@@ -41,31 +41,29 @@ test('the front that is told of is the one that arrives, when it was said to', (
   assert.ok(wind.at(...AT, t + wind.SQUALL.edge / (7 * .84) + 1, heavy).squall > .6);
 });
 
-test('a sent puff meets the boat about ten seconds later and then leaves', () => {
-  const env = { ...fair, gusts: 0 }, boat = { x: AT[0], y: AT[1], vx: 2, vy: -1, time: 50 };
-  env.puff = wind.sendPuff(boat, env);
-  const there = s => wind.at(boat.x + boat.vx * s, boat.y + boat.vy * s, boat.time + s, env);
-  assert.ok(there(0).speed < 9, 'not at once');
-  assert.ok(there(wind.PUFF.lead).speed > 11, `arrived ${there(wind.PUFF.lead).speed}`);
-  assert.ok(there(wind.PUFF.lead + 20).speed < 7.1, 'gone again');
-  assert.equal(wind.at(boat.x, boat.y, 500, env).speed, 7);
+test('the warning comes before the squall, once', () => {
+  const coach = new Coach(wind), boat = { x: AT[0], y: AT[1], vx: 0, vy: 0, time: 0 }, told = [];
+  let struck = null;
+  for (let t = 0; t < 200; t += .5) {
+    const message = coach.watch({ ...boat, time: t }, heavy, wind.at);
+    if (message) told.push([t, message]);
+    if (struck === null && wind.at(boat.x, boat.y, t, heavy).speed > 7 * 1.2) struck = t;
+  }
+  assert.equal(told[0]?.[1], TEXT.byge);
+  assert.equal(told.filter(([, m]) => m === TEXT.byge).length, 1);
+  assert.ok(told[0][0] < struck, `told at ${told[0][0]}, struck at ${struck}`);
 });
 
-test('the warning comes before the sent puff and before the squall, once each', () => {
-  for (const [env, text] of [[{ ...fair, gusts: 0 }, TEXT.pust], [heavy, TEXT.byge]]) {
-    const coach = new Coach(wind), boat = { x: AT[0], y: AT[1], vx: 0, vy: 0, time: 0 };
-    if (text === TEXT.pust) env.puff = wind.sendPuff(boat, env);
-    const told = [];
-    let struck = null;
-    for (let t = 0; t < 200; t += .5) {
-      const message = coach.watch({ ...boat, time: t }, env, wind.at);
-      if (message) told.push([t, message]);
-      if (struck === null && wind.at(boat.x, boat.y, t, env).speed > 7 * 1.2) struck = t;
-    }
-    assert.equal(told[0]?.[1], text);
-    assert.equal(told.filter(([, m]) => m === text).length, 1);
-    assert.ok(told[0][0] < struck, `told at ${told[0][0]}, struck at ${struck}`);
+test('a puff that is told of reaches the boat within ten seconds', () => {
+  const env = { ...fair, gusts: .5 }, coach = new Coach(wind), here = t => wind.at(...AT, t, env).speed;
+  let told = 0;
+  for (let t = 0; t < 1200; t += .5) {
+    if (coach.watch({ x: AT[0], y: AT[1], vx: 0, vy: 0, time: t }, env, wind.at) !== TEXT.pust) continue;
+    told++;
+    const now = here(t), ahead = Math.max(...Array.from({ length: 21 }, (_, i) => here(t + i * .5)));
+    assert.ok(ahead > now * 1.16, `told at ${t}: ${now.toFixed(2)} now, at most ${ahead.toFixed(2)} in 10 s`);
   }
+  assert.ok(told > 0);
 });
 
 test('ordinary puffs are told now and then, not all the time, and never without gusts', () => {
@@ -79,10 +77,9 @@ test('ordinary puffs are told now and then, not all the time, and never without 
   for (const gusts of [.2, .5]) assert.ok(count(gusts) >= 2 && count(gusts) <= 26, `${count(gusts)} in 20 minutes at ${gusts}`);
 });
 
-test('the button says why when there is no wind, and only boats with a sail up are coached', () => {
-  const env = { ...fair, speed: 0 };
-  assert.equal(new Coach(wind).send({ x: 0, y: 0, time: 0 }, env), TEXT.calm);
-  assert.equal(env.puff, undefined);
+test('only boats with a sail up are coached, and there is no button to send a puff', () => {
+  assert.equal(Coach.prototype.send, undefined);
+  assert.equal(wind.sendPuff, undefined);
   for (const m of ALL) assert.equal(sails(m), m.kind !== 'motor' || !!m.sailboard, m.id);
 });
 

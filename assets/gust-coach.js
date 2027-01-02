@@ -1,13 +1,12 @@
 /* Teaches the sailor to see wind coming (owner, 1 January): a short message
-   before a puff or a squall reaches the boat, and a button that sends a puff to
-   practise on. Only reads the wind the physics uses; the one thing it adds to
-   it is `env.puff`, and only for a sailor who is alone. */
+   before a puff or a squall reaches the boat. It only reads the wind the
+   physics uses and adds nothing to it. (The owner said no to a button that
+   sent a puff to practise on, 2 January.) */
 (function(root){
 'use strict';
 const TEXT=Object.freeze({
   pust:'Pust på vej – se det mørke vand til luv.',
-  byge:'Byge på vej – mere vind, og den drejer til højre.',
-  calm:'Der er ingen vind at sende et pust med.'
+  byge:'Byge på vej – mere vind, og den drejer til højre.'
 });
 // A puff is told when the wind here will be this much more than now, a squall
 // when it is this many seconds off.
@@ -20,7 +19,7 @@ function puffComing(boat,env,windAt){
   for(const t of AHEAD){
     const w=windAt(boat.x+(boat.vx||0)*t,boat.y+(boat.vy||0)*t,boat.time+t,env);
     // Two looks in a row, so a flicker is not called a puff.
-    strong=w.speed>now*(1+RISE)&&w.speed>now+MORE&&(w.gust>.3||w.puff>.4)?strong+1:0;
+    strong=w.speed>now*(1+RISE)&&w.speed>now+MORE&&w.gust>.3?strong+1:0;
     if(strong>1)return true;
   }
   return false;
@@ -39,13 +38,6 @@ class Coach{
     }
     if(boat.time>=this.puffAfter&&puffComing(boat,env,windAt)){this.puffAfter=boat.time+QUIET;return TEXT.pust;}
     return null;
-  }
-  // The button: a puff on its way to this boat, or why there is none.
-  send(boat,env){
-    if((env.speed??0)<1)return TEXT.calm;
-    env.puff=this.wind.sendPuff(boat,env);
-    this.puffAfter=boat.time+QUIET;this.last=boat.time;
-    return TEXT.pust;
   }
 }
 const api={Coach,puffComing,sails,TEXT};
