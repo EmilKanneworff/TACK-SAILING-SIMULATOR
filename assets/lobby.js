@@ -109,6 +109,8 @@
   }
   function roster(info){
     room.phase=info.phase;
+    // Boats taken over in the harbours, by anyone, lie the same in every window.
+    globalThis.TackWalk?.follow(info.harbour,room.id);
     room.host=info.hostId===room.id;
     room.settings=info.settings;
     $('lobbyCode').textContent=room.code;
@@ -268,7 +270,8 @@
         const words=m.code==='version'&&!/værten/.test(m.message)?'Spillet og live-tjenesten har ikke samme version. Genindlæs siden. Hjælper det ikke, skal live-tjenesten opdateres.':m.message;
         const wrong=m.code==='not-found'&&first.type==='join';
         if(!room||recovering&&reconnectDeadline)stop(wrong?noRoom(first.code):words,true,true);
-        else message(m.message,true);
+        // One who asked for a boat in a harbour hears the answer where he stands.
+        else if(!globalThis.TackWalk?.refused(m.message))message(m.message,true);
       }else fleet.onMessage(m);
     });
     socket.addEventListener('close',()=>{
@@ -346,7 +349,14 @@
     if(room)send({type:'boat',boat});
     return true;
   }
-  globalThis.FriVindLobby={init,boatChanged,startFree:()=>fleet?.startFree(),startRace:(...args)=>fleet?.startRace(...args),
+  // Ask the host for a boat asleep in a harbour (walk.js). `n` is how many times
+  // her place was taken before, as this window saw it.
+  function take(boat,n){
+    if(!room||room.phase!=='free')return false;
+    send({type:'boat',boat:boat.id,at:{port:boat.port.id,i:boat.port.boats.indexOf(boat.row),n,x:boat.x,y:boat.y,theta:boat.theta}});
+    return true;
+  }
+  globalThis.FriVindLobby={init,boatChanged,take,startFree:()=>fleet?.startFree(),startRace:(...args)=>fleet?.startRace(...args),
     step:(...args)=>fleet?.step(...args),release:()=>fleet?.release(),render:(...args)=>fleet?.render(...args),
     back:()=>send({type:'lobby'}),get online(){return !!room;},get fleet(){return fleet;}};
 })();

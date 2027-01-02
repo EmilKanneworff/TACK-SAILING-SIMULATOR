@@ -13,7 +13,7 @@ else importScripts('land-cover-data.js','land-cover.js');
 
 const { RoomSimulation,Sim,neutral } = globalThis.TackLiveRoom;
 const stepMs = Sim.fixedDt * 1000;
-let sim,run,paused = false,lastUpdate = 0,lastFrame = 0,debt = 0;
+let sim,run,harbour = [],paused = false,lastUpdate = 0,lastFrame = 0,debt = 0;
 const players = new Map();
 
 function syncPlayers(roster) {
@@ -50,6 +50,9 @@ function start(message) {
   players.clear();
   syncPlayers(message.players);
   sim.configure(message.settings);
+  // The boats taken over in the harbours before this start lie where they were left.
+  harbour = Array.isArray(message.harbour) ? message.harbour.slice() : [];
+  globalThis.TackSleepers?.follow(harbour);
   sim.start(players,message.draft);
   paused = false;
   lastUpdate = lastFrame = performance.now();
@@ -67,6 +70,15 @@ onmessage = async ({data})=>{
     if(!sim||data.run!==run)return;
     if(data.action==='players')syncPlayers(data.players);
     if(data.action==='weather')sim.changeWeather(data.env);
+    if(data.action==='take'){
+      const p = players.get(data.id);
+      if(!p)return;
+      harbour.push(data.take);
+      p.boat = data.take.id;
+      p.control = neutral(p.control);
+      p.control.foreAft = 0;
+      sim.take(p,harbour);
+    }
     if(data.action==='input'){
       const p = players.get(data.id);
       if(!p||!p.ws||data.seq<=p.lastSeq)return;
