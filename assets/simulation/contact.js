@@ -39,6 +39,8 @@ const BED={
  sand:{slide:.42,plough:.92,back:.22,sink:.055},weed:{slide:.38,plough:.9,back:.2,sink:.08},
  mud:{slide:.28,plough:.95,back:.16,sink:.16},stone:{slide:.5,plough:1.05,back:.35,sink:0},concrete:{slide:.5,plough:.7,back:.4,sink:0}
 };
+// Each knows its name, so that what she ran onto can be told (damage.js).
+for(const name in BED)BED[name].name=name;
 
 // ---- The things that stand still ---------------------------------------------
 // Three forms are enough. A post is a circle, a wall one side of a quay with the
@@ -1214,8 +1216,9 @@ function sound(s,c,out,rec){
   const h=W.floorAt(wx,wy),over=wz-h;let p=list[n];if(!p)p=list[n]={x:0,y:0,z:0,kind:'',near:false,h:0,sx:0,sy:0,nz:1,wx:0,wy:0,ground:BED.sand};n++;
   p.x=x;p.y=y;p.z=z;p.kind=kind;p.near=over<ahead;if(!p.near)return;
   p.wx=wx;p.wy=wy;p.h=h;p.sx=W.floorAt(wx+.5,wy)-W.floorAt(wx-.5,wy);p.sy=W.floorAt(wx,wy+.5)-W.floorAt(wx,wy-.5);p.nz=1/Math.hypot(p.sx,p.sy,1);
-  p.ground=root.SailingSlipway?.height(wx,wy)>=h?BED.concrete:BED[gear?.bottomAt(wx,wy,-h)]||BED.sand;
-  if(over<0){out.contact=true;const deep=-over;if(!out.point||deep>out.point.penetration){out.part=kind;out.point={x:wx,y:wy,z:wz,bedHeight:h,penetration:deep};}}
+  // Above the water a shore is sand: the patches of stone lie on the seabed.
+  p.ground=root.SailingSlipway?.height(wx,wy)>=h?BED.concrete:h>-.1?BED.sand:BED[gear?.bottomAt(wx,wy,-h)]||BED.sand;
+  if(over<0){out.contact=true;const deep=-over;if(!out.point||deep>out.point.penetration){out.part=kind;out.point={x:wx,y:wy,z:wz,bedHeight:h,penetration:deep,bottom:p.ground.name};}}
  };
  const upright=Math.abs(s.heel)<1&&Math.abs(s.pitch)<.8,last=plain.length-(c.kind!=='motor'?5:4);
  for(let i=0;i<plain.length;i++){
@@ -1412,7 +1415,7 @@ function tell(b,h){
  // Moments about her origin, as the other forces are given.
  const mf=(t.mx*b.ct+t.my*b.st)/h,mr=(t.mx*b.st-t.my*b.ct)/h,mz=t.mz/h;
  g.fx+=fx;g.fy+=fy;g.fz+=t.z/h;g.roll+=mf*b.cp+mz*b.sp;g.pitch+=mr;g.yaw+=mz;g.contact=g.struck=true;
- if(t.bed&&t.peak/h>(g.peak||0)&&!t.best){g.peak=t.peak/h;g.part=t.bed.part;g.point={x:t.bed.x,y:t.bed.y,z:t.bed.z,bedHeight:t.bed.h,penetration:Math.max(0,-t.bed.gap)};}
+ if(t.bed&&t.peak/h>(g.peak||0)&&!t.best){g.peak=t.peak/h;g.part=t.bed.part;g.point={x:t.bed.x,y:t.bed.y,z:t.bed.z,bedHeight:t.bed.h,penetration:Math.max(0,-t.bed.gap),bottom:t.bed.ground?.name};}
  const q=t.best;
  if(q){
   const shape=q.shape,boat=!!q.other?.form;

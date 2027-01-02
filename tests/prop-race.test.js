@@ -85,3 +85,13 @@ test('a dinghy behind a ferry at full power is carried away, and only then',()=>
   return s.waterX||0;};
  const pushed=drift(1);assert.ok(pushed<-.35&&pushed>-3,'metres a second astern of her: '+pushed);assert.equal(drift(0),0);
 });
+test('the race reads the surface of the sea the picture shows, not the default one',()=>{
+ // The default sea comes from another quarter, and its shelter from the land
+ // would be worked out in the middle of a picture.
+ const s=ferry(1,22800),sea={...env,waveHeight:.5,direction:70},asked=[];
+ const spy={...P,waveHeightAt:(x,y,time,given)=>{asked.push(given);return P.waveHeightAt(x,y,time,given);}};
+ const race=new Race({...actor('ferry'),P:spy});
+ for(let i=0;i<60;i++){s.time+=1/60;race.update(s,null,sea);}
+ assert.ok(asked.length>0,'lengths of water have left the screws');
+ assert.ok(asked.every(given=>given===sea));
+});
