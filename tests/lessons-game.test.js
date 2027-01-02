@@ -190,6 +190,37 @@ for (const boat of SAILING.filter(b => b !== 'longship')) {
     expect(await page.evaluate(() => SAILING_GAME.env.difficulty)).toBe(balance);
   });
 }
+// The owner: "man skal kunne med begge". The lesson starts on Let, and on
+// Svær the player moves the weight over with Q or E and still gets round.
+test('laser: the tacking lesson can be taken on Svær too, moving the weight', async ({ page }) => {
+  test.setTimeout(300000);
+  await open(page, 'laser', 'easy');
+  await lesson(page, 'tacking');
+  await expect(page.locator('.lesson-level')).toBeVisible();
+  await expect(page.locator('.lesson-level [data-level="easy"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.lesson-level [data-level="hard"]').click();
+  expect(await page.evaluate(() => SAILING_GAME.env.difficulty)).toBe('hard');
+  await page.locator('#lessonNext').click(); await page.clock.runFor(800);
+  await waitStep(page, await step(page));
+  await page.clock.runFor(3000);
+  await expect(page.locator('#lessonText')).toContainText('Q eller E');
+  const over = async () => { const { windward } = await facts(page); if (windward) await page.keyboard.press(windward < 0 ? 'q' : 'e'); };
+  let from = await step(page); await tack(page, 'a'); await over(); await waitStep(page, from, 60000, over);
+  await waitStep(page, await step(page), 60000, over);
+  expect(await title(page)).toBe('Prøv selv');
+  await page.clock.runFor(2000);
+  from = await step(page); await tack(page, 'd'); await over(); await waitStep(page, from, 60000, over);
+  expect(await page.evaluate(() => SAILING_GAME.state.capsized)).toBeFalsy();
+  await clean(page);
+  // Her own Let comes back, and the lesson did not save Svær.
+  expect(await page.evaluate(() => SAILING_GAME.env.difficulty)).toBe('easy');
+});
+test('the Tell tails lesson has no choice of Let or Svær', async ({ page }) => {
+  await open(page, 'laser');
+  await lesson(page, 'telltails');
+  await expect(page.locator('.lesson-level')).toBeHidden();
+  expect(page.errors).toEqual([]);
+});
 test('a square sail is not asked to tack', async ({ page }) => {
   await open(page, 'longship');
   await page.locator('#preferencesButton').click(); await page.locator('#lessonsButton').click();

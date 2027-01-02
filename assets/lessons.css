@@ -5,7 +5,11 @@
 .lesson-bar{display:flex;flex-wrap:wrap;gap:8px}
 .lesson-bar button{min-height:34px;padding:0 13px;border-radius:9px;border:1px solid #ffffff2e;background:#12323c;color:#eaf4f6;font:inherit;font-size:12px;cursor:pointer}
 .lesson-bar #lessonNext,.lesson-bar #lessonAgain{background:#92eddb;border-color:#92eddb;color:#0a2128;font-weight:600}
-.lesson-bar [hidden],.lesson-card[hidden],.lesson-card h3[hidden]{display:none}
+.lesson-bar [hidden],.lesson-card[hidden],.lesson-card h3[hidden],.lesson-level[hidden]{display:none}
+.lesson-level{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:#b9d6dc}
+.lesson-level span{margin-right:4px}
+.lesson-level button{min-height:30px;padding:0 12px;border-radius:9px;border:1px solid #ffffff2e;background:#12323c;color:#eaf4f6;font:inherit;font-size:12px;cursor:pointer}
+.lesson-level button[aria-pressed=true]{background:#92eddb;border-color:#92eddb;color:#0a2128;font-weight:600}
 .lesson-mark{position:fixed;z-index:6;pointer-events:none;box-sizing:border-box;border:3px solid #ffd166;border-radius:12px;animation:lesson-pulse 1.4s ease-in-out infinite}
 .lesson-mark[hidden],.lesson-card.covered,.lesson-mark.covered{display:none}
 @keyframes lesson-pulse{50%{box-shadow:0 0 0 7px #ffd16640}}

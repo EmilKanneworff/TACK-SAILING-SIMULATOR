@@ -33,9 +33,9 @@
       steps:[
         {text:'At stagvende er at dreje stævnen gennem vinden. Uden fart går båden i stå.'},
         {text:'Fart først: sejl på skrå op mod vinden, og trim med W og S, til farten er god.',point:['.helm-keys','#bridgeThrottle'],until:{speed:2,hold:3}},
-        {text:'Vend: hold A, og drej op gennem vinden. Når sejlet fylder på den anden side, så tryk 0 (ret roret).',point:['.helm-keys'],until:{tacked:true}},
+        {text:'Vend: hold A, og drej op gennem vinden. Når sejlet fylder på den anden side, så tryk 0 (ret roret).',point:['.helm-keys'],until:{tacked:true},hard:'På Svær: flyt vægten til den nye luvside med Q eller E, når sejlet skifter side.'},
         {text:'Fald lidt af med D, hvis båden står stille. Hal ind, og få farten igen.',point:['.helm-keys','#bridgeThrottle'],until:{speed:2,hold:3}},
-        {title:'Prøv selv',text:'Vend tilbage: få fart, hold D helt gennem vinden, og tryk 0. Farten må ikke dø undervejs.',until:{tacked:true,speed:2,kept:.3,hold:1}}
+        {title:'Prøv selv',text:'Vend tilbage: få fart, hold D helt gennem vinden, og tryk 0. Farten må ikke dø undervejs.',until:{tacked:true,speed:2,kept:.3,hold:1},hard:'På Svær: flyt vægten til den nye luvside med Q eller E, når sejlet skifter side.'}
       ]},
     {id:'reef',title:'Reb sejlet',about:'Mindre sejl, når det blæser'},
     {id:'gusts',title:'Vindpust',about:'Se pustet komme, og vær klar',
@@ -43,7 +43,7 @@
       steps:[
         {text:'Vinden kommer i pust. Et pust ses som mørkt vand til luv, før det rammer.'},
         {text:'Sejl videre, og hold øje med vandet til luv. Vent på det næste pust.',until:{puff:true}},
-        {text:'Nu er pustet her. Slæk lidt ud: tryk S.',point:['.helm-keys','#bridgeThrottle'],until:{eased:.05}},
+        {text:'Nu er pustet her. Slæk lidt ud: tryk S.',point:['.helm-keys','#bridgeThrottle'],until:{eased:.05},hard:'På Svær holder du også båden ned med vægten: 1, 2 eller 3.'},
         {text:'Vent, til pustet er væk. Hal så ind igen med W.',point:['.helm-keys','#bridgeThrottle'],until:{puff:false,hauled:.05}},
         {title:'Prøv selv',text:'Næste pust: slæk, når det rammer, og hal ind, når det er forbi.',until:{ride:.05}}
       ]},
@@ -121,6 +121,14 @@
       card.setAttribute('aria-label','Lektion');
       this.count=make('small',{},card);this.head=make('h3',{},card);
       this.text=make('p',{id:'lessonText'},card);this.text.setAttribute('aria-live','polite');
+      // Where the lesson is not about her weight it starts on Let, and the
+      // player may take it on Svær instead. Kept for the visit, not saved.
+      this.level='easy';
+      const levels=this.levels=make('div',{className:'lesson-level',hidden:true},card);
+      make('span',{textContent:'Sværhedsgrad'},levels);
+      this.levelButtons=[['easy','Let'],['hard','Svær']].map(([value,text])=>{
+        const b=make('button',{type:'button',textContent:text},levels);b.dataset.level=value;
+        b.addEventListener('click',e=>{this.choose(value);if(e.detail)this.api.done();});return b;});
       const bar=make('div',{className:'lesson-bar'},card),press=(id,text,run)=>{
         const b=make('button',{id,type:'button',textContent:text},bar);
         b.addEventListener('click',e=>{run();if(e.detail)this.api.done();});return b;};
@@ -142,12 +150,22 @@
         return b;
       }));
     }
+    choose(level){
+      this.level=level==='hard'?'hard':'easy';
+      for(const b of this.levelButtons)b.setAttribute('aria-pressed',String(b.dataset.level===this.level));
+      if(!this.run)return;
+      this.api.level?.(this.level);
+      const step=this.run.steps[this.run.step];if(step&&!this.run.retry)this.text.textContent=this.say(step);
+    }
+    // A step's words, with what Svær asks besides.
+    say(step){return step.text+(this.level==='hard'&&step.hard?' '+step.hard:'');}
     start(id){
       const lesson=LESSONS.find(l=>l.id===id);if(!lesson?.steps)return;
       this.stop();
       const why=this.api.refuses()||(lesson.needs&&!this.api.can(lesson.needs)?lesson.without:'');if(why){this.api.toast(why,5);return;}
       this.api.sail(lesson.sea);
       this.run={lesson,steps:lesson.steps.filter(s=>!s.needs||this.api.can(s.needs)),step:-1,state:this.api.state(),memo:{},began:this.api.state().time};
+      this.levels.hidden=!lesson.sea.balanced;this.choose(this.level);
       this.card.hidden=false;this.advance();
       this.loop=requestAnimationFrame(()=>this.frame());
     }
@@ -163,7 +181,7 @@
       const total=run.steps.length,step=run.steps[run.step],over=!step;
       this.count.textContent=over?run.lesson.title:run.lesson.title+' · '+(run.step+1)+' af '+total;
       this.head.textContent=over?'Godt klaret':step.title||'';this.head.hidden=!this.head.textContent;
-      this.text.textContent=over?'Du har gennemført lektionen på '+Math.round(this.api.state().time-run.began)+' sekunder.':step.text;
+      this.text.textContent=over?'Du har gennemført lektionen på '+Math.round(this.api.state().time-run.began)+' sekunder.':this.say(step);
       this.next.hidden=over||!!step.until;this.skip.hidden=over||!step.until;
       this.again.hidden=this.more.hidden=!over;
       this.point(step?.point||[]);
@@ -198,12 +216,12 @@
       if(step.meet&&facts.meet?.failed){
         run.retry??={at:facts.time+2.5,why:facts.meet.failed};
         this.text.textContent=run.retry.why==='hit'?'I stødte sammen. Vi prøver igen.':'Du vigede ikke. Vi prøver igen.';
-        if(facts.time>=run.retry.at){run.retry=null;run.memo={};this.api.meet(run.lesson.sea,step.meet);run.state=this.api.state();this.text.textContent=step.text;}
+        if(facts.time>=run.retry.at){run.retry=null;run.memo={};this.api.meet(run.lesson.sea,step.meet);run.state=this.api.state();this.text.textContent=this.say(step);}
         return;
       }
       if(check(step.until,facts,run.memo)){this.advance();return;}
       if(step.until?.kept){
-        const text=run.memo.stalled?'Båden gik i stå. Fald lidt af, få fart, og vend igen.':step.text;
+        const text=run.memo.stalled?'Båden gik i stå. Fald lidt af, få fart, og vend igen.':this.say(step);
         if(this.text.textContent!==text)this.text.textContent=text;
       }
     }

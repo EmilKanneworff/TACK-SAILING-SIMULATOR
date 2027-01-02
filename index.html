@@ -7333,8 +7333,9 @@ function lessonGame(){
       lessonHold??={helmHold:env.helmHold,difficulty:env.difficulty};
       Object.assign(env,{speed:sea.speed,direction:sea.direction,gusts:sea.gusts||0,waveHeight:0,chop:0,current:0,shelter:false,helmHold:true});
       // Where the lesson is not about her weight, the crew moves over by
-      // itself, as on Let, and she is not capsized by a tack.
-      if(sea.balanced)env.difficulty='easy';
+      // itself, as on Let, and she is not capsized by a tack, unless the
+      // player chose to take it on Svær.
+      if(sea.balanced)env.difficulty=lessons?.level==='hard'?'hard':'easy';
       const theta=(90-sea.direction-sea.angle)*P.DEG,spot=R.safeLocation(sea,B.get(env.boatId),theta);
       // A fresh boat at that spot, not at a quay or on a trailer.
       reset('free',null,{x:spot.x,y:spot.y,theta});
@@ -7356,6 +7357,8 @@ function lessonGame(){
       globalThis.TackRivalView.meet({scene:()=>world,env:()=>liveEnv(),state:()=>state,lee:sails=>{env.lee=sails;},limit:()=>personal.fpsLimit},
         {theta:(90-sea.direction-spec.other)*P.DEG,pace:spec.pace});
     },
+    // Let or Svær for this lesson only: the player's own comes back after.
+    level:value=>{if(!lessonHold)return;env.difficulty=value;crewRequest=null;syncSettings();updateUI();},
     calm:()=>{
       globalThis.TackRivalView?.part();
       if(!lessonHold)return;
@@ -7372,7 +7375,7 @@ function lessonGame(){
       // A sailboard has no word at the sheet: her close-up's own is taken.
       word:helmView?.heard(state)??(tellView?.open?globalThis.TackTellTales.say(helmView?.seen,'main'):null),
       
-      speed:Math.hypot(state.vx,state.vy)*1.943844,twa:(P.windForState(state,liveEnv()).twa??0)/P.DEG,
+      speed:Math.hypot(state.vx,state.vy)*1.943844,twa:(P.windForState(state,liveEnv()).twa??0)/P.DEG,windward:P.windwardCrewSide(P.windForState(state,liveEnv()))||0,
       puff:(w=>w.gust>.3&&w.tws>w.meanSpeed*1.1)(P.windForState(state,liveEnv())),
       meet:globalThis.TackRivalView?.met,
       // A sailboard's boom is on the lever of her own controls, not the sheet.
