@@ -35,7 +35,10 @@ function fateFor(cls,stage,card={}){
  return null;
 }
 // How hard the thing that is hit is, as a factor on the closing speed.
-const TARGET={quay:1,mole:1.05,stone:1.1,pier:1,bridge:1,house:1,land:.9,pile:1.1,beacon:1,boat:.8,moored:.8,buoy:.35,car:.9,trailer:.9,water:.75};
+// Sand, eelgrass and mud give under her and let her slide up: a boat run
+// slowly onto a beach or dragged over a spit of sand is not hurt, only one that
+// comes fast. Stone and concrete do not give.
+const TARGET={quay:1,mole:1.05,stone:1.1,pier:1,bridge:1,house:1,land:.9,pile:1.1,beacon:1,boat:.8,moored:.8,buoy:.35,car:.9,trailer:.9,water:.75,sand:.45,weed:.45,mud:.35};
 const hardness=t=>TARGET[t]??1;
 
 function classOf(card){
@@ -55,6 +58,13 @@ function effective({speed,along=0,target='quay',mass=2000,soft=false}){
  // A fender or a tyre in the way takes much of the blow.
  const square=(speed+.15*along)*(soft?.6:1);
  return square*hardness(target)*clamp((mass/2000)**.06,.85,1.2);
+}
+// Running onto the bed, where no knock is written: what she met there (the
+// bottom under her deepest point, contact.js) and how fast she came.
+const BEDS={sand:'sand',weed:'weed',mud:'mud',stone:'stone',concrete:'quay'};
+function bedBlow(s,speedBefore,length){
+ const a=Math.atan2(s.vy,s.vx);
+ return {speed:speedBefore,target:BEDS[s.ground?.point?.bottom]||'stone',x:length*.35,side:1,nx:-Math.cos(a),ny:-Math.sin(a)};
 }
 function stageFor(cls,blow){
  const c=CLASSES[cls];if(!c)return 0;
@@ -145,5 +155,5 @@ let on=true;try{on=root.localStorage?.getItem(KEY)!=='off';}catch{}
 const enabled=()=>on;
 function setEnabled(v){on=!!v;try{root.localStorage?.setItem(KEY,on?'on':'off');}catch{}}
 
-root.TackDamage={CLASSES,TARGET,MAX_PARTS,PART_LIFE,classOf,fateFor,hasFuel,effective,stageFor,airStage,breakBlades,create,hit,step,addPart,stepParts,enabled,setEnabled};
+root.TackDamage={CLASSES,TARGET,bedBlow,MAX_PARTS,PART_LIFE,classOf,fateFor,hasFuel,effective,stageFor,airStage,breakBlades,create,hit,step,addPart,stepParts,enabled,setEnabled};
 });

@@ -485,7 +485,7 @@ function say(text){const t=global.document?.getElementById('toast');if(!text||!t
 
 global.TackAirCraft=global.TackAirCraft||{};
 global.TackAirCraft.terne={
- physics:{...global.TackSeaplane,create:(w,o)=>global.TackSeaplane.create(w,{...o,place:true})},build,update,tap:(code,s)=>say(global.TackSeaplane.tap(code,s)),readings,eye:[.45,-PZ,1.1],
+ physics:{...global.TackSeaplane,create:(w,o)=>global.TackSeaplane.create(w,{place:true,...o})},build,update,tap:(code,s)=>say(global.TackSeaplane.tap(code,s)),readings,eye:[.45,-PZ,1.1],
  // From the seat the eye rests a little low, as in cockpit films: the panel and the wheel in the picture.
  look:1.4,
  spray:(scene,s,world,env,dt,boat)=>spray(scene,s,world,env,global.TackAirCraft.terne._model,boat),

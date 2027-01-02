@@ -240,7 +240,8 @@ void walk(inout vec3 p,inout vec3 n){
           // Nobody is left on the gate when it goes up, and nobody walks out
           // over the water after her. Who is still on the quay when she goes
           // stays behind; who has a foot on the gate is on board.
-          const away=!m.moored||open<.55;
+          // Nor while she lies off the berth, whatever her lines say.
+          const away=!m.moored||open<.55||berth.distance>3;
           if(away&&q.state==='in'&&q.d<q.over){
             if(q.d<q.shore||(!m.moored&&q.d<(q.shore+q.over)/2)){q.state='behind';q.d=Math.min(q.d,q.shore);}
             else q.d=Math.max(q.d,open<.55?q.hinge:q.over);

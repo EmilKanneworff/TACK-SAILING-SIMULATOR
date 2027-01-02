@@ -11,7 +11,7 @@ const alongside=()=>{
     const {scene}=SAILING_GAME,b=SailingFerry.berths().find(b=>b.id===id),env={...SAILING_GAME.env,boatId:'ferry',speed:4,direction:0,gusts:0,waveHeight:.05,chop:.1,shelter:false,difficulty:'easy',helmHold:true};delete env.waves;
     const s=TackSimulation.createBoat('ferry',{x:b.x,y:b.y,theta:b.heading,vx:0,vy:0},env),actor=scene.createBoatActor('ferry');let first=true;
     const step=(ask={})=>{
-      TackSimulation.stepBoat(s,{steer:0,steerDigital:false,trim:0,crewPose:2,difficulty:'easy',motor:{throttle:0,order:0,bow:0,moor:true,ramp:true,...ask}},env,1/60);
+      TackSimulation.stepBoat(s,{steer:ask.steer||0,steerDigital:false,trim:0,crewPose:2,difficulty:'easy',motor:{throttle:0,order:0,bow:0,moor:true,ramp:true,...ask}},env,1/60);
       if(first){first=false;Object.assign(s.motor,load);}actor.updateBoat(s,env,1/60);
     };
     return {s,b,actor,step,f:actor.ferry,folk:()=>actor.ferry.people.folk,done:()=>actor.disposeBoat()};
@@ -92,6 +92,31 @@ for(const id of ['faaborg-havn','bjorno-havn'])test('nobody walks out over the w
   expect(result.off).not.toBeNull();expect(result.walking).toBeGreaterThanOrEqual(3);
   expect(result.wet).toBe(0);expect(result.stuck).toBe(0);
   expect(result.behind+result.aboard).toBe(result.left);
+});
+
+// Power on the lever while she is still held (the owner's 1 Jan find: ten
+// passengers walked out over the water after her). The lines hold her, and no
+// one who walks is ever over water without a deck, a gate, a bridge or land under them.
+for(const id of ['faaborg-havn','bjorno-havn'])test('full power at the quay with the ramp down drags her nowhere and nobody walks on the water at '+id,async({page})=>{
+  test.setTimeout(180000);await page.goto(game);await page.waitForFunction(()=>window.SAILING_GAME);await page.evaluate(alongside);
+  const result=await page.evaluate(id=>SailingFerry.berths('ferry').filter(b=>b.id===id).flatMap(()=>[{throttle:1,order:1},{throttle:1,order:1,steer:1,bow:1},{throttle:1,order:1,steer:-1},{throttle:-1,order:-1,steer:1,bow:-1}].map(ask=>{
+    const {s,b,actor,step,folk,done}=visit(id,{passengers:0,trips:0,lastPort:'another'}),G=TackFerryPeople.GATE,p=new THREE.Vector3(),out={wet:0,far:0,swing:0,walked:0};
+    const dry=(x,y)=>SailingWorld.heightAt(x,y)>.9||!!SailingWorld.dockClear?.(x,y,0);
+    for(let i=0;i<60*30;i++){
+      const t=i/60;step(t<3?{}:{...ask});
+      out.far=Math.max(out.far,Math.hypot(s.x-b.x,s.y-b.y));out.swing=Math.max(out.swing,Math.abs(Math.atan2(Math.sin(s.theta-b.heading),Math.cos(s.theta-b.heading))));
+      actor.hull.updateMatrixWorld(true);const local=actor.hull.matrixWorld.clone().invert();
+      for(const q of folk()){
+        if(q.state==='in'||q.state==='out')out.walked++;
+        p.copy(q.at).applyMatrix4(local);const aboard=p.x>G.x-.1&&Math.abs(p.z)<2.1,onGate=p.x>G.x-2.1&&Math.abs(p.z)<1.2&&p.y>.2;
+        if(!aboard&&!onGate&&!dry(q.at.x,-q.at.z))out.wet++;
+      }
+    }
+    done();return {...out,ask:JSON.stringify(ask)};
+  })),id);
+  console.log(id,JSON.stringify(result));
+  expect(result.length).toBe(4);
+  for(const r of result){expect(r.wet,r.ask).toBe(0);expect(r.far,r.ask).toBeLessThan(1);expect(r.swing,r.ask).toBeLessThan(.1);expect(r.walked,r.ask).toBeGreaterThan(0);}
 });
 
 test('the gate rests on the quay, and one car leaves before the next backs on board',async({page})=>{
