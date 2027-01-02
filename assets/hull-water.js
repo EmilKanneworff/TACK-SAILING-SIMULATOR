@@ -19,6 +19,9 @@ const RIDGES=2,RIDGE_POINTS=19,RIDGE_BOXES=6,RIDGE_RUN=(RIDGE_POINTS-1)/RIDGE_BO
 // of the port and the starboard one. Box: the reach of each sixth.
 const ridgeTrack=`
 uniform int ridgeCount;uniform vec4 ridgeBox[${RIDGES*RIDGE_BOXES}],ridgeAt[${RIDGES*RIDGE_POINTS}],ridgeSide[${RIDGES*RIDGE_POINTS}];
+// Metres to each side of the chord of each sixth that its ridge can reach: a
+// box round a long slanting piece is mostly empty water.
+uniform vec4 ridgeStrip[${Math.ceil(RIDGES*RIDGE_BOXES/4)}];
 // The nearest piece of one track: where on it, how far to the side (port of
 // her course is positive), and what is left past either end.
 bool ridgeNear(int n,vec2 p,out int near,out float part,out float y,out float past,out vec2 way){
@@ -26,6 +29,9 @@ bool ridgeNear(int n,vec2 p,out int near,out float part,out float y,out float pa
   for(int c=0;c<${RIDGE_BOXES};c++){
     vec4 box=ridgeBox[n*${RIDGE_BOXES}+c];
     if(any(lessThan(p,box.xy))||any(greaterThan(p,box.zw)))continue;
+    int b=n*${RIDGE_BOXES}+c,start=first+c*${RIDGE_RUN};
+    vec2 from=ridgeAt[start].xy,chord=ridgeAt[start+${RIDGE_RUN}].xy-from,off=p-from;
+    if(abs(off.x*chord.y-off.y*chord.x)>ridgeStrip[b/4][b-b/4*4]*length(chord))continue;
     for(int k=0;k<${RIDGE_RUN};k++){
       int i=first+c*${RIDGE_RUN}+k;
       vec2 a=ridgeAt[i].xy,ab=ridgeAt[i+1].xy-a,ap=p-a;
@@ -56,7 +62,7 @@ const ROOSTER=1;
 const SHOVE_STATIONS=[-.44,-.25,.30],SHOVE_FROM=.45,SHOVE_FULL=2.2,SHOVE_HEAD=.8;
 // Heights of the wet edge kept along each side, and how fast it dries.
 const WET_STATIONS=8,WET_SECONDS=5;
-const G=9.81,CUSP_COS=Math.sqrt(2/3),PATH_STEP=.15,PATH_SECONDS=40;
+const G=9.81,CUSP_COS=Math.sqrt(2/3),PATH_STEP=.15,PATH_SECONDS=90;
 const SURFACE_COLUMNS=19,SURFACE_ROWS=11,SURFACE_RANGE=12;
 // How much water each hull leaves is worked out from her own numbers
 // (simulation/boat-cards.js), once for each.
@@ -235,12 +241,13 @@ vec3 ridgeShape(int n,vec2 p){
   float u=abs(yy)-off-.34*sin(arc*1.07+s*2.)-.16*sin(arc*2.9+s),wi=wide,span=u<0.?wi:2.*wide*broad,v=u/span;
   float middle=1.+.22*sin(arc*1.71+.4)+.16*sin(arc*3.1+1.9);
   float lump=1.+.28*sin(arc*1.31+.6+1.9*s)+.2*sin(arc*2.73+2.1-s),bell=exp(-v*v);
-  float hump=centre*exp(-yy*yy/(wide*wide)*1.3)*(centre>0.?middle:1.),wall=side*lump*bell;
+  float root=wide*(1.8-.8*smoothstep(1.,5.,off/wide));
+  float hump=centre*exp(-yy*yy/(root*root)*1.3)*(centre>0.?middle:1.),wall=side*lump*bell;
   float dip=(u+1.8*wi)/wi,trough=-.22*side*exp(-dip*dip);
-  float across=-2.6*yy/(wide*wide)*hump+s*(-2.*v/span*wall-2.*dip/wi*trough);
+  float across=-2.6*yy/(root*root)*hump+s*(-2.*v/span*wall-2.*dip/wi*trough);
   // Only the middle is shaded along the track. Round a bend the slope along the
   // walls does not turn with the water, and would draw a line at every joint.
-  float along=((b.z-a.z)/len)*exp(-yy*yy/(wide*wide)*1.3);
+  float along=((b.z-a.z)/len)*exp(-yy*yy/(root*root)*1.3);
   return vec3((hump+wall+trough)*past,(normal*across+tangent*along)*past);
 }
 vec4 contactWave(vec2 p){
@@ -358,11 +365,22 @@ function sternShape({at,size,keep},time,x,z){
   return [(line+lumps)*across*w,w];
 }
 
+// How far out each wall runs for every metre astern, by her speed over the
+// ground: read off photographs and film at four speeds (FYSIK.md). Running
+// straight they open a clear V; the Kelvin angle while she is slow, widest as
+// she climbs on to the plane, a little closer flat out.
+const RIDGE_V=[[2.6,.35],[6.2,.41],[11.3,.37],[20.6,.31]];
+function ridgeSpread(speed){
+  let i=1;while(i<RIDGE_V.length-1&&speed>RIDGE_V[i][0])i++;
+  const [a,x]=RIDGE_V[i-1],[b,y]=RIDGE_V[i];return mix(x,y,limit((speed-a)/(b-a)));
+}
 // The ridge a hull of this size throws up at this speed, metres above the sea.
-// It needs her up on the plane; the broader and the faster, the higher.
-function ridgeHeight(model,speed,planing){
+// Next to nothing at idle; highest and steepest while she climbs on to the plane, when
+// her stern digs deepest, and a little lower flat out.
+function ridgeHeight(model,speed){
   const beam=model.hullBeam??model.beam,fast=speed/Math.sqrt(G*beam);
-  return Math.min(1.35,.44*beam)*smooth(.2,.65,planing)*smooth(1.5,2.6,fast)*(.75+.25*smooth(2.6,4.5,fast));
+  // Already at five knots two small smooth waves leave her at the Kelvin angle.
+  return Math.min(1.35,.44*beam)*smooth(.65,1.25,fast)*(1-.18*smooth(1.5,3.6,fast))+.08*smooth(.25,.5,fast)*(1-smooth(.65,1.25,fast));
 }
 // Metres behind the transom to the top of the hump: the water falls into the
 // hollow from the sides in about the time it takes to drop the transom's depth,
@@ -377,9 +395,9 @@ function ridgeOf(fx){
   const {actor,path,time}=fx,model=actor.model;
   if(!ridged(actor)||path.length<3)return null;
   const length=model.length,beam=model.hullBeam??model.beam,aft=model.hullSections[0][0];
-  // Close together near her, where the shape changes; then out to forty of her
+  // Close together near her, where the shape changes; then out to a hundred of her
   // lengths, as far as her track reaches.
-  const near=[0,.6,1.3,2.2,3.4,5].map(k=>k*beam),reach=40*length;
+  const near=[0,.6,1.3,2.2,3.4,5].map(k=>k*beam),reach=100*length;
   const at=p=>{const age=time-p.t;return {x:p.x+aft*p.forwardX+p.driftX*age,y:p.y+aft*p.forwardY+p.driftY*age};};
   const points=[];
   let i=0,from=at(path[0]),gone=0,high=0;
@@ -389,27 +407,30 @@ function ridgeOf(fx){
     while(gone+step<d&&i<path.length-2){gone+=step;from=to;to=at(path[++i+1]);step=Math.hypot(to.x-from.x,to.y-from.y);}
     const t=limit((d-gone)/Math.max(1e-6,step)),a=path[i],b=path[i+1];
     const x=mix(from.x,to.x,t),y=mix(from.y,to.y,t),age=time-mix(a.t,b.t,t);
-    const speed=mix(a.speed,b.speed,t),planing=mix(a.planing,b.planing,t);
+    const speed=mix(a.speed,b.speed,t),fast=speed/Math.sqrt(G*beam);
     // What is left of it: none past the start of her track or at the far end.
     const kept=gone+step>=d&&n<RIDGE_POINTS-1?1:0;
-    const full=ridgeHeight(model,speed,planing)*kept,wave=full*Math.exp(-age/20);
+    const full=ridgeHeight(model,speed)*kept,wave=full*Math.exp(-age/45);
     const u=d/ridgeHump(beam,speed);
-    // The hollow, the hump where the sides meet, and a low tail after it.
+    // The hollow, the hump where the sides meet, and a low tail after it. Flat
+    // out the middle lies low and the walls are what is seen.
+    const middle=1-.4*smooth(1.4,3.4,fast);
     const hump=.85*u*u*Math.exp(2*(1-u)),tail=.3*smooth(.6,2,u)/(1+(d/(9*beam))**1.2);
-    const centre=wave*(Math.max(hump,tail)-.45*Math.exp(-4*u*u));
-    const crest=3.2*beam,fall=Math.max(1/(1+(Math.max(0,d-crest)/(4*beam))**1.3),.26/(1+d/(25*beam)));
-    const wall=.85*wave*smooth(0,crest,d)*fall;
+    const centre=wave*(middle*Math.max(hump,tail)-.45*Math.exp(-4*u*u));
+    const crest=1.4*beam,fall=Math.max(1/(1+(Math.max(0,d-crest)/(9*beam))**1.3),.3/(1+d/(50*beam)));
+    const wall=.95*wave*smooth(0,crest,d)*fall;
     // How hard she was turning there, in g, over nought to starboard: the wall
     // on the other side, the outer one, grows and the inner one sinks.
     const turn=(a.forwardX*b.forwardY-a.forwardY*b.forwardX)/Math.max(.05,a.t-b.t);
     const pull=limit(turn*speed/G,-1,1),lean=smooth(.06,.3,Math.abs(pull));
     const outer=Math.min(1.9,wall*(1+1.7*lean)),inner=wall*(1-.6*lean);
-    const spread=root.TackFastWater?.wakeSlope(speed,model.referenceWaterline??length*.91)??.2;
-    const wide=beam*.26+.012*d,off=beam*.75+d*spread*1.1;
+    // In a turn the walls stay by the track, which bends them itself.
+    const spread=mix(ridgeSpread(speed),1.1*(root.TackFastWater?.wakeSlope(speed,model.referenceWaterline??length*.91)??.2),lean);
+    const wide=beam*.28+.016*d,off=beam*mix(.3,.75,lean)+d*spread;
     // White on top for a while, lace for longer, and the smooth lane longest.
-    const made=smooth(.2,.65,planing)*smooth(1.5,2.6,speed/Math.sqrt(G*beam))*kept;
-    const white=.95*made*Math.exp(-age/9)*(.35+.65*smooth(0,1.5*beam,d));
-    const old=.8*made*Math.exp(-age/28),slick=made*Math.exp(-age/90);
+    const made=smooth(.75,1.25,fast)*kept;
+    const white=.97*made*Math.exp(-age/30)*(.5+.5*smooth(0,.8*beam,d));
+    const old=.85*made*Math.exp(-age/75),slick=made*Math.exp(-age/200);
     // Counted from a start that wraps where all the waves along it do.
     const odo=mix(a.odo??0,b.odo??0,t),first=points[0];
     const arc=first?first.arc-(first.odo-odo):odo%(200*Math.PI);
@@ -417,16 +438,21 @@ function ridgeOf(fx){
     high=Math.max(high,wall,Math.abs(centre),slick*.1);
   }
   if(high<=.02)return null;
+  const strips=[];
   const boxes=Array.from({length:RIDGE_BOXES},(_,c)=>{
-    const box=[Infinity,Infinity,-Infinity,-Infinity];
-    for(const p of points.slice(c*RIDGE_RUN,(c+1)*RIDGE_RUN+1)){
+    const box=[Infinity,Infinity,-Infinity,-Infinity],run=points.slice(c*RIDGE_RUN,(c+1)*RIDGE_RUN+1);
+    const head=run[0],cx=run.at(-1).x-head.x,cy=run.at(-1).y-head.y,len=Math.hypot(cx,cy);
+    let reach=0,sag=0;
+    for(const p of run){
       // Only the outer side of a turn throws its white far out.
       const turned=limit(Math.max(p.port,p.star)/Math.max(.02,Math.min(p.port,p.star))-1),far=p.off+(4+5*turned)*p.wide+1;
       box[0]=Math.min(box[0],p.x-far);box[1]=Math.min(box[1],-p.y-far);box[2]=Math.max(box[2],p.x+far);box[3]=Math.max(box[3],-p.y+far);
+      reach=Math.max(reach,far);if(len>.01)sag=Math.max(sag,Math.abs((p.x-head.x)*cy-(p.y-head.y)*cx)/len);
     }
+    strips.push(len>.01?reach+sag:1e6);
     return box;
   });
-  return {state:fx.state,points,boxes};
+  return {state:fx.state,points,boxes,strips};
 }
 // The shader's ridgeShape, for what reads the drawn height in the program.
 function ridgeShape({points,boxes},x,z){
@@ -451,7 +477,8 @@ function ridgeShape({points,boxes},x,z){
   const u=Math.abs(yy)-off-.34*Math.sin(arc*1.07+s*2)-.16*Math.sin(arc*2.9+s),v=u/(u<0?wide:2*wide*broad);
   const middle=1+.22*Math.sin(arc*1.71+.4)+.16*Math.sin(arc*3.1+1.9);
   const lump=1+.28*Math.sin(arc*1.31+.6+1.9*s)+.2*Math.sin(arc*2.73+2.1-s),dip=(u+1.8*wide)/wide;
-  return (centre*Math.exp(-yy*yy/(wide*wide)*1.3)*(centre>0?middle:1)+side*lump*Math.exp(-v*v)-.22*side*Math.exp(-dip*dip))*past;
+  const root=wide*(1.8-.8*limit((off/wide-1)/4)**2*(3-2*limit((off/wide-1)/4)));
+  return (centre*Math.exp(-yy*yy/(root*root)*1.3)*(centre>0?middle:1)+side*lump*Math.exp(-v*v)-.22*side*Math.exp(-dip*dip))*past;
 }
 
 // The boats that pull a surf wave now (simulation/wakes.js).
@@ -474,7 +501,7 @@ ${ridgeTrack}
 // What lies white and smooth on the ridge behind a motor boat, and for long
 // after: fresh white on the crests and the hump, old lace between and outside
 // them, the smooth lane, and the clean face inside each wall.
-uniform vec4 ridgeFoam[${RIDGES*RIDGE_POINTS}];
+uniform vec4 ridgeFoam[${RIDGES*RIDGE_POINTS}];uniform float ridgeFine;
 vec4 ridgeLook(vec2 p){
   vec4 look=vec4(0.);
   for(int n=0;n<${RIDGES};n++){
@@ -484,21 +511,33 @@ vec4 ridgeLook(vec2 p){
     float wide=max(.1,mix(ridgeAt[near].w,ridgeAt[near+1].w,part)),arc=mix(ridgeSide[near].x,ridgeSide[near+1].x,part),
       off=mix(ridgeSide[near].y,ridgeSide[near+1].y,part);
     float yy=y-.14*wide*sin(arc*.83)-.07*wide*sin(arc*2.17+1.3),s=yy<0.?-1.:1.;
-    if(abs(yy)>off+9.*wide)continue;
+    if(abs(yy)>off+10.*wide)continue;
     vec3 laid=mix(ridgeFoam[near].xyz,ridgeFoam[near+1].xyz,part)*past;
+    if(laid.x+laid.y+laid.z<.01)continue;
     float port=mix(ridgeSide[near].z,ridgeSide[near+1].z,part),star=mix(ridgeSide[near].w,ridgeSide[near+1].w,part),
       side=s>0.?port:star,turned=clamp(side/max(s>0.?star:port,.02)-1.,0.,1.);
     float u=abs(yy)-off-.34*sin(arc*1.07+s*2.)-.16*sin(arc*2.9+s),v=u/(u<0.?wide:2.*wide*(1.+1.6*turned));
     float tear=.78+.22*sin(arc*3.7+yy*2.3)*sin(arc*1.9-yy*3.1);
-    float high=smoothstep(.04,.4,side),crest=high*smoothstep(-.8,-.15,v)*(1.-smoothstep(.55,1.9,v));
-    float middle=exp(-yy*yy/(wide*wide*1.2));
-    float lace=(1.-smoothstep(1.,2.6,v))*smoothstep(-.8,.2,v);
+    float high=smoothstep(.04,.4,side),crest=high*smoothstep(-.85,-.2,v)*(1.-smoothstep(.8,2.2,v));
+    // The white in the middle thins once the walls are far out: they are what is seen.
+    float root=wide*(1.8-.8*smoothstep(1.,5.,off/wide)),middle=exp(-yy*yy/(root*root*1.2))*(1.-.55*smoothstep(3.5,10.,off/wide));
+    float lace=(1.-smoothstep(1.6,3.4,v))*smoothstep(-.8,.2,v);
     float lane=1.-smoothstep(off*.7,off+1.5*wide,abs(yy));
     look.x=max(look.x,.88*laid.x*tear*max(crest,.85*middle));
     look.y=max(look.y,laid.y*tear*max(.75*middle,.8*lace));
-    // In a turn the outer side is one broad sheet of white, out over its wall.
-    look.x=max(look.x,min(.8,laid.x)*tear*turned*high*(1.-smoothstep(.5,1.6,v)));
-    look.y=max(look.y,laid.y*tear*turned*high*(1.-smoothstep(1.2,2.4,v)));
+    // The fine detail is left out on the lowest level; the field is the same.
+    if(ridgeFine>.5){
+      // Between the walls the water is streaked with foam, with a thinner line a
+      // good half of the way out; past the crest it ends in ragged fingers.
+      float inside=1.-smoothstep(off*.75,off,abs(yy)),streak=.5+.5*sin(yy*2.1+1.7*sin(arc*.31))*sin(yy*.9-arc*.57);
+      float line=exp(-pow((abs(yy)-.55*off)/(.5*wide),2.));
+      float finger=max(0.,sin(arc*.93+2.*s)*sin(arc*2.3+yy*1.4));
+      look.y=max(look.y,laid.y*high*max(.5*inside*streak,finger*smoothstep(0.,1.,v)*(1.-smoothstep(2.,4.2,v))));
+      look.x=max(look.x,.4*laid.x*tear*high*line*inside);
+      // In a turn the outer side is one broad sheet of white, out over its wall.
+      look.x=max(look.x,min(.8,laid.x)*tear*turned*high*(1.-smoothstep(.5,1.6,v)));
+      look.y=max(look.y,laid.y*tear*turned*high*(1.-smoothstep(1.2,2.4,v)));
+    }
     look.z=max(look.z,laid.z*lane);
     look.w=max(look.w,past*smoothstep(.15,.75,side)*smoothstep(-2.,-1.2,v)*(1.-smoothstep(-.6,-.15,v)));
   }
@@ -579,7 +618,7 @@ class HullWater {
     this.uniforms.sternChurn={value:new T.Vector4()};this.uniforms.sternChurnSize={value:new T.Vector3()};
     this.fieldStep=-1;
     this.sterns=[];this.near=[];this.surfs=[];this.ridges=[];
-    Object.assign(this.uniforms,{ridgeCount:{value:0},ridgeBox:{value:vectors(RIDGES*RIDGE_BOXES)},ridgeAt:{value:vectors(RIDGES*RIDGE_POINTS)},ridgeSide:{value:vectors(RIDGES*RIDGE_POINTS)},ridgeFoam:{value:vectors(RIDGES*RIDGE_POINTS)}});
+    Object.assign(this.uniforms,{ridgeCount:{value:0},ridgeBox:{value:vectors(RIDGES*RIDGE_BOXES)},ridgeAt:{value:vectors(RIDGES*RIDGE_POINTS)},ridgeSide:{value:vectors(RIDGES*RIDGE_POINTS)},ridgeFine:{value:1},ridgeStrip:{value:vectors(Math.ceil(RIDGES*RIDGE_BOXES/4))},ridgeFoam:{value:vectors(RIDGES*RIDGE_POINTS)}});
     Object.assign(this.uniforms,{hullNearCount:{value:0},hullNearAt:{value:vectors(NEAR)},hullNearPlan:{value:vectors(NEAR)},hullNearCap:{value:Array.from({length:NEAR},()=>new T.Vector2())}});
     Object.assign(this.uniforms,{sternCount:{value:0},sternTime:{value:0},sternAt:{value:vectors(STERNS)},sternSize:{value:vectors(STERNS)},sternKeep:{value:new Array(STERNS).fill(0)}});
     Object.assign(this.uniforms,{surfCount:{value:0},surfAt:{value:vectors(SURFS)},surfSize:{value:vectors(SURFS)}});
@@ -1458,7 +1497,8 @@ class HullWater {
   }
 
   publishRidges(nearby){
-    const {ridgeCount,ridgeBox,ridgeAt,ridgeSide,ridgeFoam}=this.uniforms;
+    const {ridgeCount,ridgeBox,ridgeAt,ridgeSide,ridgeFoam,ridgeFine,ridgeStrip}=this.uniforms;
+    ridgeFine.value=this.scene.quality==='low'?0:1;
     this.ridges=[];
     for(const [,fx] of nearby){
       if(this.ridges.length===RIDGES)break;
@@ -1466,6 +1506,7 @@ class HullWater {
       if(!ridge)continue;
       const n=this.ridges.push(ridge)-1;
       ridge.boxes.forEach((box,i)=>ridgeBox.value[n*RIDGE_BOXES+i].fromArray(box));
+      ridge.strips.forEach((reach,i)=>{const k=n*RIDGE_BOXES+i;ridgeStrip.value[k>>2].setComponent(k&3,reach);});
       ridge.points.forEach((p,i)=>{
         ridgeAt.value[n*RIDGE_POINTS+i].set(p.x,-p.y,p.centre,p.wide);
         ridgeSide.value[n*RIDGE_POINTS+i].set(p.arc,p.off,p.port,p.star);
@@ -1532,6 +1573,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape,look:surfLookShader};HullWater.transoms=transoms;HullWater.ridge={of:ridgeOf,shape:ridgeShape,height:ridgeHeight,hump:ridgeHump};
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape,look:surfLookShader};HullWater.transoms=transoms;HullWater.ridge={of:ridgeOf,shape:ridgeShape,height:ridgeHeight,hump:ridgeHump,spread:ridgeSpread};
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);

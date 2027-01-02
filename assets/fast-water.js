@@ -422,7 +422,10 @@
       this.path.unshift({...now,wx:s.x+(stern-.35)*a.fx,wy:s.y+(stern-.35)*a.fy,rx:a.rx,rz:-a.ry,t:s.time,V,sway,wet,drive,pull,load});
       while(this.path.length>2&&s.time-this.path.at(-1).t>KEEP)this.path.pop();
       const plane=smooth(5.5,11,V),fast=smooth(11,24,V),semi=smooth(1.6,4.8,V),t=s.time,low=this.scene.quality==='low',R=railsOf(this.look,low);
-      const quarter=stern+.25*(stem-stern),slope=V=>wakeSlope(V,m.referenceWaterline??m.length*.91),arm=(d,V)=>w(quarter)*.92+.2+d*slope(V);
+      // A motor boat whose water stands up in two walls (hull-water.js) has her
+      // white arms on them.
+      const vee=!actor.isCat&&!(m.kind==='motor'&&m.length>10)&&global.SailingHullWater?.ridge?.spread;
+      const quarter=stern+.25*(stem-stern),slope=vee||(V=>wakeSlope(V,m.referenceWaterline??m.length*.91)),arm=(d,V)=>w(quarter)*.92+.2+d*slope(V);
       if(V>.4){
         // Rows along the path she has run, close together near the stern.
         const rows=[];let next=0;
@@ -469,7 +472,7 @@
             const behind=q=>q.V*q.age+quarter-(stern-.35),half=q=>(.20+.11*Math.sqrt(behind(q)))*(1+.18*Math.sin(q.t*11.3+side)+.14*Math.sin(q.t*5.9+2*side));
             const lit=q=>q.wet*(.42*smooth(2.2,5.5,q.V)+R.lit*smooth(6,14,q.V))*clamp(1+side*q.sway*.17,.4,1.7)*beat(q,side+3);
             for(const [out,wide,share] of [[0,1,1],[1.1,2.1,.42]])
-              strip(q=>side*(arm(behind(q)*R.spread,q.V)+out*half(q)),q=>R.wide*wide*half(q),q=>{
+              strip(q=>side*(arm(behind(q)*(vee?1:R.spread),q.V)+out*half(q)),q=>R.wide*wide*half(q),q=>{
                 const p=share*lit(q),b=this.look.sides,held=Math.exp(-q.age/(R.trace*this.grow(q.V)));return [Math.min(1,R.white*b*p*held),R.lace*b*p*(R.fade?Math.exp(-q.age/R.fade):held),.60*b*p*Math.exp(-q.age/.7),0];},R.torn);
           }else for(const side of [-1,1]){
             const share=q=>clamp(1+side*q.sway*.17,.4,1.7);
