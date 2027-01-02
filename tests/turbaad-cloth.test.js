@@ -149,3 +149,17 @@ test('close-hauled her mainsail bellies to leeward from foot to head, on both ta
     }
   }
 });
+
+test('in a tack the old sheet is let run, and the jib is hauled home by the winch', () => {
+  require('../assets/simulation/tack-phase.js');
+  const s = launch(45), net = sailDrawn(s, 45, 20), before = net.jib.line;
+  let free = 0, hauling = [], boat = s;
+  sailDrawn(s, -45, 30, net, (i, n) => {
+    const phase = n.jib.tack?.phase;
+    if (phase === 'slip') free = Math.max(free, n.jib.line - before);
+    if (phase === 'hal') hauling.push(n.jib.line);
+  });
+  assert.ok(free > .15 * net.jib.net.clewReach, `${free}`);
+  assert.ok(hauling.length > 60 && hauling.at(-1) < hauling[0], `${hauling[0]} ${hauling.at(-1)}`);
+  assert.ok(Math.abs(net.jib.line - before) < .2, `${before} ${net.jib.line}`);
+});

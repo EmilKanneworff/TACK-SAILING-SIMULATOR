@@ -1596,6 +1596,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/crew-close.js"></script>
 <script src="assets/performance-level.js"></script>
 <script src="assets/crew-motion.js"></script>
+<script src="assets/simulation/tack-phase.js"></script>
 <script src="assets/deck-crew.js"></script>
 <script src="assets/laser-crew.js"></script>
 <script src="assets/cruiser-crew.js"></script>
@@ -4489,10 +4490,10 @@ class SailingScene {
     }
     for(const sheet of this.jibSheets)sheet.visible=jibUp;
     if(!m.racingYacht)(m.drawnBy?global[m.drawnBy]:global.TackYacht).update(this,s);
-    else if(jibUp&&cloth)cloth.jibSheets(this.jibSheets,{x:m.winchX[1],y:deck+.20,z:c.halfWidth+.16});
+    else if(jibUp&&cloth)cloth.jibSheets(this.jibSheets,{...SailingBoats.jibWinch(m),y:deck+.20});
     else if(jibUp){
       const jibClew=this.jibFoilerPoint(1,0,s);
-      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(m.winchX[1],deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
+      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(SailingBoats.jibWinch(m).x,deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
     }
     for(const t of this.telltales){
       t.line.visible=!t.jib||jibUp;
@@ -9098,6 +9099,7 @@ function rescuePhaseText(){
     hint:'Sejlet aflastes · kontrollen vender tilbage inden fem sekunder',
     text:phase==='unload'?'Sejlet aflastes, og rotationen bremses.':phase==='stabilize'?'Skrog, besætning og sejl bringes roligt tilbage til sejlads.':'Besætningen får hjælp til at rejse båden. Du behøver ikke trykke på noget.'};
 }
+let calledReady=false;
 function coachText(instruments){
   const a=Math.abs(state.wind.awa||0),downwind=Math.abs(state.wind.twa||0)>145*DEG,s=state.sail;
   if(launch.on)return launch.advice();
@@ -9301,6 +9303,10 @@ function updateUI(now=performance.now()){if(!state||!course)return;launch.update
   }
   setText($('vmgLabel'),m?'VMG mod mærke':'Afdrift');setText($('vmg'),m?fmt(i.vmg*1.943844)+' kn':ang(i.leeway));
   updateRaceUI();
+  // The call of a crew with sheet winches to man, once as the helm goes down.
+  const ready=!!(world?.deckCrew?.tack?.ready&&P.configFor(state).winchX);
+  if(ready&&!calledReady)toast('Klar til at vende',2);
+  calledReady=ready;
   const c=coachText(i);setText($('coachText'),c[0]);setText($('coachSub'),c[1]);$('coach').classList.toggle('warn',c[2]);$('coach').classList.toggle('quiet',!c[2]&&!assisted()&&!state.recovering&&!state.capsized);
   setText($('cameraLabel'),cameraName().toUpperCase()+' · '+(isFerry()?bridge.cameraWords:easy?'AUTOMATISK BALANCE':'VÆGT 1 / 2 / 3 · SIDE Q / E'));
   setText($('twsDetail'),fmt(i.tws)+' m/s');setText($('twdDetail'),bearing(i.twd));setText($('twaDetail'),ang(i.twa));setText($('awsDetail'),fmt(i.aws)+' m/s');setText($('awaDetail'),ang(i.awa));setText($('vmgDetail'),i.vmg==null?'—':fmt(i.vmg)+' m/s');

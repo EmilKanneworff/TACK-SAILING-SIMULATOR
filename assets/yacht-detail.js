@@ -410,7 +410,7 @@
     wheel.place(new T.TorusGeometry(R,.021,7,5,.16),'#e6e2d6',0,0,0,0,Math.PI/2,Math.PI/2-.08);
     scene.helmWheel=wheel.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.45,envMapIntensity:.6}));
     scene.helmWheel.name='yacht-wheel';scene.helmWheel.userData.radius=R;scene.helmWheel.position.set(c.x0+.92,D+.47,0);scene.hull.add(scene.helmWheel);
-    scene.winches=[];for(const side of [-1,1])for(const x of [c.x0+1.45,c.x1-.35])scene.winches.push({x,z:side*(c.halfWidth+.16),y:D+.345});
+    scene.winches=[];for(const side of [-1,1])for(const x of scene.model.winchX)scene.winches.push({x,z:side*(c.halfWidth+.16),y:D+.345});
     // One tapered, oval mast that bends as a whole.
     const spar=new T.MeshStandardMaterial({color:GRAPHITE,roughness:.42,metalness:.35,envMapIntensity:.45});
     const foot=shape.roof(m.mastX,0)-.03,rows=range(0,1,16),sides=14;
@@ -469,11 +469,17 @@
     const top=scene.foilerMastPoint(scene.rig.mastTop,s),quarter=BULKHEAD+.06,out=shape.beam(quarter)-.12;
     scene.updateLine(scene.backstay,[V(quarter,D,-out),top,V(quarter,D,out)]);
     if(scene.jibSheets[0].visible){
-      const clew=scene.jibFoilerPoint(1,0,s),lee=Math.sign(clew.z)||1;
+      const clew=scene.jibFoilerPoint(1,0,s),lee=Math.sign(clew.z)||1,jib=scene.clothView(true)?.net;
       scene.jibSheets.forEach((line,i)=>{
-        const side=i?1:-1,lead=V(CAR_X,D+.10,side*CAR_Z),end=V(c.x1-.35,D+.245,side*(c.halfWidth+.16));
+        const side=i?1:-1,lead=V(CAR_X,D+.10,side*CAR_Z),winch=global.SailingBoats.jibWinch(m,side),end=V(winch.x,D+.245,winch.z);
         // The slack sheet goes round in front of the mast and over the roof.
-        scene.updateLine(line,side===lee?[clew,clew.clone().lerp(lead,.5),lead,end]:[clew,V(m.mastX+.32,shape.roof(m.mastX+.32,0)+.06,side*.25),V(.75,shape.side(.75,1)[1]+.04,side*(shape.side(.75,1)[2]+.02)),end]);
+        // While it is let go and hauled home in a tack the working sheet hangs.
+        const middle=clew.clone().lerp(lead,.5);
+        if(side===lee&&(jib?.tack?.phase==='slip'||jib?.tack?.phase==='hal')){
+          const long=clew.distanceTo(V(jib.car,D+.10,lee*jib.wide));
+          middle.y=Math.max(D+.05,middle.y-global.SailView.hang(long,jib.line-long));
+        }
+        scene.updateLine(line,side===lee?[clew,middle,lead,end]:[clew,V(m.mastX+.32,shape.roof(m.mastX+.32,0)+.06,side*.25),V(.75,shape.side(.75,1)[1]+.04,side*(shape.side(.75,1)[2]+.02)),end]);
       });
     }
     bag(scene,s);jacks(scene,s);

@@ -8,7 +8,7 @@ const { createSimulation } = require('../assets/simulation/node');
 const scope = vm.createContext({});
 require('../assets/simulation/boats')(scope);
 scope.SailPhysics = createSimulation().physics;
-for (const file of ['crew-motion', 'deck-crew', 'cruiser-crew']) vm.runInContext(fs.readFileSync(path.resolve(__dirname, `../assets/${file}.js`), 'utf8'), scope);
+for (const file of ['simulation/tack-phase', 'crew-motion', 'deck-crew', 'cruiser-crew']) vm.runInContext(fs.readFileSync(path.resolve(__dirname, `../assets/${file}.js`), 'utf8'), scope);
 const { SailingBoats: B, SailingCrewMotion: M, TackDeckCrew: C } = scope;
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), rad = Math.PI / 180;
 
@@ -114,7 +114,7 @@ test('aboard the cruiser one casts off, one hauls in, and the helmsman stands at
   for (const difficulty of ['easy', 'hard']) {
     let turned = 0, away = 0, wheel = 0, most = 0, cast = Infinity;
     turn({ boat: 'yacht', wind: 8, difficulty }, (people, s, t, scene) => {
-      const two = scene.deckCrew.people, lee = scene.deckCrew.lee, at = side => scene.winchHandles.find(q => q.side === side).mesh;
+      const two = scene.deckCrew.people, lee = scene.deckCrew.tack.lee, at = side => scene.winchHandles.find(q => q.side === side).mesh;
       if (t > 1 && lee < 0) cast = Math.min(cast, gap(people[2].hands[0], at(-1).position), gap(people[2].hands[1], at(-1).position));
       if (scene.jibWork && two[1].work > .95 && two[1].since > 1.9) {
         const m = at(1), a = m.rotation.y, grip = { x: m.position.x + .25 * Math.cos(a), y: m.position.y + .10, z: m.position.z - .25 * Math.sin(a) };
