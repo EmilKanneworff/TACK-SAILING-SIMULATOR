@@ -14,7 +14,7 @@ const seaShapes=[
   {height:.35,period:4.2,spread:.85,short:.93,ripples:.77},
   {height:.85,period:5.15,spread:1.04,short:1.22,ripples:1}
 ];
-const defaults=Object.freeze({speed:5,direction:0,gusts:.20,waveHeight:.26,chop:.35,clouds:.18,rain:0,fog:.04,daylight:0});
+const defaults=Object.freeze({speed:5,direction:0,gusts:.20,waveHeight:.26,chop:.35,clouds:.18,rain:0,fog:.04,daylight:0,night:0});
 const personalDefaults=Object.freeze({camera:0,mapDimensions:null,mapPlace:null,mapFolded:false,startLocation:null,quality:'auto',autoLevel:null,fpsLimit:0,meter:false,volume:1,mix:Object.freeze({motor:1,vand:1,vind:1,omgivelser:1}),windArrows:true,crestSpray:true,motionBlur:true,windSea:true,difficulty:'hard',helmLock:true,launch:'water',launchTips:true,launchLines:true,surf:Object.freeze({sail:8,foil:false})});
 const key='fri-vind.settings.v3';
 const previousKeys=['fri-vind.settings.v2','fri-vind.settings.v1','fri-vind-settings'];
@@ -29,7 +29,7 @@ function normalize(values={},base=defaults){
   const result={speed:clamp(value('speed'),0,20),
     direction:bearing(Math.round(value('direction'))),
     waveHeight:clamp(value('waveHeight'),0,MAX_WAVE_HEIGHT)};
-  for(const name of ['chop','gusts','clouds','rain','fog','daylight'])result[name]=clamp(value(name),0,1);
+  for(const name of ['chop','gusts','clouds','rain','fog','daylight','night'])result[name]=clamp(value(name),0,1);
   return result;
 }
 

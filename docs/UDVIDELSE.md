@@ -16,6 +16,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | --- | --- |
 | Vand, hækbølge | `hull-water.js`, `fast-water.js`, `foam-map.js`, `v-wake.js`, `simulation/boat-water.js`, `simulation/wakes.js`, `simulation/prop-wash.js` |
 | Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
+| Nat: lanterner, fyr, sømærker, kajlamper | `night-lights.js` (`lanterns` følger bådens `length`, `deckY`, `mastTop`, `kind`, `sailboard`, `oars`; nye både lyser af sig selv), fyrenes karakter i `night-lights-data.js` (`scripts/extract-night-lights.cjs`, OpenStreetMap). Vejret `night` 0–1 er fælles for alle |
 | Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
 | Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
 | Kapsejladsregler (vigepligt, zone, start, straf) | `race-rules.js`, beskrevet i `docs/KAPSEJLADSREGLER.md` |
@@ -254,6 +255,8 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 **Vand og grafik**
 - Streger bag båden: V-armen (`v-wake.js`) må kun være skarp tæt på. Længere bagude skal den sno sig, brydes og dø ud, og sporets få punkter må ikke strækkes over 150 m (lige streger og knæk i sving). Test: `tests/v-wake.test.js`. Find synderen ved at tegne samme øjeblik med ét lag slået fra ad gangen.
 - Sprøjt og vand gennem skrog eller dæk: løses i den fælles vandkode med skrogets mål, ikke pr. båd.
+- Lange lige linjer eller stænger i vandet: en bølgearm er korte skrå kamme (`v-wake.js`), og et kastet vandslør holder højst cirka en bådlængde (`sheetLife` i `fast-water.js`). Stående vand ved stævnen vokser ikke over skrogets egen fart (`bulgeShare` i `boat-water.js`). Testet i `water-contact.test.js` og `wake-arms.test.js`.
+- Sejlbådes bovbølge og skum kommer alene af fart og vandlinje (`SailingBowRoller.drive`); en ny sejlbåd skal ikke have noget tal for det.
 - Effekt skjult med `visible=false` skal vises igen (hanehalen forsvandt efter første stop): test stop og i gang igen.
 - Røg og effekter følger gashåndtag og gear, ikke omdrejninger (de stiger også, når båden planer).
 - Sejlbåd for sejl har ingen motorrøg: afgør det af drivkraften, ikke af bådtypen. Andre spilleres både mangler

@@ -197,11 +197,14 @@
       const power=clamp((rpm-700)/3300,0,1),
         // The uneven cough of a V8 at tickover evens out as she revs.
         cough=clamp(.55+.6*Math.sin(s.time*(13+i*2.3))*Math.sin(s.time*(5.3+i))+power,.08,1.3),carry=mix(1,.55,fast);
-      f.stream('splash'+i,(80+420*power)*cough,pipe,{aft:1.1+3.6*power,up:.25+1.2*power,spread:.6+2.2*power,carry,spray:true,life:.5+.55*power,size:.045+.01*power,grow:.03+.07*power,alpha:.8});
+      // At speed the pipes are clear of the water and what leaves them is lost in
+      // the wake: flung on at her pace it lay there as long blurred streaks.
+      const seen=1-.8*fast;
+      f.stream('splash'+i,(80+420*power)*cough*seen,pipe,{aft:1.1+3.6*power,up:.25+1.2*power,spread:.6+2.2*power,carry,spray:true,life:(.5+.55*power)*(1-.45*fast),size:.045+.01*power,grow:.03+.07*power,alpha:.8*(1-.35*fast)});
       // The mist torn off it.
       f.stream('mist'+i,30*power,pipe,{spray:true,aft:1.5+3*power,up:.5+power,spread:1.2,carry,life:1,size:.14,grow:.55,alpha:.18,shade:.95,gravity:1.5});
       // Foam and bubbles that stay on the water behind her.
-      f.stream('foam'+i,14+40*power,{x:pipe.x-.25-.3*Math.random(),y:pipe.y-.06,z:pipe.z},{spray:true,aft:.7+2*power,spread:.7,carry:mix(1,.15,fast),life:1+.6*power,size:.07,grow:.12+.5*power,alpha:.55,gravity:2});
+      f.stream('foam'+i,(14+40*power)*seen,{x:pipe.x-.25-.3*Math.random(),y:pipe.y-.06,z:pipe.z},{spray:true,aft:.7+2*power,spread:.7,carry:mix(1,.15,fast),life:1+.6*power,size:.07,grow:.12+.5*power,alpha:.55,gravity:2});
       const {rate,...look}=haze(global.TackExhaust.power(scene.model),power,0,petrol(scene.model),much);
       f.stream('smoke'+i,rate*cough,pipe,{aft:.9+1.6*power,up:.2,spread:.5,carry:mix(1,.3,fast),...look,gravity:0});
     }

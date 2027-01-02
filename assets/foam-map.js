@@ -388,12 +388,47 @@ class FoamMap{
       if(rows.length>1)this.band(rows,1);
     });
   }
+  // A sailing hull that goes fast shows it: white water rolls from her stem out
+  // along both sides, and a broad trail of foam lies behind her transom. Only
+  // her speed and her hull's own measures decide how much.
+  rush(actor,s){
+    const R=root.SailingBowRoller,m=actor.model;if(!R?.drive)return;
+    const P=this.scene.P,a=P.axes(s.theta),D=this.drift,t=s.time;
+    const V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,upright=smooth(1.1,.6,Math.abs(s.heel||0));
+    const fast=R.drive(V,m)*upright;if(fast<.02||s.airborne||s.capsized||s.recovering)return;
+    const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
+    const q=m.hullSections,bow=q.at(-1)[0],stern=q[0][0],w=x=>actor.halfBeamAt(limit(x,stern,bow));
+    const offsets=actor.isCat?m.hullOffsets:[0],beam=m.hullBeam??m.beam,line=m.referenceWaterline??m.length*.91;
+    const entry=limit(actor.bowRoller?.entry??stern+line,stern+.6*line,bow);
+    const run=.6*line;
+    for(const offset of offsets){
+      for(const side of [-1,1]){
+        const rows=[];
+        for(let i=0;i<=10;i++){
+          const u=i/10,back=u*run,x=entry+.15-back,beat=.8+.2*Math.sin(t*6.3+side*1.7+9*u)+.12*Math.sin(t*11.7+17*u);
+          const wave=R.stemWave(back,fast,m),from=Math.max(0,w(x)-.12),to=w(x)+.10+(wave.out+.22)*beat;
+          const power=Math.min(1,wave.white*beat);
+          rows.push({a:at(x,offset+side*from),b:at(x,offset+side*to),amount:[power,.45*power,.7*power,0]});
+        }
+        this.band(rows,1,-.35);
+      }
+      // Astern the water from both sides meets and boils, and spreads as it is
+      // left behind. Only the newest length is drawn: the picture keeps it.
+      const rows=[],half=Math.max(w(stern+.2),.22*beam),length=Math.max(1.2,V*.35);
+      for(let i=0;i<=6;i++){
+        const u=i/6,back=u*length,then=t-back/Math.max(1,V),lump=.5+.25*(Math.sin(5.3*then)+Math.sin(9.1*then+1.9));
+        const wide=half*(.75+.55*u)*(.85+.3*lump),sway=.15*half*Math.sin(3.1*then),power=fast*(.55+.45*lump)*(1-.35*u);
+        rows.push({a:at(stern+.15-back,offset+sway-wide),b:at(stern+.15-back,offset+sway+wide),amount:[.85*power,.6*power,.8*fast,.5*fast]});
+      }
+      this.band(rows,1.5);
+    }
+  }
   draw(actor,s,fx,dt){
     if(actor.isFoiler)return;
     // A craft that planes lays its own track.
     if(actor.craft?.effects?.lay){const laid=actor.craft.effects.lay(this,actor,s,fx,dt);this.turnWater(actor,s,fx);return laid;}
     if(actor.model.oars&&actor.longship)this.puddles(actor.longship);
-    if(!actor.isMotor){if(this.trails(actor))this.hullTrail(actor,s);if(actor.bowRoller)this.bowArms(actor,s);return;}
+    if(!actor.isMotor){if(this.trails(actor)){this.hullTrail(actor,s);this.rush(actor,s);}if(actor.bowRoller)this.bowArms(actor,s);return;}
     const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
     const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
     const ahead=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,V=Math.max(0,ahead);
