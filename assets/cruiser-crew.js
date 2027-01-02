@@ -44,19 +44,10 @@
   const over=(a,b)=>.09+.5*Math.abs(a.y-b.y)+(Math.max(Math.abs(a.z),Math.abs(b.z))>1.2&&Math.min(Math.abs(a.z),Math.abs(b.z))<1.1?.16:0);
 
   // The jib takes this long to get home, first by hand and then on the handle.
-  const HAUL=4.6;
+  const HAUL=global.TackPhase.HAUL;
 
   // Time since the boom came over, and whether she is turning.
-  function turning(scene,s){
-    const crew=scene.deckCrew,t=s.time;
-    if(crew.lee===undefined)Object.assign(crew,{lee:Math.sign(s.boom||0)||1,crossed:-99});
-    const now=Math.abs(s.boom||0)>.03?Math.sign(s.boom):crew.lee;
-    if(now!==crew.lee){crew.lee=now;crew.crossed=t;}
-    // Bow or stern on its way through the wind.
-    // With no sail forward the winches have nothing to do.
-    const sail=(s.sailSet?.jib??1)*(1-(s.gear?.furl||0))>.3||(s.spinnaker?.hoist||0)>.5,twa=s.wind?.twa||0,off=Math.abs(twa),up=-(s.omega||0)*Math.sign(twa);
-    return {lee:crew.lee,since:sail?t-crew.crossed:99,swinging:sail&&Math.abs(s.omega||0)>.07,through:sail&&(off<.66&&up>.07||off>2.7&&up<-.07)};
-  }
+  const turning=(scene,s)=>global.TackPhase.read(scene.deckCrew.tack||={},s);
   // The two at the winches leave their places when she turns through the wind.
   // The one casts off, the other hauls in, and then they go where the rest are.
   function errand(scene,s,q,index){
