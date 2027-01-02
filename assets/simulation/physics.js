@@ -1716,6 +1716,12 @@ function stanceFor(c,share){
  let i=1;while(i<40&&reach[i]<share)i++;
  return 1+(i-1+clamp((share-reach[i-1])/Math.max(1e-6,reach[i]-reach[i-1]),0,1))/20;
 }
+// The share of the sailor's reach out to `side` that holds her upright against
+// the sail and the roll she already has.
+function heldFlat(s,c,sail,side){
+ const limit=crewTravelMoment(s,c,side),reach=c.family==='laser'?.73:1;
+ return clamp(-side*(.82*(sail?.rollMoment||0)/Math.max(1,limit)+reach*3.7*(wrap(s.heel)+.32*s.heelRate)),0,1);
+}
 function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const side=automaticCrewSide(s,wind,dt),limit=crewTravelMoment(s,c,side),roll=rollTack(s,c,wind,side);
  // Anticipate roll from the sail and current roll velocity. Correction is
@@ -1778,16 +1784,27 @@ function updateCrew(s,controls,env,dt,sail){
  else s.crewAuto=null;
  let poseTarget=automatic?automaticCrewTarget(s,c,controls,wind,sail??s.sail,dt):manualCrewTarget(s,target);
  if(c.wings)poseTarget=root.SailingSkiff.balance(s,c,sail??s.sail,poseTarget,automatic,dt);
+ // A dinghy sailor with his hand on the boom is over on that side himself, and
+ // leans out as far as it takes to keep her flat, for as long as the key is held
+ // (owner, 2 Jan). His own side and stance are kept for when he lets go. Bigger
+ // boats carry their people where they were.
+ const pusher=c.kind==='dinghy'&&c.boomPush&&!s.capsized&&!s.recovering?Math.sign(controls.boomPush||0):0;
+ if(pusher){
+  // He crosses sitting in, and leans out only once he is over.
+  poseTarget=(s.crewSideBlend??pusher)*pusher<.46?1:stanceFor(c,heldFlat(s,c,sail??s.sail,pusher));
+  s.crewTransfer=null;
+ }
+ const quick=automatic||!!pusher;
  const inward=poseTarget<(s.crewPoseBlend??poseTarget);
  // On Let the crew works by itself, but at the pace of people: about a second
  // from the middle to full hiking, and a tack in the time it takes to cross.
  if(automatic)s.crewEase=(s.crewEase??poseTarget)+(poseTarget-(s.crewEase??poseTarget))*-Math.expm1(-dt/.18);
  else s.crewEase=null;
- crewMotion(s,'crewPoseBlend','crewPoseVelocity',automatic?s.crewEase:poseTarget,c.wings?root.SailingSkiff.pace(s.crewPoseBlend??1,inward):automatic?2.4:inward?c.crewPoseReturnRate:c.crewPoseRate,
-  automatic?9:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,automatic?.13:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
+ crewMotion(s,'crewPoseBlend','crewPoseVelocity',automatic?s.crewEase:poseTarget,c.wings?root.SailingSkiff.pace(s.crewPoseBlend??1,inward):quick?2.4:inward?c.crewPoseReturnRate:c.crewPoseRate,
+  quick?9:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,quick?.13:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
  const cross=c.wings?root.SailingSkiff.free(s.crewPoseBlend??1):1;
- crewMotion(s,'crewSideBlend','crewSideVelocity',s.crewSide,(automatic?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate)*cross,
-  automatic?9:c.crewSideAcceleration,automatic?.14:c.crewSideResponse,dt);
+ crewMotion(s,'crewSideBlend','crewSideVelocity',pusher||s.crewSide,(quick?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate)*cross,
+  quick?9:c.crewSideAcceleration,quick?.14:c.crewSideResponse,dt);
  // Planing, the crew move aft to keep the bow up: Froude number .42 to .68.
  const foreAft=s.capsized||s.recovering?0:automatic?(c.planingTrim?-smooth(...c.planingTrim,Math.hypot(s.vx,s.vy)):0):target.foreAft;
  crewMotion(s,'crewForeAft','crewForeAftVelocity',foreAft,2.5,10,.18,dt);
@@ -2296,7 +2313,10 @@ function aero(s,inputEnv,overrideWind){
   const coupled=coupledJib(s.boom,1-smooth(.02,.22,s.sheet),reach);
   const windSide=reach<150*DEG&&reach>5*DEG?-Math.sign(wind.awa):Math.sign(s.boom||-1);
   const limit=(76-69*jibSheet)*DEG;
-  const own=cruiser?.jibSheet==null?coupled:windSide*Math.min(limit,reach);
+  // A jib is not made fast to the boom. While the sailor's hand holds the boom
+  // out, it is left on its own sheet and lies along the wind.
+  const trimmed=cruiser?.jibSheet==null?coupled:windSide*Math.min(limit,reach);
+  const own=s.jibFree?trimmed+(windSide*Math.min(jibHauled(s,c),reach)-trimmed)*s.jibFree:trimmed;
   const base=s.jibHeld?own+(Math.sign(s.jibHeld)*Math.max(10*DEG,jibHauled(s,c))-own)*smooth(0,1,Math.abs(s.jibHeld)):own;
   const beta=(s.gear?.hove?root.SailingGear.jibAngle(s,base):base)+sailFlutter(s.rig,.60,true)*.42;
   const tackY=c.jibTackY??c.deckY,p={x:c.jibTackX+(c.jibCPX-c.jibTackX)*jibScale,y:tackY+(c.jibCPHeight-tackY)*jibScale,z:.65*jibScale*Math.sin(beta)};
@@ -2872,7 +2892,19 @@ function startGybe(s,c,wind,limit,lively){
  if(s.gybeTarget&&s.boom*s.gybeTarget<=0&&awa!=null&&Math.sign(awa)===s.gybeTarget&&Math.abs(awa)<PI-Math.max(sternMargin,10*DEG))s.gybeTarget=0;
  return hardBoom;
 }
-function updateBoom(s,c,sail,env,dt,lively){
+// The sailor's hand on the boom, as long as the player holds a key: push -1
+// puts it out to port, 1 to starboard. It is how a boat stuck head to wind is
+// brought round. `boomPush` is what that boat's people can push with, in N; the
+// hand is no further out than the boom and an arm reach, and it cannot follow a
+// boom that already swings at a hand's speed. The sheet stops it as ever.
+const HAND_REACH=1.5,HAND_SPEED=1.5;
+function boomPushTorque(s,c,push){
+ const side=Math.sign(push||0);
+ if(!side||!c.boomPush||s.capsized||s.recovering)return 0;
+ const arm=Math.min(.6*c.boomLength,HAND_REACH);
+ return side*c.boomPush*arm*clamp(1-side*(s.boomRate||0)*arm/HAND_SPEED,0,1);
+}
+function updateBoom(s,c,sail,env,dt,lively,hand=0){
  const limit=s.gear?root.SailingGear.boomLimit(s,c,boomLimit(s.sheet,c)):boomLimit(s.sheet,c),rig=s.rig;
  const hardBoom=startGybe(s,c,sail.wind,limit,lively);
  const swing=hardBoom&&(rig.gybeUntil??0)>s.time;
@@ -2886,7 +2918,7 @@ function updateBoom(s,c,sail,env,dt,lively){
  const gybeTorque=across*sail.qArea*backPressure*chordScale;
  const damping=c.boomDamping*(swing?(c.kind==='foiler'?.70:.46):1);
  const lineTorque=sheetTorque(s,limit,c);
- const torque=attached*airTorque+gybeTorque+backingBoomTorque(s,c)+lineTorque
+ const torque=attached*airTorque+gybeTorque+backingBoomTorque(s,c)+hand+lineTorque
   -damping*oldRate+(root.SailingRecovery?.boomTorque(s,env)||0)+(s.gear?root.SailingGear.boomTorque(s,c):0);
  const rateLimit=c.boomSwingRate??5.5;
  const speed=clamp(oldRate+torque/c.boomInertia*dt,-rateLimit,rateLimit);
@@ -2925,14 +2957,14 @@ function updateBoom(s,c,sail,env,dt,lively){
 // tackle of four parts that loses a third, 3.7 m from the mast (estimate), as long
 // as the boom does not outrun his hands.
 const HAUL=280;
-function sailCloth(s,c,env,dt,lively){
+function sailCloth(s,c,env,dt,lively,hand=0){
  const wind=windForState(s,env),limit=s.gear?root.SailingGear.boomLimit(s,c,boomLimit(s.sheet,c)):boomLimit(s.sheet,c),rig=s.rig,oldRate=s.boomRate;
  const hardBoom=startGybe(s,c,wind,limit,lively),across=s.gybeTarget||0;
  // Cloth can stay full for some seconds by the lee, so the clock starts as the boom comes over.
  if(rig.gybeSide*s.boom<0)rig.gybeUntil=s.time+2.2;
  // In still air there is no gybe to help: with .4 m/s over the deck he lets the boom be.
  const hands=c.gybeHaul?c.gybeHaul*(1-smooth(1,2.4,across*s.boomRate)):HAUL,haul=across*s.boom<0?across*hands*smooth(.4,1.5,wind.aws):0;
- const {sail,moment}=root.SailingCloth.sail(s,c,env,dt,haul+backingBoomTorque(s,c)+(root.SailingRecovery?.boomTorque(s,env)||0),wind);
+ const {sail,moment}=root.SailingCloth.sail(s,c,env,dt,haul+backingBoomTorque(s,c)+hand+(root.SailingRecovery?.boomTorque(s,env)||0),wind);
  withExtra(sail,s,c,env);
  rig.gybeImpact=(rig.gybeImpact??0)*Math.exp(-dt/.30);
  // The sheet catches the boom on the new side at the speed it came with.
@@ -3187,10 +3219,11 @@ function stepOnce(s,controls,inputEnv,dt){
  const extra=c.extraSails&&(c.id==='yacht'||ctrl.spinnaker||s.spinnaker);
  if(c.id==='yacht'||extra||ctrl.rig?.reef||s.cruiserRig||(c.jibArea&&Number.isFinite(ctrl.rig?.jibSheet)))updateSoftRig(s,ctrl,env,h);
  if(extra)updateCruiserSail(s,ctrl,env,c,h);
- const oldBoomRate=s.boomRate,beforeCrew=(s.crewJoints||B.crewPoseAt(s)).segments;
- const net=c.cloth?sailCloth(s,c,{...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},h,lively):null;
+ const hand=boomPushTorque(s,c,ctrl.boomPush),oldBoomRate=s.boomRate,beforeCrew=(s.crewJoints||B.crewPoseAt(s)).segments;
+ if(c.jibArea&&!c.cloth&&(hand||s.jibFree))s.jibFree=move(s.jibFree||0,ctrl.boomPush?1:0,h/.4);
+ const net=c.cloth?sailCloth(s,c,{...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},h,lively,hand):null;
  let sail=net?net.sail:aero(s,env);const awa=sail.wind.awa;
- const boom=net?net.boom:updateBoom(s,c,sail,env,h,lively);
+ const boom=net?net.boom:updateBoom(s,c,sail,env,h,lively,hand);
  backJib(s,c,ctrl,awa,h);
  if(awa!=null&&Math.abs(awa)<100*DEG&&Math.abs(awa)>12*DEG){const side=Math.sign(awa);if(s.lastTackSide&&side!==s.lastTackSide&&Math.abs(awa)<60*DEG)s.tackCount++;s.lastTackSide=side;}
  updateCrew(s,ctrl,env,h,sail);
