@@ -474,7 +474,10 @@
           const home = open(s, origin + Math.PI / 2, 40) ? origin + Math.PI / 2 : deepest(s) ?? s.theta;
           const free = room(s, home, false, origin, others);
           order.noExtra = true; order.steer = steerTo(s, free.want);
-          if (!free.acted || free.ease) order.sheet = 0;
+          // With a boat close by she keeps way on: a boat with her sheet let go
+          // cannot steer, and drifts onto the one beside her.
+          const crowded = others.some(o => Math.hypot(o.x - s.x, o.y - s.y) < c.length * 4);
+          if (!crowded && (!free.acted || free.ease)) order.sheet = 0;
           return controls(P, c, s, env, order);
         }
         if (now < course.gunAtMs / 1000) {
