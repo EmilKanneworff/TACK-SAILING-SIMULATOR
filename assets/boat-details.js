@@ -369,7 +369,7 @@
       const point=this.a||(this.a=new this.T.Vector3()),other=this.b||(this.b=new this.T.Vector3());
       for(const rope of this.ropes){
         const position=rope.line.geometry.attributes.position;
-        rope.rod.visible=rope.line.visible&&rope.i<position.count-1;
+        rope.rod.visible=rope.line.visible&&!rope.line.userData.dressed&&rope.i<position.count-1;
         if(!rope.rod.visible)continue;
         point.fromBufferAttribute(position,rope.i);other.fromBufferAttribute(position,rope.i+1);
         if(point.distanceToSquared(other)<1e-6){rope.rod.visible=false;continue;}
@@ -390,6 +390,8 @@
         this.wingCar.position.set(x,y,clamp(Math.sin(angle)*(scene.mastX-x),-span,span));
         scene.rod(this.wingSheet,clew,[x,y+.12,this.wingCar.position.z]);
       }
+      // Ropes with a body on the winches, on boats whose data has them.
+      if(scene.model.sheetGear&&!scene.isRemoteActor)(scene.sheetGear||=new global.SailView.SheetGear(scene)).update(s);
       if(scene.yacht)global.TackYacht.follow(scene);
       if(this.flag)this.waveFlag(s);
     }
