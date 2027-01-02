@@ -27,6 +27,19 @@
   // tangent. Up to Froude .5 it is Kelvin's 19.5°; faster, the longest waves the
   // hull can raise fall ever further inside it: about 1/(2 sqrt(2 pi) Fr)
   // (Rabaud and Moisy, Phys. Rev. Lett. 110, 2013).
+  // How long a sheet of thrown water holds together. It runs out to about a
+  // hull's length behind her and then is drops: held longer, it stood at speed
+  // as two long, straight, white rods behind the transom.
+  const sheetLife=(V,length)=>clamp(.75*length/Math.max(1,Math.abs(V)),.12,.62);
+  // It leaves her in gouts, never the same twice: how much of the water there is
+  // at this thread at this moment, and how far it flies. Both from 0 to 1.
+  const gout=(moment,thread,salt)=>{const q=Math.sin(moment*12.9898+thread*78.233+salt*37.719)*43758.5453;return q-Math.floor(q);};
+  function ragged(threads,time,salt,V){
+    // One gout lasts as long as one row of the sheet or two.
+    const moment=Math.floor(time/.05),torn=smooth(6,14,V);
+    return threads.map((p,i)=>{if(!p)return p;const a=gout(moment,i>>1,salt),b=gout(moment,i>>1,salt+5),far=1+torn*(b-.5)*.8;
+      return {...p,vx:p.vx*far,vy:p.vy*far,vh:p.vh*(1+torn*(a-.5)*.9),strength:p.strength*(1-torn*.8*(1-smooth(.15,.75,a)))};});
+  }
   const wakeSlope=(V,L)=>Math.min(Math.tan(Math.asin(1/3)),Math.sqrt(9.81*L)/(2*Math.sqrt(2*Math.PI)*Math.max(.1,Math.abs(V))));
   class FastWater{
     constructor(scene){this.scene=scene;this.look=scene.model.sailboard?BOARD:scene.model.jet?JET:scene.model.shafts?SHAFTS:global.SailingBoatCards.form(scene.model).tender?TENDER:PROPELLERS;this.path=[];this.struck=[[],[]];this.due=[0,0];this.shed=0;this.turn=0;this.near=0;this.wetness=1;}
@@ -124,7 +137,8 @@
       if(!scene.foamPoints?.visible)return;
       const low=scene.quality==='low',own=!scene.isRemoteActor;
       if(own&&V>3.2){const sides=this.edges(scene,s,env,V,low?6:12);this.last=sides;
-        if(this.look!==TENDER)sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,thinned(threads),{interval:.036,life:.62}));}
+        const life=sheetLife(V,scene.model.length);
+        if(this.look!==TENDER)sides.forEach((threads,i)=>scene.spraySheet.weave('craft'+i,s.time,ragged(thinned(threads),s.time,i,V),{interval:.036,life}));}
       this.shed+=dt;const step=low?.08:.04;if(this.shed<step)return;
       const elapsed=Math.min(.12,this.shed);
       if(own)this.lipSpray(scene,s,elapsed,env,low);
@@ -367,6 +381,10 @@
           for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-(this.look.meet??.62)*smooth(0,.45,q.age)),q=>core(q)?.half??.15+.09*q.drive+(.46*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane)+q.load*(.10+.16*Math.sqrt(q.age)),q=>{
             const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));// It holds its white longer the faster she goes and the harder she turns.
             const last=(core(q)?.last??.75+.05*q.V+3*Math.abs(q.pull)+turn(q))*this.grow(q.V)+1.1*q.load;return [this.look.white*p*Math.exp(-q.age/last),(.26+.72*fast+.5*q.load)*this.look.old*p,.95*this.look.swell*p*Math.exp(-q.age/2.4),0];},this.look.torn);
+          // Hard against the transom the water boils white over its whole breadth,
+          // before it parts into the streams further astern.
+          if(this.look!==BOARD)strip(()=>0,q=>w(stern)*(.80+.9*q.age),q=>{
+            const p=q.wet*smooth(.08,.5,q.drive)*smooth(2.5,7,q.V)*Math.exp(-q.age/.14)*beat(q,7);return [.9*p,.2*p,.8*p,0];},2);
           // Where the hollow behind the transom closes, two crests run out from
           // the middle and break as they go. They leave little: what lies between
           // them and the band is dark water.
@@ -406,6 +424,6 @@
     }
     dispose(){this.path.length=0;const m=this.fan?.mesh;if(m){m.removeFromParent();m.geometry.dispose();m.material.dispose();this.fan=null;}}
   }
-  FastWater.wakeSlope=wakeSlope;
+  FastWater.wakeSlope=wakeSlope;FastWater.sheetLife=sheetLife;FastWater.ragged=ragged;
   global.TackFastWater=FastWater;
 })(globalThis);
