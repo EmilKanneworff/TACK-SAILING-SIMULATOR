@@ -1716,6 +1716,12 @@ function stanceFor(c,share){
  let i=1;while(i<40&&reach[i]<share)i++;
  return 1+(i-1+clamp((share-reach[i-1])/Math.max(1e-6,reach[i]-reach[i-1]),0,1))/20;
 }
+// The share of the sailor's reach out to `side` that holds her upright against
+// the sail and the roll she already has.
+function heldFlat(s,c,sail,side){
+ const limit=crewTravelMoment(s,c,side),reach=c.family==='laser'?.73:1;
+ return clamp(-side*(.82*(sail?.rollMoment||0)/Math.max(1,limit)+reach*3.7*(wrap(s.heel)+.32*s.heelRate)),0,1);
+}
 function automaticCrewTarget(s,c,controls,wind,sail,dt){
  const side=automaticCrewSide(s,wind,dt),limit=crewTravelMoment(s,c,side),roll=rollTack(s,c,wind,side);
  // Anticipate roll from the sail and current roll velocity. Correction is
@@ -1778,20 +1784,27 @@ function updateCrew(s,controls,env,dt,sail){
  else s.crewAuto=null;
  let poseTarget=automatic?automaticCrewTarget(s,c,controls,wind,sail??s.sail,dt):manualCrewTarget(s,target);
  if(c.wings)poseTarget=root.SailingSkiff.balance(s,c,sail??s.sail,poseTarget,automatic,dt);
- // A dinghy sailor with his hand on the boom is over on that side himself, as
- // long as the key is held. Bigger boats carry their people where they were.
+ // A dinghy sailor with his hand on the boom is over on that side himself, and
+ // leans out as far as it takes to keep her flat, for as long as the key is held
+ // (owner, 2 Jan). His own side and stance are kept for when he lets go. Bigger
+ // boats carry their people where they were.
  const pusher=c.kind==='dinghy'&&c.boomPush&&!s.capsized&&!s.recovering?Math.sign(controls.boomPush||0):0;
- if(pusher)s.crewSide=pusher;
+ if(pusher){
+  // He crosses sitting in, and leans out only once he is over.
+  poseTarget=(s.crewSideBlend??pusher)*pusher<.46?1:stanceFor(c,heldFlat(s,c,sail??s.sail,pusher));
+  s.crewTransfer=null;
+ }
+ const quick=automatic||!!pusher;
  const inward=poseTarget<(s.crewPoseBlend??poseTarget);
  // On Let the crew works by itself, but at the pace of people: about a second
  // from the middle to full hiking, and a tack in the time it takes to cross.
  if(automatic)s.crewEase=(s.crewEase??poseTarget)+(poseTarget-(s.crewEase??poseTarget))*-Math.expm1(-dt/.18);
  else s.crewEase=null;
- crewMotion(s,'crewPoseBlend','crewPoseVelocity',automatic?s.crewEase:poseTarget,c.wings?root.SailingSkiff.pace(s.crewPoseBlend??1,inward):automatic?2.4:inward?c.crewPoseReturnRate:c.crewPoseRate,
-  automatic?9:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,automatic?.13:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
+ crewMotion(s,'crewPoseBlend','crewPoseVelocity',automatic?s.crewEase:poseTarget,c.wings?root.SailingSkiff.pace(s.crewPoseBlend??1,inward):quick?2.4:inward?c.crewPoseReturnRate:c.crewPoseRate,
+  quick?9:inward?c.crewPoseReturnAcceleration:c.crewPoseAcceleration,quick?.13:inward?c.crewPoseReturnResponse:c.crewPoseResponse,dt);
  const cross=c.wings?root.SailingSkiff.free(s.crewPoseBlend??1):1;
- crewMotion(s,'crewSideBlend','crewSideVelocity',s.crewSide,(automatic?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate)*cross,
-  automatic?9:c.crewSideAcceleration,automatic?.14:c.crewSideResponse,dt);
+ crewMotion(s,'crewSideBlend','crewSideVelocity',pusher||s.crewSide,(quick?Math.min(2.15,c.crewCrossRate??2.15):c.crewSideRate)*cross,
+  quick?9:c.crewSideAcceleration,quick?.14:c.crewSideResponse,dt);
  // Planing, the crew move aft to keep the bow up: Froude number .42 to .68.
  const foreAft=s.capsized||s.recovering?0:automatic?(c.planingTrim?-smooth(...c.planingTrim,Math.hypot(s.vx,s.vy)):0):target.foreAft;
  crewMotion(s,'crewForeAft','crewForeAftVelocity',foreAft,2.5,10,.18,dt);

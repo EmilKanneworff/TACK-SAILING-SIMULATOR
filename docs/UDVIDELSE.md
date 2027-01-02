@@ -25,7 +25,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
 | Kikkert med pejling (tast Ø) | `binoculars.js`: øje og nærklip kommer af bådens `length` og `deckY`; nye både får den af sig selv |
 
-En sejlbåd med bom har `boomPush` (N, det hendes folk kan skubbe bommen med, når spilleren holder 4 eller 6): giv det på hvert nyt sejlfartøj med bom, ellers kan hun ikke bakkes ud af vindøjet. `tests/boom-push.test.js` fejler uden.
+En sejlbåd med bom har `boomPush` (N, det hendes folk kan skubbe bommen med, når spilleren holder 4 eller 6): giv det på hvert nyt sejlfartøj med bom, ellers kan hun ikke bakkes ud af vindøjet. `tests/boom-push.test.js` fejler uden. En jolle (`kind: dinghy`) holdes desuden flad af gasten, så længe tasten holdes; det følger af data og skal ikke skrives pr. båd.
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
 En båd med påhængsmotor (eller drev) har `engine:{hp,kg,x,y}` på sit kort: Motorkraft bestemmer så motorens vægt

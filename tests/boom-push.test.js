@@ -64,3 +64,20 @@ test('a jib is not made fast to the boom: it stays along the wind while the boom
     assert.ok(s.boom > 5 * D && Math.abs(s.sail.jib.angle) < 5 * D, `${boatId} ${(s.sail.jib.angle / D).toFixed(1)}`);
   }
 });
+
+// Owner, 2 Jan: while 4 or 6 is held the sailor holds the dinghy flat himself;
+// let go, and it is as before. Every dinghy with a boom, from the shared data.
+for (const c of boomed.filter(c => c.kind === 'dinghy')) {
+  test(`${c.id}: held flat while the boom is pushed, and her sailor's own side is kept`, () => {
+    for (const side of [1, -1]) {
+      const { env, s, orders } = inIrons(c.id, 6), own = s.crewSide;
+      for (let i = 0; i < 15 / dt; i++) {
+        sim.stepBoat(s, { ...orders, boomPush: side }, env, dt);
+        assert.ok(!s.capsized, `${side}: over after ${(i * dt).toFixed(1)} s`);
+      }
+      assert.equal(s.crewSide, own);
+      for (let i = 0; i < 5 / dt; i++) sim.stepBoat(s, orders, env, dt);
+      assert.ok(Math.abs(s.crewSideBlend - own) < .05, `${s.crewSideBlend} ${own}`);
+    }
+  });
+}
