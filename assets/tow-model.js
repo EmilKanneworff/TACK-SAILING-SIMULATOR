@@ -240,59 +240,84 @@
   const hood=(x,y,z)=>Math.max(hoodSeam(x,y,z),hoodLip(x,y,z),2.70-.17*z*z-x),brow=(x,y,z)=>y-.925-.105*(wrap(x,z)-.55);
   const ROWS=[.52,.64,.78,.94,1.05,1.11,1.16,1.20,1.24,1.29];
 
-  function bodywork(kit,glass,paint){
+  function* bodywork(kit,glass,paint){
     const gloss=()=>kit.as(.34,.5,1),trim=()=>kit.as(.72),p={color:paint,lip:.014,edge:'#4b5458'},gap=.0028,wheel=outside(arch,.478);
     gloss();
     // Bumper, wings, bonnet.
     const corner=[3.57,3.72,3.82,3.89,3.95,4.0,4.04,4.08],flank=[-1.115,-1.09,-1.06,-1.02,-.94,-.74,-.50,-.25,0,.25,.45,.54];
+    yield;
     panel(kit,{...p,inside:[(x,y)=>gap-bumperSeam(x,y),outside(hoodLip,gap),outside(nose(LAMP),.004),outside(nose(GRILLE)),outside(nose(FOG)),outside(nose(SKID)),wheel,(x,y,z)=>Math.min(brow(x,y,z),wrap(x,z)-.95)]},
       ['front',steps(0,.90,.128),steps(.44,1.07,.126)],['side',corner,steps(.44,.98,.13)],['top',[3.75,3.84,3.92,4.0,4.08],[.55,.65,.75,.83,.90]]);
+    yield;
     panel(kit,{...p,inside:[within(hood,gap)]},['top',steps(2.52,4.08,.223),steps(0,.84,.12)],['front',steps(0,.86,.143),[1.035,1.058,1.08,1.12]],['side',corner,[1.02,1.05,1.08,1.12]]);
+    yield;
     panel(kit,{...p,inside:[(x,y,z)=>Math.min(bumperSeam(x,y)+gap,Math.max(-brow(x,y,z),Math.min(.95-wrap(x,z),hoodLip(x,y,z)))),outside(nose(LAMP),.004),wheel,outside(DOORS[0],gap),outside(hood,gap),(x,y,z)=>.70-z]},
       ['side',[2.55,2.69,2.85,3.02,3.19,3.36,3.52,...corner.slice(1)],[.52,.68,.84,.98,1.06,1.11,1.16,1.20,1.24]],['top',steps(2.42,4.0,.226),steps(.68,.92,.06)],['front',steps(.60,.90,.075),[1.0,1.05,1.10]]);
     // Doors, the corner of the cab behind them, and the side of the bed.
     for(const [i,door] of DOORS.entries()){const [a,b]=i?[.64,1.53]:[1.51,2.68];
+      yield;
       panel(kit,{...p,inside:[within(door,gap)]},['side',steps(a,b,.24),ROWS],['top',steps(a,b,.30),steps(.80,.91,.055)]);
+      yield;
       panel(kit,{...p,inside:[within(door,gap),outside(PANES[i]),outside(PILLAR)]},['pane',steps(a,b,.147),[1.21,1.29,1.45,1.61,1.68,1.72,1.77]],['roof',steps(a,b,.235),steps(.56,.76,.067)]);
+      yield;
       kit.as(.30,0,.6);panel(kit,{color:DARK,out:-.004,inside:[within(PILLAR),within(door,gap)]},['pane',[1.44,1.516,1.60],steps(1.24,1.72,.24)]);gloss();
     }
+    yield;
     panel(kit,{...p,inside:[outside(DOORS[1],gap),(x,y)=>.548-x]},['side',steps(.54,.80,.13),ROWS],['top',steps(.54,.80,.13),steps(.62,.91,.073)]);
+    yield;
     panel(kit,{...p,inside:[(x,y)=>x-.532,wheel,outside(tail(TAIL),.003),(x,y,z)=>.700-z,(x,y,z)=>Math.min(.765-z,x+1.045)]},['side',flank,ROWS],['rear',[.66,.72,.78,.82,.855,.885,.915],steps(.52,1.29,.154)],['top',[-1.10,-1.07,-1.03,-.8,-.4,0,.3,.54],[.68,.74,.79,.83,.87,.91]]);
+    yield;
     panel(kit,{...p,inside:[(x,y,z)=>z-.694,(x,y)=>.815-y,(x,y,z)=>Math.min(.27-z,y-1.150)]},['rear',steps(0,.72,.18),[.80,.95,1.10,1.18,1.23,1.28]],['top',[-1.12,-1.09,-1.06,-1.045],steps(0,.72,.24)]);
     // Roof, pillars and the frame round the screens in one piece.
     const frame={...p,inside:[outside(DOORS[0],gap),outside(DOORS[1],gap)]};
+    yield;
     panel(kit,frame,['roof',[.60,.67,.73,.79,.85,.92,1.02,1.22,1.44,1.64,1.80,1.90,2.0,2.14],[0,.16,.32,.46,.56,.64,.70,.77]],['pane',steps(.50,2.72,.148),[1.18,1.34,1.52,1.64,1.70,1.75,1.80]]);
+    yield;
     panel(kit,{...p,inside:[outside(along(SCREEN,WIND))]},['screen',steps(0,.88,.126),steps(-.05,1.06,.138)]);panel(kit,{...p,inside:[outside(along(BACK,REAR))]},['back',steps(0,.88,.126),[-.04,.08,.20,.32,.42,.49,.54,.58,.62]]);
     // What shows in the seams, behind the grille and in the lamps.
     kit.as(.9);const dark={color:'#22282b',out:-.022,fine:.08};
+    yield;
     panel(kit,{...dark,inside:[wheel,(x,y)=>x-3.60]},['side',steps(-1.06,3.60,.33),[.55,.85,1.05,1.14,1.20,1.26]],['top',steps(.56,3.60,.38),steps(.66,.90,.12)]);
     for(let i=0;i<6;i++)for(const s of [-1,1]){
       const q=[[i,-1],[i,1],[i+1,1],[i+1,-1]].map(([k,o])=>{const {p}=spot('pane',mix(2.52,1.78,k/6)+o*.013,mix(1.244,1.715,k/6)+o*.020,-.018);return [p[0],p[1],s*p[2]];});kit.quad(...(s>0?q:q.reverse()),dark.color);}
+    yield;
     panel(kit,{...dark,inside:[outside(PANES[0],.01),outside(PANES[1],.01)]},['pane',steps(.62,2.5,.235),steps(1.22,1.74,.13)],['roof',steps(.70,1.70,.25),steps(.52,.74,.11)]);
+    yield;
     panel(kit,{...dark,color:'#0a0c0d',out:-.055},['front',steps(0,.92,.23),steps(.42,1.10,.17)],['side',steps(3.55,4.05,.167),steps(.70,1.12,.14)],['rear',steps(.60,.90,.15),steps(.80,1.24,.22)]);
     // Black plastic: arches, lip under the bumper, sills, cap on the bed rail.
     trim();const flare={color:PLASTIC,out:.013,lip:.030,edge:PLASTIC,inside:[(x,y)=>arch(x,y)-.533,(x,y)=>.468-arch(x,y)]};
     for(const x of AXLE)panel(kit,flare,['side',steps(x-.56,x+.56,.14),steps(.42,.98,.14)]);
+    yield;
     panel(kit,{color:PLASTIC,out:-.012,inside:[wheel,(x,y)=>y-.437]},['front',steps(0,.92,.184),[.29,.37,.445]],['side',corner,[.29,.37,.445]]);
+    yield;
     panel(kit,{color:DARK,out:-.030},['side',steps(.50,2.72,.55),[.40,.48,.56]],['side',steps(-.86,-.50,.18),[.50,.58,.66]]);
+    yield;
     panel(kit,{color:PLASTIC,out:.007,lip:.012,inside:[(x,y,z)=>.772-z,(x,y,z)=>z-.868,(x,y)=>x-.526,(x,y)=>-1.050-x]},['top',steps(-1.11,.54,.41),[.755,.80,.84,.885]]);
+    yield;
     panel(kit,{color:PLASTIC,out:.007,lip:.010,inside:[(x,y,z)=>z-.690,(x,y)=>x+1.058]},['top',[-1.10,-1.075,-1.05],steps(0,.72,.36)]);
-    front(kit,glass);rear(kit,glass);panes(kit,glass);
+    yield* front(kit,glass);yield* rear(kit,glass);yield* panes(kit,glass);
   }
   // Grille, lamps, intake and plate.
-  function front(kit,glass){
+  function* front(kit,glass){
     const bar=(y,h,out,color,w,lip=0)=>panel(kit,{color,out,lip,inside:[(x,q)=>Math.abs(q-y)-h/2,nose(within(GRILLE,w))]},['front',steps(0,.66,.165),[y-h*.8,y+h*.8]]);
+    yield;
     kit.as(.45,.2);for(const y of [.764,.794,.824,.852])bar(y,.011,-.024,'#1b1e20',.004);for(const y of [.915,.950,.985])bar(y,.017,-.018,'#1d2123',.004);
     kit.as(.20,.85);bar(.880,.020,-.004,'#c4cacc',-.004,.02);bar(1.019,.010,-.003,'#c4cacc',-.004,.02);
     // A pale guard round the lower intake, bars in it, and the fog lamps.
+    yield;
     kit.as(.42,.55);panel(kit,{color:'#9aa1a4',out:.007,lip:.03,inside:[nose(SKID),(x,y)=>.440-y,outside(nose(INTAKE))]},['front',steps(0,.80,.16),steps(.43,.63,.067)]);
+    yield;
     kit.as(.8);for(const y of [.503,.533,.563])panel(kit,{color:'#14171a',out:-.028,inside:[(x,q)=>Math.abs(q-y)-.006,nose(INTAKE)]},['front',steps(0,.64,.16),[y-.008,y+.008]]);
+    yield;
     panel(kit,{color:'#15181a',out:-.030,inside:[nose(FOG)]},['front',steps(.60,.90,.07),steps(.56,.73,.06)],['side',steps(3.70,4.05,.07),steps(.56,.73,.06)]);
     const fog=spot('front',.80,.645,-.02);for(const s of [-1,1]){kit.as(.12,.9);kit.ball(fog.p[0],fog.p[1],s*fog.p[2],.012,.030,.036,'#dfe6e8',10);}
     // Head lamp: dark house, two lenses, a white strip below and clear glass over.
+    yield;
     const lamp=nose(LAMP);kit.as(.35,.3);panel(kit,{color:'#1a1f22',out:-.045,inside:[lamp]},['front',steps(.48,.90,.07),steps(.88,1.08,.07)],['side',steps(3.60,4.06,.08),steps(.88,1.08,.07)]);
     for(const s of [-1,1])for(const [z,y,r] of LENSES){const {p}=spot('front',z,y,-.040);kit.as(.10,.95);kit.place(new kit.T.CylinderGeometry(r*1.12,r*1.05,.05,14,1,true),'#cfd6d8',p[0]+.004,p[1],s*p[2],0,0,-Math.PI/2);kit.as(.04,.4,1);kit.ball(p[0]+.002,p[1],s*p[2],.022,r,r,'#8fa3ad',12);}
+    yield;
     kit.as(.3);panel(kit,{color:'#e9edec',out:-.014,lip:.010,inside:STRIP},['front',steps(.50,.90,.057),steps(.895,.96,.016)],['side',steps(3.70,4.06,.06),steps(.895,1.02,.031)]);
+    yield;
     glass.as(.14);panel(glass,{color:'#cfdadd',out:-.001,fine:.004,inside:[lamp]},['front',steps(.48,.90,.07),steps(.88,1.08,.07)],['side',steps(3.60,4.06,.08),steps(.88,1.08,.07)]);
     plate(kit,spot('front',0,.660).p[0]+.012,.660,1);kit.as(.75);kit.box(4.05,.650,0,.17,.17,.60,PLASTIC);
   }
@@ -302,36 +327,48 @@
     kit.as(.35);kit.box(x-way*.004,y,0,.010,.124,.534,DARK);kit.box(x+way*.002,y,0,.006,.110,.520,'#b8252b');kit.box(x+way*.0045,y,0,.005,.100,.508,'#f2f3ef');kit.box(x+way*.0065,y,-way*.231,.004,.100,.046,'#1f3f94');
   }
   const WHITE=tail(poly([[.755,.965],[.86,.965],[.86,1.022],[.755,1.022]],.012)),AMBER=tail(poly([[.755,.892],[.93,.902],[.93,.950],[.755,.950]],.012)),RED=tail(poly([[.750,1.040],[.985,1.040],[.970,1.175],[.757,1.188]],.03));
-  function rear(kit,glass){
+  function* rear(kit,glass){
     // Tail lamps wrap the corner: red all round, white where she reverses.
     const lamp=tail(TAIL),faces=[['rear',steps(.70,.92,.036),steps(.84,1.22,.075)],['side',steps(-1.12,-.86,.043),steps(.84,1.22,.075)]];
+    yield;
     kit.as(.25,.1,.8);panel(kit,{color:'#4d0a0d',out:-.014,fine:.02,inside:[lamp]},...faces);panel(kit,{color:'#8d1216',out:-.008,lip:.006,edge:'#30070a',inside:[RED]},...faces);
+    yield;
     kit.as(.4);panel(kit,{color:'#dfe3e2',out:-.008,lip:.006,inside:[WHITE]},['rear',steps(.72,.90,.045),steps(.95,1.03,.04)]);
+    yield;
     kit.as(.35);panel(kit,{color:'#a3541a',out:-.008,lip:.006,inside:[AMBER]},['rear',steps(.72,.90,.045),steps(.88,.96,.04)],['side',steps(-1.12,-.90,.044),steps(.88,.96,.04)]);
+    yield;
     glass.as(.42);panel(glass,{color:'#b01217',out:.002,fine:.004,inside:[lamp]},...faces);
     // Handle, camera and the third brake lamp in the tailgate.
+    yield;
     kit.as(.5);panel(kit,{color:'#15181a',out:-.012,inside:[(x,y,z)=>z-.28,(x,y)=>1.14-y]},['rear',steps(0,.30,.1),steps(1.13,1.28,.05)]);kit.block(-1.128,1.190,0,.030,.030,.26,PLASTIC,{r:.012});kit.as(.3);kit.block(-1.122,1.245,0,.016,.018,.24,'#6d1215',{r:.005});
     // The bumper under it, a step with a place for the plate.
     const B=(x,y,z)=>{z=Math.abs(z);const back=-(x+1.208)+.055*z*z+.040*smooth(.40,.33,z)*smooth(.728,.700,y)+.05*smooth(.58,.49,y)+.02*smooth(.66,.72,y);return round(round(back,z-.932+.03*smooth(.60,.49,y),.11),round(y-.728,.495-y,.02),.035);},around=[(x,y)=>[x,y,.30,0,0,1,.9],(z,y)=>[-.75,y,z,-1,0,0,.7],(x,z)=>[x,.62,z,0,1,0,.3],(x,z)=>[x,.62,z,0,-1,0,.3]];
     kit.as(.75);const side=(x,y,z)=>z-.932+1.208+x-.055*z*z,rows=[.494,.503,.53,.57,.61,.65,.69,.705,.717,.727];
+    yield;
     skin(kit,B,around[1],[0,.12,.24,.32,.345,.37,.40,.50,.60,.70,.76,.80,.84,.88,.92],rows,{color:BUMPER,within:[(x,y,z)=>side(x,y,z)-.004]});
+    yield;
     skin(kit,B,around[0],steps(-1.20,-.56,.064),rows,{color:BUMPER,within:[(x,y,z)=>-side(x,y,z)-.004],inside:[(x,y)=>x+.565,outside(arch,.536)],lip:.05,edge:BUMPER});
+    yield;
     skin(kit,B,around[2],steps(-1.20,-.60,.1),steps(0,.93,.093),{color:'#1d2022',within:[(x,y)=>.719-y],inside:[(x,y,z)=>x+1.02-Math.max(0,z-.80)*3.5,outside(arch,.536)]});skin(kit,B,around[3],steps(-1.20,-.62,.145),steps(0,.93,.15),{color:DARK,within:[(x,y)=>y-.4965]});
     for(let i=0;i<4;i++)for(const s of [-1,1])kit.box(-1.135+i*.026,.731,s*.55,.012,.008,.42,'#101213');
     kit.as(.3);for(const s of [-1,1])kit.block(-1.158,.540,s*.64,.03,.030,.26,'#7d1418',{r:.006,ry:s*.066});
     plate(kit,-1.176,.625,-1);kit.as(.4);for(const s of [-1,1])kit.block(-1.18,.706,s*.12,.03,.014,.05,'#d9dcd6',{r:.004});
   }
-  function panes(kit,glass){
+  function* panes(kit,glass){
     // Rubber round the glass, the glass, and the black band inside the screens.
     kit.as(.7);
     for(const [i,pane] of PANES.entries()){const [a,b]=i?[.82,1.48]:[1.55,2.45];
+      yield;
       panel(kit,{color:DARK,out:-.007,inside:[pane,outside(pane,-.013)]},['pane',steps(a,b,.082),steps(1.24,1.70,.066)]);
+      yield;
       glass.as(i?.66:.46);panel(glass,{color:i?'#141b1e':'#1f292c',out:-.008,fine:.006,inside:[within(pane,.006)]},['pane',steps(a,b,.15),steps(1.24,1.70,.115)]);}
     for(const [name,P,outline,w,h,shade,o] of [['screen',SCREEN,WIND,.78,[.03,.91],'#1f2a2d',.40],['back',BACK,REAR,.70,[.09,.51],'#141b1e',.62]]){
       const f=along(P,outline);panel(kit,{color:'#090b0c',out:-.010,inside:[f,(x,y,z)=>-.045-f(x,y,z)]},[name,steps(0,w,.078),steps(...h,.074)]);
+      yield;
       glass.as(o);panel(glass,{color:shade,out:-.004,fine:.006,inside:[f]},[name,steps(0,w,.13),steps(...h,.125)]);
     }
     // Scuttle under the windscreen and the wipers that rest on it.
+    yield;
     panel(kit,{color:'#101214',out:-.014},['top',steps(2.35,2.80,.15),steps(0,.72,.18)]);
     const wiper=(z0,z1,t)=>{const at=(z,h,o)=>{const {p}=spot('screen',Math.abs(z),h,o);return [p[0],p[1],Math.sign(z)*p[2]];},m=mix(z0,z1,.25);kit.as(.6);kit.rod(at(z0,.09,.010),at(z1,t,.016),.007,DARK,5);kit.bar(at(m,.125,.010),at(z1,t+.05,.010),.012,.016,DARK);};
     wiper(-.62,-.02,.15);wiper(.02,.58,.15);
@@ -442,20 +479,29 @@
      ahead, in radians, one number or [front left, front right, rear left, rear
      right]. pitch and roll: lean of the body, nose up and to the right positive.
      blinkers: -1 left, 1 right, true both. */
-  function car(T,{paint='#9da6ab'}={}){
+  // Built in one go when she is needed at once, or a few panels at a time ahead
+  // (`carMaking`): in one go it stood the picture still for half a second.
+  function car(T,options){const making=carMaking(T,options);let step;while(!(step=making.next()).done);return step.value;}
+  function* carMaking(T,{paint='#9da6ab'}={}){
     const group=new T.Group(),body=new T.Group(),kit=new Parts(T),glass=new Parts(T),{solid,glass:pane}=materials(T);group.name='pickup';body.name='pickup-body';
-    bodywork(kit,glass,paint);chassis(kit);interior(kit);fittings(kit,paint);
+    yield* bodywork(kit,glass,paint);yield;chassis(kit);yield;interior(kit);yield;fittings(kit,paint);yield;
     const shell=kit.build(solid),windows=glass.build(pane);shell.name='pickup-shell';windows.name='pickup-glass';windows.castShadow=false;windows.receiveShadow=false;windows.renderOrder=2;body.add(shell,windows);
+    yield;
     const bar=new Parts(T);towbar(bar);const fixed=bar.build(solid);fixed.name='pickup-towbar';group.add(body,fixed);
+    yield;
     const figure=new Parts(T);driver(figure);const man=figure.build(solid);man.name='pickup-driver';body.add(man);
+    yield;
     const t=CAR.track/2,L=CAR.wheelbase,set=wheels(T,carWheel(T),[[L,-t],[L,t],[0,-t],[0,t]],CAR.tyre);set.mesh.name='pickup-wheels';group.add(set.mesh,shade(T,-CAR.rear+.1,L+CAR.front-.1,CAR.width/2-.05,set.places,CAR.tyre,.52));
     // Lamps are laid over the lenses and only drawn while they burn.
     const lamp=(color,draw)=>{const k=new Parts(T);draw(k);const mesh=glow(T,k,color);body.add(mesh);return mesh;},lit=(k,out,inside,...faces)=>panel(k,{color:'#fff',out,inside},...faces);
+    yield;
     const red=lamp('#ff2a18',k=>lit(k,.004,[RED],['rear',steps(.70,.92,.036),steps(1.02,1.20,.06)],['side',steps(-1.12,-.86,.043),steps(1.02,1.20,.06)]));
     const stop=lamp('#ff3a22',k=>k.box(-1.126,1.245,0,.014,.016,.236,'#fff'));
     const back=lamp('#fffdf2',k=>lit(k,.004,[WHITE],['rear',steps(.72,.90,.045),steps(.95,1.03,.04)]));
+    yield;
     const head=lamp('#fffef4',k=>{for(const s of [-1,1])for(const [z,y,r] of LENSES){const {p}=spot('front',z,y,-.012);k.ball(p[0]-.004,p[1],s*p[2],.006,r*.88,r*.88,'#fff',12);}
       lit(k,-.010,STRIP,['front',steps(.50,.90,.057),steps(.895,.96,.016)],['side',steps(3.70,4.06,.06),steps(.895,1.02,.031)]);});
+    yield;
     const amber=[-1,1].map(s=>lamp('#ffa31a',k=>{
       const one=new Parts(T);lit(one,.004,[AMBER],['rear',steps(.72,.90,.045),steps(.88,.96,.04)],['side',steps(-1.12,-.90,.044),steps(.88,.96,.04)]);lit(one,.001,[nose(within(LAMP,.012)),nose(w=>1.05-w)],['side',steps(3.60,4.0,.06),steps(.92,1.08,.05)]);
       // Only the triangles on this side.
@@ -941,5 +987,5 @@
     const keep=new Set(Object.values(shared||{}));object.removeFromParent();
     object.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[])){if(keep.has(m))continue;for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}});
   }
-  global.TackTow={car,trailer,slip,line:line_,release};
+  global.TackTow={car,carMaking,trailer,slip,line:line_,release};
 })(globalThis);
