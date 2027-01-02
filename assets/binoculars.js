@@ -3,8 +3,8 @@
    0 to 359, stands under it. They are held on the bearing, not on the boat, as a
    hand bearing compass is, so that a mark or a ferry whose number stays the
    same while she comes nearer is on a collision course. Drag to look round.
-   The same for every boat, on foot and in the air: what she is comes from her
-   place and her length, never from her name. */
+   The same for every boat and on foot: what she is comes from her place and
+   her length, never from her name. Not in the air (owner, 2 Jan). */
 (function(global){
   'use strict';
   const ZOOM=7,KEY='Quote';
@@ -12,6 +12,8 @@
   const NAMES=['N','NNØ','NØ','ØNØ','Ø','ØSØ','SØ','SSØ','S','SSV','SV','VSV','V','VNV','NV','NNV'];
   // The game's world is x east and three.js has -z north. Headings are counted
   // from east against the clock, bearings from north with it.
+  // The owner wants them on the boats and on foot, not in the helicopter or the seaplane.
+  const aloft=()=>!!global.TackAirMode?.active;
   const compass=(x,z)=>((Math.atan2(x,-z)*180/Math.PI)%360+360)%360;
   const ofHeading=theta=>compass(Math.cos(theta),-Math.sin(theta));
   const shown=degrees=>(Math.round(degrees)%360+360)%360;
@@ -30,7 +32,7 @@
     get zoom(){return this.on?ZOOM:1;}
     get bearing(){return shown(this.aim);}
     open(heading){
-      if(this.on||!this.ready())return false;
+      if(this.on||aloft()||!this.ready())return false;
       this.on=true;this.aim=heading??this.heading;this.tilt=0;this.build();if(this.root)this.root.hidden=false;this.write();
       global.document?.body.classList.add('binoculars-on');return true;
     }
@@ -50,17 +52,19 @@
     // Laid on the camera for one picture and taken off again, as the jolt is, so
     // that the camera's own filter never sees it.
     apply(scene,s){
-      const camera=scene.camera,air=global.TackAirMode?.active?global.TackAirMode.state:null;
+      const camera=scene.camera;
+      // Taken up on a boat and then into the air: they come down.
+      if(this.on&&aloft())this.close();
       this.afoot=!!scene.afoot?.on;
       // On foot forward is where the eyes already look.
       if(this.afoot){const ahead=camera.getWorldDirection(scene.V());this.heading=compass(ahead.x,ahead.z);}
-      else this.heading=ofHeading(air?.q?global.TackAir.angles(air.q).theta:s.theta);
+      else this.heading=ofHeading(s.theta);
       if(!this.on)return false;
       this.saved={position:camera.position.clone(),quaternion:camera.quaternion.clone(),up:camera.up.clone(),near:camera.near,zoom:camera.zoom};
       // On foot the eyes are already where the camera is.
       if(!scene.afoot?.on){
-        const model=scene.model||{},at=air?scene.V(air.x,air.z,-air.y):scene.V(s.x,Math.max(0,scene.boatRoot.position.y),-s.y);
-        const eye=air?{height:2,near:15}:eyeOf(model.length,model.deckY);
+        const model=scene.model||{},at=scene.V(s.x,Math.max(0,scene.boatRoot.position.y),-s.y);
+        const eye=eyeOf(model.length,model.deckY);
         camera.position.copy(at);camera.position.y+=eye.height;camera.near=eye.near;
       }
       const a=this.aim*Math.PI/180,flat=Math.cos(this.tilt);
@@ -100,11 +104,11 @@
       const number=String(this.bearing).padStart(3,'0')+'°',side=NAMES[Math.round(this.bearing/22.5)%16]+(this.afoot?'':' · '+offBow(this.aim,this.heading));
       if(number+side===this.text)return;this.text=number+side;this.number.textContent=number;this.side.textContent=side;
     }
-    // Before the game's and the aircraft's own keys, so that Esc lowers them first.
+    // Before the game's own keys, so that Esc lowers them first.
     keys(target){
       target.addEventListener('keydown',e=>{
         if(e.metaKey||e.ctrlKey||e.altKey||e.target?.matches?.('input:not([type=range]),select,textarea,[contenteditable=true]'))return;
-        if(e.code===KEY){if(!this.on&&!this.ready())return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.toggle();return;}
+        if(e.code===KEY){if(!this.on&&(aloft()||!this.ready()))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)this.toggle();return;}
         if(!this.on||!this.ready())return;
         if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();this.close();}
         // The camera key means another view: the glasses come down.

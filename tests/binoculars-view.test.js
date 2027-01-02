@@ -43,17 +43,15 @@ test('the binoculars show a steady bearing and leave the camera as it was', asyn
   await page.keyboard.press('Escape');
   await expect(page.locator('#binoculars')).toBeHidden();
   expect(await page.evaluate(() => SAILING_GAME.scene.camera.zoom)).toBe(1);
-  // In the air a drag turns the glasses, not the stick.
-  await page.evaluate(() => TackAirMode.enter('libel', { get state() { return SAILING_GAME.state; }, env: () => SAILING_GAME.env, bottom: () => {} }));
-  await page.waitForTimeout(800);
+  // Not in the helicopter or the seaplane (owner, 2 January): Ø does nothing
+  // there, and glasses taken up on the boat come down when she goes aloft.
   await page.keyboard.press('Quote');
   await expect(page.locator('#binoculars')).toBeVisible();
-  await page.mouse.move(640, 360);
-  await page.mouse.down();
-  await page.mouse.move(400, 360, { steps: 5 });
-  expect(await page.evaluate(() => TackAirMode.mode.stick)).toBeFalsy();
-  await page.mouse.up();
-  await page.keyboard.press('Quote');
+  await page.evaluate(() => TackAirMode.enter('libel', { get state() { return SAILING_GAME.state; }, env: () => SAILING_GAME.env, bottom: () => {} }));
   await expect(page.locator('#binoculars')).toBeHidden();
+  await page.keyboard.press('Quote');
+  await page.waitForTimeout(500);
+  await expect(page.locator('#binoculars')).toBeHidden();
+  expect(await page.evaluate(() => TackBinoculars.on)).toBe(false);
   expect(errors).toEqual([]);
 });

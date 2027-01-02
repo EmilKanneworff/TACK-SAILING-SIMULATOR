@@ -96,7 +96,7 @@ function keyLine(mode){
     ['KeyS','S',()=>terne?'Gas ned':'Synk',null,true],
     ['KeyA','A',()=>'Sideror BB',null,true],['KeyD','D',()=>'Sideror SB',null,true],
     ...terne?[['KeyF','F',()=>'Flaps',()=>['op','25°','50°'][mode.s.notch]],['KeyG','G',()=>'Vandror',()=>mode.s.waterRudderUp?'oppe':'nede']]:[],
-    ['KeyL','L',()=>'Niveau',()=>mode.hard?'svær':'let'],['KeyC','C',()=>'Kamera'],['KeyH','H',()=>'Hjælp'],['KeyP','P',()=>'Panel'],['Quote','Ø',()=>'Kikkert'],['KeyB','B',()=>'Både']
+    ['KeyL','L',()=>'Niveau',()=>mode.hard?'svær':'let'],['KeyC','C',()=>'Kamera'],['KeyH','H',()=>'Hjælp'],['KeyP','P',()=>'Panel'],['KeyB','B',()=>'Både']
   ];
   const nodes=list.map(([code,letter,name,state,held])=>{
     const small=make('small'),light=code==='KeyI'?make('i',{class:'engine-light'}):null;

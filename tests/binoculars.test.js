@@ -40,5 +40,5 @@ test('the eye clears every boat, from her length and deck alone',()=>{
 test('Ø is used for the binoculars and nothing else',()=>{
   const files=[path.join(__dirname,'..','index.html'),...fs.readdirSync(assets,{recursive:true}).filter(f=>f.endsWith('.js')&&!f.includes('.min.')&&!f.includes('.glb.')).map(f=>path.join(assets,f))];
   const users=files.filter(f=>/['"]Quote['"]/.test(fs.readFileSync(f,'utf8'))).map(f=>path.basename(f)).sort();
-  assert.deepStrictEqual(users,['air-dock.js','binoculars.js']);
+  assert.deepStrictEqual(users,['binoculars.js']);
 });
