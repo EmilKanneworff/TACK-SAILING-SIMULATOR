@@ -9064,6 +9064,7 @@ function rescuePhaseText(){
     hint:'Sejlet aflastes · kontrollen vender tilbage inden fem sekunder',
     text:phase==='unload'?'Sejlet aflastes, og rotationen bremses.':phase==='stabilize'?'Skrog, besætning og sejl bringes roligt tilbage til sejlads.':'Besætningen får hjælp til at rejse båden. Du behøver ikke trykke på noget.'};
 }
+let calledReady=false;
 function coachText(instruments){
   const a=Math.abs(state.wind.awa||0),downwind=Math.abs(state.wind.twa||0)>145*DEG,s=state.sail;
   if(launch.on)return launch.advice();
@@ -9267,6 +9268,10 @@ function updateUI(now=performance.now()){if(!state||!course)return;launch.update
   }
   setText($('vmgLabel'),m?'VMG mod mærke':'Afdrift');setText($('vmg'),m?fmt(i.vmg*1.943844)+' kn':ang(i.leeway));
   updateRaceUI();
+  // The call of a crew with sheet winches to man, once as the helm goes down.
+  const ready=!!(world?.deckCrew?.tack?.ready&&P.configFor(state).winchX);
+  if(ready&&!calledReady)toast('Klar til at vende',2);
+  calledReady=ready;
   const c=coachText(i);setText($('coachText'),c[0]);setText($('coachSub'),c[1]);$('coach').classList.toggle('warn',c[2]);$('coach').classList.toggle('quiet',!c[2]&&!assisted()&&!state.recovering&&!state.capsized);
   setText($('cameraLabel'),cameraName().toUpperCase()+' · '+(isFerry()?bridge.cameraWords:easy?'AUTOMATISK BALANCE':'VÆGT 1 / 2 / 3 · SIDE Q / E'));
   setText($('twsDetail'),fmt(i.tws)+' m/s');setText($('twdDetail'),bearing(i.twd));setText($('twaDetail'),ang(i.twa));setText($('awsDetail'),fmt(i.aws)+' m/s');setText($('awaDetail'),ang(i.awa));setText($('vmgDetail'),i.vmg==null?'—':fmt(i.vmg)+' m/s');

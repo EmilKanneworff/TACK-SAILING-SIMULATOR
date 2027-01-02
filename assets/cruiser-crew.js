@@ -48,18 +48,18 @@
 
   // Time since the boom came over, and whether she is turning.
   const turning=(scene,s)=>global.TackPhase.read(scene.deckCrew.tack||={},s);
-  // The two at the winches leave their places when she turns through the wind.
-  // The one casts off, the other hauls in, and then they go where the rest are.
+  // The two at the winches leave their places when the helm goes down for a
+  // tack, or when she turns through the wind. The one casts off, the other hauls in, and then they go where the rest are.
   function errand(scene,s,q,index){
     const lane=LANE[index];if(!lane)return null;
     const turn=turning(scene,s),hauls=lane===turn.lee;
-    return turn.through&&turn.since>HAUL||turn.since<(hauls?HAUL-.2:1.2)?{degree:Math.min(q.degree,1),side:lane}:null;
+    return turn.ready||turn.through&&turn.since>HAUL||turn.since<(hauls?HAUL-.2:1.2)?{degree:Math.min(q.degree,1),side:lane}:null;
   }
 
   function mind(scene,s,body,own,index,dt){
     const d=body.degree,side=body.side<0?-1:1,lane=LANE[index],turn=turning(scene,s);
     const still=Math.abs(own.degreeRate)<.03&&Math.abs(own.sideRate)<.03,inside=d<1.35;
-    const works=lane!==0&&inside&&(turn.swinging||turn.since<(lane===turn.lee?HAUL:2.4));
+    const works=lane!==0&&inside&&(turn.ready||turn.swinging||turn.since<(lane===turn.lee?HAUL:2.4));
     own.wait=still&&inside&&!works?(own.wait||0)+dt:0;
     own.job=lane===turn.lee?'haul':'release';own.since=turn.since;
     if(own.work===undefined){own.work=works?1:0;own.wait=9;}
