@@ -1513,7 +1513,9 @@ class HullWater {
         ridgeFoam.value[n*RIDGE_POINTS+i].set(p.white,p.old,p.slick,0);
       });
     }
-    ridgeCount.value=this.layers.has('lokale-boelger')?0:this.ridges.length;
+    // The owner's choice (2 Jan): the lowest level goes without the walls far astern,
+    // so it costs nothing there; the field and the physics are the same.
+    ridgeCount.value=this.layers.has('lokale-boelger')||this.scene.quality==='low'?0:this.ridges.length;
   }
 
   reflect(s,env){
