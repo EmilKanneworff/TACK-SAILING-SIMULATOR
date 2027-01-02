@@ -29,7 +29,7 @@ Læs [docs/UDVIDELSE.md](docs/UDVIDELSE.md), før du rører en båd, et kort ell
 
 - Kendte fejl på main (tjek dem på main, før din ændring får skylden):
   rapporteret 30. dec. i PR-tekster, ikke genkørt her: `backed-jib`, `stern-calm` (node); `archipelago.test.js:68` og `:109`,
-  `sailing-ui-balance:5` og `:55`, `experience-layout:332` og `:372`, fem tests i `render-quality`/`fine-water`/`foam-map`/`wave-crew-experience`;
+  `sailing-ui-balance:5` og `:55`, `experience-layout:332` og `:372`, tests i `render-quality`/`fine-water`/`foam-map` (`wave-crew-experience` rettet 2. jan);
   "flung-off light craft" i kontakttesten. Ret listen her, når en er rettet.
 - Efter tests: `git checkout -- gennemgang`.
 

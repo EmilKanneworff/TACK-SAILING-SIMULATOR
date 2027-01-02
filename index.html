@@ -6970,7 +6970,8 @@ const startLocations=globalThis.TackRegion?.data?.starts||{
   svelmo:{x:1620,y:-1590},
   open:{x:-1500,y:-2420}
 };
-const trialSpawn={...geography.fromMetric(dinghyTrial?-2700:-2450,dinghyTrial?-8650:-8200),theta:trialHeading,
+// The depths from GeoDanmark left the old keelboat start on 6.8 m; this is 25 m, offshore.
+const trialSpawn={...geography.fromMetric(dinghyTrial?-2700:-4250,dinghyTrial?-8650:-10000),theta:trialHeading,
   vx:trialSpeed*Math.cos(trialHeading),vy:trialSpeed*Math.sin(trialHeading)};
 if(dinghyTrial)trialSpawn.sheet=.55;
 const Settings=globalThis.SailingSettings;
