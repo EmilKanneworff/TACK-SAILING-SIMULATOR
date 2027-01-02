@@ -1004,6 +1004,7 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
 <script src="assets/shelter.js"></script>
 <script src="assets/water-depth.js"></script>
 <script src="assets/wind-field.js"></script>
+<script src="assets/gust-coach.js"></script>
 <!-- TACK_ARCHIPELAGO_FIELDS -->
 <script src="assets/simulation/ferry.js"></script>
 <script src="assets/simulation/ferry-azimuth.js"></script>
@@ -1908,9 +1909,11 @@ class SailingScene {
   buildSky(){
     const T=this.T;
     const g=new T.SphereGeometry(1300,28,16);
-    const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:this.surfaceAssets.maps.daylight},skyOvercast:{value:this.surfaceAssets.maps.overcast},overcastMix:{value:0},skyFloor:{value:0},skyDusk:{value:0},duskFloor:{value:0},photoMix:{value:0},top:{value:new T.Color('#66b4d3')},bottom:{value:new T.Color('#d6eced')},cloudColor:{value:new T.Color('#f1f4ec')},cover:{value:.18},time:{value:0},warmth:{value:0},distanceHaze:{value:0},horizon:{value:new T.Color('#9abaca')},sunDir:{value:this.V(-.45,.72,-.52).normalize()}},
+    const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:this.surfaceAssets.maps.daylight},skyOvercast:{value:this.surfaceAssets.maps.overcast},overcastMix:{value:0},skyFloor:{value:0},skyDusk:{value:0},duskFloor:{value:0},photoMix:{value:0},top:{value:new T.Color('#66b4d3')},bottom:{value:new T.Color('#d6eced')},cloudColor:{value:new T.Color('#f1f4ec')},cover:{value:.18},time:{value:0},warmth:{value:0},distanceHaze:{value:0},horizon:{value:new T.Color('#9abaca')},squallSky:{value:new T.Vector4()},squallOver:{value:0},sunDir:{value:this.V(-.45,.72,-.52).normalize()}},
       vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:`varying vec3 vP;uniform vec3 top;uniform vec3 bottom;uniform vec3 cloudColor;uniform vec3 sunDir;uniform float cover;uniform float time;uniform float warmth;uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,distanceHaze,skyFloor,skyDusk,duskFloor;uniform vec3 horizon;
+        // xy: toward the wind. z: metres to the edge of the squall. w: how strong.
+        uniform vec4 squallSky;uniform float squallOver;
         ${this.skyProjection}
         void main(){vec3 dir=normalize(vP);float h=max(0.,dir.y);vec3 c=mix(bottom,top,pow(clamp(h*3.2,0.,1.),.64));
           vec2 panoramaUV=skyCoordinates(dir);
@@ -1922,6 +1925,21 @@ class SailingScene {
           float solar=max(0.,dot(dir,sunDir));
           c+=pow(solar,46.)*vec3(.21,.17,.11)*(1.-overcastMix)+pow(solar,15.)*vec3(.48,.18,.045)*warmth;
           c=mix(c,horizon,distanceHaze*(1.-smoothstep(.012,.14,dir.y)));
+          // Under it the whole sky is leaden.
+          c*=mix(vec3(1.),vec3(.52,.56,.62),squallOver);
+          if(squallSky.w>0.&&dir.y>-.01){
+            // A slab of cloud from 140 to 460 metres up, 520 metres deep, with
+            // its ragged edge down wind, and the rain hanging under it.
+            float level=max(.001,length(dir.xz)),rise=max(.004,dir.y/level),toward=dot(dir.xz/level,squallSky.xy);
+            if(abs(toward)<.02)toward=.02;
+            float edge=squallSky.z+75.*sin(dir.x*17.+dir.z*11.)+45.*sin(dir.x*41.-dir.z*37.+time*.03)+25.*sin(dir.y*60.+dir.x*23.);
+            float a=edge/toward,b=(edge+520.)/toward,near=max(0.,min(a,b)),far=max(a,b);
+            float cloud=1.-exp(-max(0.,min(far,460./rise)-max(near,140./rise))/130.);
+            float veil=(1.-exp(-max(0.,min(far,140./rise)-near)/420.))*(.86+.14*sin((dir.x-dir.z)*55.+dir.y*9.));
+            float seenFar=exp(-max(0.,near-1100.)/1300.);
+            vec3 dark=mix(vec3(.018,.028,.042),vec3(.11,.14,.18),smoothstep(140.,460.,near*rise));
+            c=mix(c,mix(dark,horizon,.08),min(.95,max(cloud,.7*veil)*sqrt(squallSky.w)*1.1)*seenFar);
+          }
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -1942,7 +1960,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.fineWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,...this.vWake.uniforms,...global.TackRotorWashView.uniforms(T),skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.fineWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,...this.vWake.uniforms,...global.TackRotorWashView.uniforms(T),skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},squallStrength:{value:0},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()},hullDry:{value:0}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
@@ -2143,6 +2161,7 @@ class SailingScene {
       }`;
     const fragment=`uniform float time;uniform float windSpeed;uniform float windDirection;uniform float gustStrength;uniform float rain;uniform float fogDensity;uniform float sunStrength;uniform vec3 sunTint;uniform float detailShare;uniform vec4 whitecap;uniform vec4 sternChurn;uniform vec3 sternChurnSize;
       ${global.SailingWaterDetail.shader}
+      ${global.SailingWind.squallShader}
       ${global.TackShortSea.shader}${global.SailingShelter.echoShader}
       uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,skyDusk;uniform vec3 skyBlue;uniform vec3 skyCloud;uniform float cloudCover;uniform vec3 sunDir;uniform vec3 nearColor;uniform vec3 deepColor;uniform vec3 horizonColor;uniform vec3 seaDeep,seaSun,seaShoal;uniform vec4 wavePartHeights;uniform int waterView;uniform float brightest;uniform sampler2D boatShade;uniform mat4 boatShadeMatrix;uniform float boatShadeOn;
       varying vec4 vSite;varying float vOpen;
@@ -2372,6 +2391,8 @@ class SailingScene {
         // Seen flat across the water it is all mirror, and there it shows the most.
         float gustShade=1.-clamp(gustPatch.y*mix(.55,mix(1.05,.62,smoothstep(7.,13.,windSpeed)),smoothstep(12.,70.,distanceToEye)),-.32,.48)*smoothstep(1.,4.,max(windSpeed,air.z));
         gustShade*=pawShade;
+        // Under a squall the sea lies dark. Far off this is all that shows of its wind.
+        gustShade*=1.-squallAt(vec2(vWorld.x,-vWorld.z))*mix(.10,.36,smoothstep(250.,620.,distanceToEye));
         // Inside a harbour the quays keep most of the wind off the water. It has
         // a hundred metres to work on, which raises ripples a hand long and no
         // more (JONSWAP growth), so the basin mirrors what stands round it.
@@ -3476,6 +3497,19 @@ class SailingScene {
   buildFarCoast(){
     this.farCoast=new this.T.Group();this.farCoast.name='Distant coast reserved';this.scene.add(this.farCoast);
   }
+  // The squall that the wind at this place comes from: its cloud in the sky,
+  // and the light it takes while it is overhead.
+  updateSquall(s,env){
+    const sky=this.sky.material.uniforms.squallSky.value,wind=global.SailingWind,q=wind.squallStrength(env)>0?wind.squallAhead(s.x,s.y,s.time,env):null;
+    const over=this.sky.material.uniforms.squallOver;
+    if(!q){sky.w=over.value=0;return;}
+    over.value=q.here;
+    const a=(env.direction??0)*Math.PI/180,{end}=wind.SQUALL,smooth=x=>{const n=clamp(x,0,1);return n*n*(3-2*n);};
+    // It rises out of the haze, and fades when it has passed down wind.
+    sky.set(Math.sin(a),-Math.cos(a),q.distance,q.strength*(q.since<end?1-smooth((q.since-end+150)/150):smooth((q.since-end)/200)));
+    this.sun.intensity*=1-.55*q.here;this.hemi.intensity*=1-.25*q.here;this.renderer.toneMappingExposure*=1-.08*q.here;
+    this.waterUniforms.sunStrength.value*=1-.55*q.here;
+  }
   updateAtmosphere(s,env){
     // Only fixed-step state controls weather. Rendering never advances the
     // atmosphere independently, so pause and replay preserve cloud/rain phases.
@@ -3499,6 +3533,7 @@ class SailingScene {
     this.sun.position.copy(this.V(s.x,1,-s.y)).addScaledVector(sd,80);this.sun.target.position.set(s.x,1,-s.y);
     this.sunShade.update(s,env,sd);
     const sunDistance=1000;
+    this.updateSquall(s,env);
     this.sunSprite.position.copy(this.V(s.x,0,-s.y)).addScaledVector(sd,sunDistance);this.sunSprite.scale.setScalar(sunDistance*(.17+.08*a.sunWarmth));this.sunSprite.material.opacity=(1-photoMix)*clamp((1-a.clouds*.94)*(1-a.fog*.65),0,1);set(this.sunSprite.material.color,a.sunColor,this.clearAtmosphere.sunColor);
     set(this.waterUniforms.nearColor.value,a.waterNear,this.clearAtmosphere.waterNear);set(this.waterUniforms.deepColor.value,a.waterDeep,this.clearAtmosphere.waterDeep);set(this.waterUniforms.horizonColor.value,a.horizon,this.clearAtmosphere.horizon);set(this.waterUniforms.sunTint.value,a.sunColor,this.clearAtmosphere.sunColor);
     // The mirrored sun is nearly white high in the sky. Only a low sun is yellow in the water.
@@ -6731,6 +6766,7 @@ class SailingScene {
     }else uniforms.buildingLeeOn.value=0;
     uniforms.waveShelterEnabled.value=uniforms.windFieldEnabled.value=enabled?1:0;
     uniforms.windSeedPhase.value=wind.seedPhase(env.windSeed);uniforms.gustShift.value.set(env.gustAlong||0,env.gustAcross||0);
+    uniforms.squallStrength.value=wind.squallStrength(env);
     uniforms.waveBlend.value=this.P.waveBlendAt(s.time,wp);
     uniforms.waveManaged.value.set(Number(!!from.managed),Number(!!to.managed));
     const rippleTarget=to.managed?clamp(env.chop,0,1):Number.isFinite(env.waveHeight)?global.SailingSettings.seaShape(env.waveHeight).ripples:1;
@@ -7088,6 +7124,19 @@ window.addEventListener('unhandledrejection',e=>survive(e.reason));
 const audio=new globalThis.TackSeaAudio({others:()=>{const fleet=globalThis.FriVindLobby?.fleet,boats=fleet?.inWorld?fleet.boats:globalThis.TackRivalView?.fleet?.boats??null,ferries=globalThis.TackFerryTraffic?.fleet?.boats;return ferries?.size?new Map([...(boats||[]),...ferries]):boats;},volume:()=>personal.volume,winch:()=>world?.jibWork,mix:()=>personal.mix,rain:s=>W.read(s,env).rain,env:()=>liveEnv(),launch:()=>launch,ears:()=>world&&{eye:world.camera,head:world.cameraMode===globalThis.SailingSettings.FIRST_PERSON_CAMERA}});
 let bridge=null,gear=null,engineLever=null,helmView=null,tellView=null,launch=null,walker=null,surf=null;
 function toast(message,seconds=4){$('toast').textContent=message;$('toast').hidden=false;toastTime=performance.now()+seconds*1000;}
+// Wind that can be seen coming (gust-coach.js): a short message before a puff
+// or a squall reaches the boat.
+const coach=new globalThis.TackGustCoach.Coach(globalThis.SailingWind);
+let coachAt=0;
+function coachTick(now,active){
+  const sailing=started&&globalThis.TackGustCoach.sails(B.get(state.boatId));
+  if(!sailing||!active||now<coachAt)return;
+  coachAt=now+500;
+  // A message already up is left to be read.
+  if(!$('toast').hidden)return;
+  const message=coach.watch(state,liveEnv(),P.windAt);
+  if(message)toast(message,5);
+}
 function clearInput(){
   bridge?.release();engineLever?.release();
   crewRequest=null;globalThis.FriVindLobby?.release();keys.clear();pendingTaps.clear();
@@ -8665,6 +8714,7 @@ function frame(now){
   // The dock and the sound follow the pictures. On a break they need less.
   const uiDue=now-lastUi>65;
   if(renderDue||uiDue){audio.update(state,active);updateLiveControls(uiDue);}
+  coachTick(now,active);
   if(uiDue){updateUI(now);lastUi=now;}if(toastTime&&now>toastTime){$('toast').hidden=true;toastTime=0;}
 }
 
