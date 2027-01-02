@@ -9,7 +9,7 @@ test('weather migration preserves anchor values and existing numeric selections'
   personal:{windArrows:false}
  })]]);
  const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
- const expected={speed:6.2,direction:0,waveHeight:.85,chop:.35,gusts:.23,clouds:.37,rain:0,fog:0,daylight:1};
+ const expected={speed:6.2,direction:0,waveHeight:.85,chop:.35,gusts:.23,clouds:.37,rain:0,fog:0,daylight:1,night:0};
  const saved=Settings.load(storage);
  assert.deepEqual(saved.weather,expected);
  assert.equal(saved.personal.windArrows,false);

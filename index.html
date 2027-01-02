@@ -724,6 +724,11 @@ body:not(.ferry-mode) .ferry-key,body:not(.craft-mode) .craft-help,.craft-mode #
     <input id="eveningLight" data-weather-key="daylight" type="range" min="0" max="1" step=".01">
     <div class="weather-scale weather-endpoints" aria-hidden="true"><span>Dag</span><span>Aften</span></div>
    </div>
+   <div class="weather-range">
+    <label for="nightDark">Nat</label><output id="nightDarkValue" for="nightDark"></output>
+    <input id="nightDark" data-weather-key="night" type="range" min="0" max="1" step=".01">
+    <div class="weather-scale weather-endpoints" aria-hidden="true"><span>Ingen</span><span>Mørk nat med lanterner og fyr</span></div>
+   </div>
   </section>
 </div><div id="personalControls" hidden>
 <div class="sailing-menu" aria-label="Sejlads og hjælp">
@@ -1593,6 +1598,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/crew-close.js"></script>
 <script src="assets/performance-level.js"></script>
 <script src="assets/crew-motion.js"></script>
+<script src="assets/simulation/tack-phase.js"></script>
 <script src="assets/deck-crew.js"></script>
 <script src="assets/laser-crew.js"></script>
 <script src="assets/cruiser-crew.js"></script>
@@ -1600,6 +1606,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/look-around.js"></script>
 <script src="assets/binoculars.js"></script>
 <script src="assets/sail-paint.js"></script>
+<script src="assets/night-lights-data.js"></script>
+<script src="assets/night-lights.js"></script>
 <script src="assets/sail-forces.js"></script>
 <script src="assets/sail-view.js"></script>
 <script src="assets/laser-detail.glb.js"></script>
@@ -1917,9 +1925,9 @@ class SailingScene {
   buildSky(){
     const T=this.T;
     const g=new T.SphereGeometry(1300,28,16);
-    const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:this.surfaceAssets.maps.daylight},skyOvercast:{value:this.surfaceAssets.maps.overcast},overcastMix:{value:0},skyFloor:{value:0},skyDusk:{value:0},duskFloor:{value:0},photoMix:{value:0},top:{value:new T.Color('#66b4d3')},bottom:{value:new T.Color('#d6eced')},cloudColor:{value:new T.Color('#f1f4ec')},cover:{value:.18},time:{value:0},warmth:{value:0},distanceHaze:{value:0},horizon:{value:new T.Color('#9abaca')},squallSky:{value:new T.Vector4()},squallOver:{value:0},sunDir:{value:this.V(-.45,.72,-.52).normalize()}},
+    const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{skyPhoto:{value:this.surfaceAssets.maps.daylight},skyOvercast:{value:this.surfaceAssets.maps.overcast},overcastMix:{value:0},skyFloor:{value:0},skyDusk:{value:0},duskFloor:{value:0},photoMix:{value:0},top:{value:new T.Color('#66b4d3')},bottom:{value:new T.Color('#d6eced')},cloudColor:{value:new T.Color('#f1f4ec')},cover:{value:.18},time:{value:0},warmth:{value:0},distanceHaze:{value:0},night:{value:0},starlight:{value:1},horizon:{value:new T.Color('#9abaca')},squallSky:{value:new T.Vector4()},squallOver:{value:0},sunDir:{value:this.V(-.45,.72,-.52).normalize()}},
       vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec3 vP;uniform vec3 top;uniform vec3 bottom;uniform vec3 cloudColor;uniform vec3 sunDir;uniform float cover;uniform float time;uniform float warmth;uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,distanceHaze,skyFloor,skyDusk,duskFloor;uniform vec3 horizon;
+      fragmentShader:`varying vec3 vP;uniform vec3 top;uniform vec3 bottom;uniform vec3 cloudColor;uniform vec3 sunDir;uniform float cover;uniform float time;uniform float warmth;uniform sampler2D skyPhoto,skyOvercast;uniform float photoMix,overcastMix,distanceHaze,skyFloor,skyDusk,duskFloor,night,starlight;uniform vec3 horizon;
         // xy: toward the wind. z: metres to the edge of the squall. w: how strong.
         uniform vec4 squallSky;uniform float squallOver;
         ${this.skyProjection}
@@ -1931,7 +1939,16 @@ class SailingScene {
           vec3 photo=mix(day,skySample(skyOvercast,panoramaUV,0.),overcastMix);
           c=mix(c,photo,photoMix*smoothstep(-.015,.06,dir.y));
           float solar=max(0.,dot(dir,sunDir));
-          c+=pow(solar,46.)*vec3(.21,.17,.11)*(1.-overcastMix)+pow(solar,15.)*vec3(.48,.18,.045)*warmth;
+          c+=pow(solar,46.)*vec3(.21,.17,.11)*(1.-overcastMix)*(1.-night)+pow(solar,15.)*vec3(.48,.18,.045)*warmth;
+          if(night>0.){
+            // The moon, and stars held still in their places: one in some cells of a fine grid.
+            float open=night*(1.-smoothstep(.2,.8,cover))*smoothstep(.01,.12,dir.y);
+            vec3 cell=floor(dir*240.),inside=fract(dir*240.)-.5;
+            float pick=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);
+            float bright=fract(pick*97.);float star=step(.990,pick)*(1.-smoothstep(.08,.42,length(inside)))*(.14+1.5*bright*bright*bright);
+            float moon=smoothstep(.999962,.999976,solar);
+            c+=(vec3(.85,.9,1.)*star*(1.-moon)+vec3(1.15,1.12,.98)*moon+vec3(.10,.13,.2)*pow(solar,400.))*open*starlight;
+          }
           c=mix(c,horizon,distanceHaze*(1.-smoothstep(.012,.14,dir.y)));
           // Under it the whole sky is leaden.
           c*=mix(vec3(1.),vec3(.52,.56,.62),squallOver);
@@ -1968,7 +1985,7 @@ class SailingScene {
     const bathymetryMap=new T.DataTexture(depth.data(),depth.width,depth.height,T.RGBAFormat);
     bathymetryMap.minFilter=bathymetryMap.magFilter=T.LinearFilter;bathymetryMap.needsUpdate=true;
     const sky=this.sky.material.uniforms;
-    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.fineWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,...this.vWake.uniforms,...global.TackRotorWashView.uniforms(T),skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},squallStrength:{value:0},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
+    this.waterUniforms={foamShown:{value:1},...this.hullWater.uniforms,...this.fineWater.uniforms,...this.foamMap.uniforms,...this.slowWake.uniforms,...this.vWake.uniforms,...global.TackRotorWashView.uniforms(T),...global.TackNightLights.uniforms(T),skyPhoto:{value:this.surfaceAssets.maps.daylight},skyDusk:{value:0},skyOvercast:{value:sky.skyOvercast.value},overcastMix:sky.overcastMix,photoMix:sky.photoMix,skyBlue:sky.top,skyCloud:sky.cloudColor,cloudCover:sky.cover,windFields:{value:null},windFieldBlend:{value:0},buildingLeeMap:{value:null},buildingLeeRect:{value:new T.Vector4()},buildingLeeOn:{value:0},windFieldEnabled:{value:0},windSeedPhase:{value:0},gustShift:{value:new T.Vector2()},squallStrength:{value:0},waveShelterEnabled:{value:0},waveExposures:{value:null},waveBlend:{value:1},seaRipples:{value:1},waveCoupled:{value:new T.Vector2()},windWaveScale:{value:1},waveFlow:{value:new T.Vector2(0,1)},rippleNormals:{value:global.SailingWaterDetail.texture(T)},...(this.shortSea=new global.TackShortSea.ShortSea(this.renderer,T)).uniforms,detailAxis:{value:new T.Vector2(0,1)},detailShare:{value:1},whitecap:{value:new T.Vector4(1,0,1,1)},bathymetryMap:{value:bathymetryMap},waterView:{value:0},brightest:{value:2.30},cloudShade:{value:global.SailingSunShade.cloud},boatShade:{value:null},boatShadeMatrix:{value:new T.Matrix4()},boatShadeOn:{value:0},time:{value:0},sea:{value:.4},windSpeed:{value:5},windDirection:{value:0},gustStrength:{value:.2},rain:{value:0},fogDensity:{value:.0018},sunStrength:{value:1},sunTint:{value:new T.Color('#fff0d6')},
       sunDir:{value:this.V(-.45,.72,-.52).normalize()},nearColor:{value:new T.Color('#138c96')},deepColor:{value:new T.Color('#277b98')},horizonColor:{value:new T.Color('#c1e1e6')},seaDeep:{value:new T.Vector3()},seaSun:{value:new T.Vector3()},seaShoal:{value:new T.Vector3()},hullInverse:{value:new T.Matrix4()},hullBounds:{value:new T.Vector4(-2.1,2.2,.685,.222)},hullSize:{value:4.23},hullDeck:{value:new T.Vector2()},hullStations:{value:Array.from({length:16},()=>new T.Vector4())},hullForm:{value:Array.from({length:16},()=>new T.Vector2())},hullStationCount:{value:0},hullCount:{value:1},wingBox:{value:new T.Vector4()},wingRise:{value:new T.Vector4()},hullOffsets:{value:new T.Vector2(0,0)},cockpitBox:{value:new T.Vector4(-1.25,.32,.35,.015)},cockpitWet:{value:0},cockpitRadius:{value:.12},cockpitNose:{value:new T.Vector2()},hullDry:{value:0}};
     for(const key in SEA_COLOUR)this.waterUniforms[key].value.set(...SEA_COLOUR[key]);
     Object.assign(this.waterUniforms,{windChopDrift:{value:new T.Vector4()},
@@ -2175,6 +2192,7 @@ class SailingScene {
       varying vec4 vSite;varying float vOpen;
       uniform float seaRipples,waterDetail;
       uniform vec2 waterOptics,seaSteepness;uniform vec4 waveLeads;
+      ${global.TackNightLights.shader}
       ${hullMask}
       uniform sampler2D boatReflection;uniform mat4 boatReflectionMatrix;uniform float boatReflectionEnabled,boatReflectionHeight;
       uniform int contactWindowCount;uniform vec4 contactWindows[12],contactWindowBounds;
@@ -2427,6 +2445,7 @@ class SailingScene {
         }
         if(simplified>=1.){
           gl_FragColor=vec4(mix(farColor*gustShade*cloudDim,horizonColor,fog),1.);
+          if(nightLampCount>0)gl_FragColor.rgb+=nightShine(vWorld,reflect(-eye,farNormal))*(1.-fog);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           return;
@@ -2804,6 +2823,7 @@ class SailingScene {
           color=mix(color,vec3(.70,.78,.78)*(.34+.42*sunStrength)*light,lines*.26*detailShare*smoothstep(7.5,15.,air.z)*(1.-smoothstep(120.,240.,distanceToEye)));
         }
         color=mix(mix(color,farColor*gustShade*cloudDim,simplified),horizonColor,fog);
+        if(nightLampCount>0)color+=nightShine(vWorld,reflected)*(1.-fog);
         if(waterView==1){
           vec3 geometryNormal=normalize(cross(dFdx(vWorld),dFdy(vWorld)));geometryNormal*=sign(geometryNormal.y);
           color=vec3(.23,.32,.35)*(1.+1.5*(dot(geometryNormal,sunDir)-sunDir.y));
@@ -3526,10 +3546,10 @@ class SailingScene {
     set(this.sky.material.uniforms.top.value,a.skyTop,this.clearAtmosphere.skyTop);set(this.sky.material.uniforms.bottom.value,a.skyBottom,this.clearAtmosphere.skyBottom);set(this.sky.material.uniforms.cloudColor.value,a.cloudColor,this.clearAtmosphere.cloudColor);
     this.sky.material.uniforms.cover.value=a.clouds;
     const overcast=a.clouds*(.35+.65*a.clouds);
-    const photoMix=this.skyPhotoLoaded?clamp(this.sharpSky.light(a.sunWarmth,1.10-a.rain*.45-a.fog*.82-.12*a.clouds),0,1):0;
+    const night=a.night||0,photoMix=this.skyPhotoLoaded?clamp(this.sharpSky.light(a.sunWarmth,1.10-a.rain*.45-a.fog*.82-.12*a.clouds),0,1)*(1-clamp(night*1.6,0,1)):0;
     this.sky.material.uniforms.overcastMix.value=overcast;
     if(this.skyPhotoLoaded)this.scene.environment=overcast>.54?this.surfaceAssets.maps.overcast:this.sharpSky.eveningSky||this.surfaceAssets.maps.daylight;
-    this.sky.material.uniforms.photoMix.value=photoMix;this.sky.material.uniforms.time.value=s.time;this.sky.material.uniforms.warmth.value=a.sunWarmth;
+    this.sky.material.uniforms.photoMix.value=photoMix;this.sky.material.uniforms.night.value=night;this.sky.material.uniforms.starlight.value=.8/Math.max(.4,a.exposure);this.sky.material.uniforms.time.value=s.time;this.sky.material.uniforms.warmth.value=a.sunWarmth;
     set(this.scene.background,a.skyBottom,this.clearAtmosphere.skyBottom);
     set(this.scene.fog.color,a.horizon,this.clearAtmosphere.horizon);
     this.sky.material.uniforms.horizon.value.copy(this.scene.fog.color);
@@ -3542,7 +3562,7 @@ class SailingScene {
     this.sunShade.update(s,env,sd);
     const sunDistance=1000;
     this.updateSquall(s,env);
-    this.sunSprite.position.copy(this.V(s.x,0,-s.y)).addScaledVector(sd,sunDistance);this.sunSprite.scale.setScalar(sunDistance*(.17+.08*a.sunWarmth));this.sunSprite.material.opacity=(1-photoMix)*clamp((1-a.clouds*.94)*(1-a.fog*.65),0,1);set(this.sunSprite.material.color,a.sunColor,this.clearAtmosphere.sunColor);
+    this.sunSprite.position.copy(this.V(s.x,0,-s.y)).addScaledVector(sd,sunDistance);this.sunSprite.scale.setScalar(sunDistance*(.17+.08*a.sunWarmth));this.sunSprite.material.opacity=(1-photoMix)*(1-night)*clamp((1-a.clouds*.94)*(1-a.fog*.65),0,1);set(this.sunSprite.material.color,a.sunColor,this.clearAtmosphere.sunColor);
     set(this.waterUniforms.nearColor.value,a.waterNear,this.clearAtmosphere.waterNear);set(this.waterUniforms.deepColor.value,a.waterDeep,this.clearAtmosphere.waterDeep);set(this.waterUniforms.horizonColor.value,a.horizon,this.clearAtmosphere.horizon);set(this.waterUniforms.sunTint.value,a.sunColor,this.clearAtmosphere.sunColor);
     // The mirrored sun is nearly white high in the sky. Only a low sun is yellow in the water.
     this.waterUniforms.sunTint.value.lerp(this.whiteLight,.65*(1-a.sunWarmth));
@@ -3553,10 +3573,10 @@ class SailingScene {
     this.waterUniforms.rain.value=a.rain;this.waterUniforms.fogDensity.value=this.scene.fog.density;
     this.rainLines.material.uniforms.strength.value=a.rain;this.rainLines.material.uniforms.fogDensity.value=this.scene.fog.density;set(this.rainLines.material.uniforms.color.value,a.skyBottom,this.clearAtmosphere.skyBottom);this.rainLines.material.uniforms.color.value.lerp(new this.T.Color('#e9f4f3'),.3);
     this.materials.white.roughness=(this.isFoiler?.29:.33)-.10*a.rain;
-    this.materials.white.envMapIntensity=.18+.24*photoMix;
-    this.materials.metal.envMapIntensity=.32+.70*photoMix;
+    this.materials.white.envMapIntensity=(.18+.24*photoMix)*(1-.8*night);
+    this.materials.metal.envMapIntensity=(.32+.70*photoMix)*(1-.8*night);
     if(this.deckMaterial)this.deckMaterial.roughness=(this.isFoiler?.38:this.laserDetailed?.57:.72)-.2*a.rain;
-    this.shoreWindowMaterial.emissiveIntensity=.02+.7*a.sunWarmth+.04*a.clouds;this.lighthouseLamp.material.emissiveIntensity=.22+1.5*a.sunWarmth+a.fog*(.3+.7*Math.pow(Math.max(0,Math.sin(s.time*1.6)),6));
+    this.shoreWindowMaterial.emissiveIntensity=.02+.7*a.sunWarmth+.04*a.clouds+1.3*night;this.lighthouseLamp.material.emissiveIntensity=.22+1.5*a.sunWarmth+a.fog*(.3+.7*Math.pow(Math.max(0,Math.sin(s.time*1.6)),6));
     this.harbourScene.update(s,env);
     if(this.farCoast){this.farCoast.visible=!!this.isFoiler;for(const o of this.farCoast.children){o.material.opacity=.20*(1-a.fog)*Math.max(.18,1-a.rain*.65);o.material.color.copy(this.scene.fog.color).lerp(new this.T.Color('#688d8c'),.38);}}
     this.birds.visible=this.graphicsProfile.birds&&Math.hypot(this.birdAnchor.x-this.camera.position.x,this.birdAnchor.y+this.camera.position.z)<950;
@@ -4459,10 +4479,10 @@ class SailingScene {
     }
     for(const sheet of this.jibSheets)sheet.visible=jibUp;
     if(!m.racingYacht)(m.drawnBy?global[m.drawnBy]:global.TackYacht).update(this,s);
-    else if(jibUp&&cloth)cloth.jibSheets(this.jibSheets,{x:m.winchX[1],y:deck+.20,z:c.halfWidth+.16});
+    else if(jibUp&&cloth)cloth.jibSheets(this.jibSheets,{...SailingBoats.jibWinch(m),y:deck+.20});
     else if(jibUp){
       const jibClew=this.jibFoilerPoint(1,0,s);
-      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(m.winchX[1],deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
+      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(SailingBoats.jibWinch(m).x,deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
     }
     for(const t of this.telltales){
       t.line.visible=!t.jib||jibUp;
@@ -6821,6 +6841,7 @@ class SailingScene {
     (this.crestSpray??=new global.TackCrestSpray.CrestSpray(this)).on=options.crestSpray!==false;this.crestSpray.update(s,env,options);
     if(this.rudderDebug)this.rudderDebug.visible=false;
     if(global.TackAirMode?.active)global.TackAirMode.draw(this,env,dt,s.time);
+    global.TackNightLights.show(this,s,env);
     this.hullWater.reflect(s,env);
     this.updateRudderDebug(s,env,options.rudderDebug);
     global.TackDamageView?.frame(this,s,env);
@@ -6953,7 +6974,8 @@ const startLocations=globalThis.TackRegion?.data?.starts||{
   svelmo:{x:1620,y:-1590},
   open:{x:-1500,y:-2420}
 };
-const trialSpawn={...geography.fromMetric(dinghyTrial?-2700:-2450,dinghyTrial?-8650:-8200),theta:trialHeading,
+// The depths from GeoDanmark left the old keelboat start on 6.8 m; this is 25 m, offshore.
+const trialSpawn={...geography.fromMetric(dinghyTrial?-2700:-4250,dinghyTrial?-8650:-10000),theta:trialHeading,
   vx:trialSpeed*Math.cos(trialHeading),vy:trialSpeed*Math.sin(trialHeading)};
 if(dinghyTrial)trialSpawn.sheet=.55;
 const Settings=globalThis.SailingSettings;
@@ -9114,6 +9136,7 @@ function rescuePhaseText(){
     hint:'Sejlet aflastes · kontrollen vender tilbage inden fem sekunder',
     text:phase==='unload'?'Sejlet aflastes, og rotationen bremses.':phase==='stabilize'?'Skrog, besætning og sejl bringes roligt tilbage til sejlads.':'Besætningen får hjælp til at rejse båden. Du behøver ikke trykke på noget.'};
 }
+let calledReady=false;
 function coachText(instruments){
   const a=Math.abs(state.wind.awa||0),downwind=Math.abs(state.wind.twa||0)>145*DEG,s=state.sail;
   if(launch.on)return launch.advice();
@@ -9317,6 +9340,10 @@ function updateUI(now=performance.now()){if(!state||!course)return;launch.update
   }
   setText($('vmgLabel'),m?'VMG mod mærke':'Afdrift');setText($('vmg'),m?fmt(i.vmg*1.943844)+' kn':ang(i.leeway));
   updateRaceUI();
+  // The call of a crew with sheet winches to man, once as the helm goes down.
+  const ready=!!(world?.deckCrew?.tack?.ready&&P.configFor(state).winchX);
+  if(ready&&!calledReady)toast('Klar til at vende',2);
+  calledReady=ready;
   const c=coachText(i);setText($('coachText'),c[0]);setText($('coachSub'),c[1]);$('coach').classList.toggle('warn',c[2]);$('coach').classList.toggle('quiet',!c[2]&&!assisted()&&!state.recovering&&!state.capsized);
   setText($('cameraLabel'),cameraName().toUpperCase()+' · '+(isFerry()?bridge.cameraWords:easy?'AUTOMATISK BALANCE':'VÆGT 1 / 2 / 3 · SIDE Q / E'));
   setText($('twsDetail'),fmt(i.tws)+' m/s');setText($('twdDetail'),bearing(i.twd));setText($('twaDetail'),ang(i.twa));setText($('awsDetail'),fmt(i.aws)+' m/s');setText($('awaDetail'),ang(i.awa));setText($('vmgDetail'),i.vmg==null?'—':fmt(i.vmg)+' m/s');

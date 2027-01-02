@@ -44,31 +44,22 @@
   const over=(a,b)=>.09+.5*Math.abs(a.y-b.y)+(Math.max(Math.abs(a.z),Math.abs(b.z))>1.2&&Math.min(Math.abs(a.z),Math.abs(b.z))<1.1?.16:0);
 
   // The jib takes this long to get home, first by hand and then on the handle.
-  const HAUL=4.6;
+  const HAUL=global.TackPhase.HAUL;
 
   // Time since the boom came over, and whether she is turning.
-  function turning(scene,s){
-    const crew=scene.deckCrew,t=s.time;
-    if(crew.lee===undefined)Object.assign(crew,{lee:Math.sign(s.boom||0)||1,crossed:-99});
-    const now=Math.abs(s.boom||0)>.03?Math.sign(s.boom):crew.lee;
-    if(now!==crew.lee){crew.lee=now;crew.crossed=t;}
-    // Bow or stern on its way through the wind.
-    // With no sail forward the winches have nothing to do.
-    const sail=(s.sailSet?.jib??1)*(1-(s.gear?.furl||0))>.3||(s.spinnaker?.hoist||0)>.5,twa=s.wind?.twa||0,off=Math.abs(twa),up=-(s.omega||0)*Math.sign(twa);
-    return {lee:crew.lee,since:sail?t-crew.crossed:99,swinging:sail&&Math.abs(s.omega||0)>.07,through:sail&&(off<.66&&up>.07||off>2.7&&up<-.07)};
-  }
-  // The two at the winches leave their places when she turns through the wind.
-  // The one casts off, the other hauls in, and then they go where the rest are.
+  const turning=(scene,s)=>global.TackPhase.read(scene.deckCrew.tack||={},s);
+  // The two at the winches leave their places when the helm goes down for a
+  // tack, or when she turns through the wind. The one casts off, the other hauls in, and then they go where the rest are.
   function errand(scene,s,q,index){
     const lane=LANE[index];if(!lane)return null;
     const turn=turning(scene,s),hauls=lane===turn.lee;
-    return turn.through&&turn.since>HAUL||turn.since<(hauls?HAUL-.2:1.2)?{degree:Math.min(q.degree,1),side:lane}:null;
+    return turn.ready||turn.through&&turn.since>HAUL||turn.since<(hauls?HAUL-.2:1.2)?{degree:Math.min(q.degree,1),side:lane}:null;
   }
 
   function mind(scene,s,body,own,index,dt){
     const d=body.degree,side=body.side<0?-1:1,lane=LANE[index],turn=turning(scene,s);
     const still=Math.abs(own.degreeRate)<.03&&Math.abs(own.sideRate)<.03,inside=d<1.35;
-    const works=lane!==0&&inside&&(turn.swinging||turn.since<(lane===turn.lee?HAUL:2.4));
+    const works=lane!==0&&inside&&(turn.ready||turn.swinging||turn.since<(lane===turn.lee?HAUL:2.4));
     own.wait=still&&inside&&!works?(own.wait||0)+dt:0;
     own.job=lane===turn.lee?'haul':'release';own.since=turn.since;
     if(own.work===undefined){own.work=works?1:0;own.wait=9;}
