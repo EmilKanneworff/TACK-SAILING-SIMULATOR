@@ -135,7 +135,8 @@ test('the ferry can sail berth to berth between Faaborg and Bjørnø',()=>{
 });
 
 test('moored boats and piles are solid and keep the ferry lane free',()=>{
-  const F=port('faaborg-havn');
+  // The walls follow the list as the sleeping boats left it.
+  const F=sim.chart.ports.find(p=>p.id==='faaborg-havn');
   assert.ok(F.boats.length>60);
   for(const [x,y] of F.boats){
     assert.equal(W.dockClear(F.cx+x,F.cy+y,.1),false);

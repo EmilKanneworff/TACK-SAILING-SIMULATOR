@@ -24,12 +24,21 @@ function lot(seed){
 }
 const PI=Math.PI,hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 const origin=port=>[port.cx||0,port.cy||0];
-// The fairways and the Bjørnø ferry's way, which the chart keeps apart.
-const clearOfRoutes=(x,y,by)=>[...(chart.routes||[]).map(r=>r[2]),chart.ferryRoute||[]].every(pts=>pts.every((p,i)=>{
- if(!i)return true;
- const [a,b]=pts[i-1],dx=p[0]-a,dy=p[1]-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
- return Math.hypot(x-a-t*dx,y-b-t*dy)>by;
+// The fairways and the Bjørnø ferry's way, which the chart keeps apart. Each
+// stretch with the box round it, filed under every square of CELL metres that it
+// comes within REACH of, for most points are far from all of them.
+const stretches=[...(chart.routes||[]).map(r=>r[2]),chart.ferryRoute||[]].flatMap(pts=>pts.slice(1).map((p,i)=>{
+ const [a,b]=pts[i],[u,v]=p;return [a,b,u-a,v-b,Math.min(a,u),Math.max(a,u),Math.min(b,v),Math.max(b,v)];
 }));
+const CELL=64,REACH=64,squares=new Map();
+for(const e of stretches)for(let i=Math.floor((e[4]-REACH)/CELL);i<=Math.floor((e[5]+REACH)/CELL);i++)for(let j=Math.floor((e[6]-REACH)/CELL);j<=Math.floor((e[7]+REACH)/CELL);j++){
+ const key=i+' '+j;if(!squares.has(key))squares.set(key,[]);squares.get(key).push(e);
+}
+const clearOfRoutes=(x,y,by)=>(by>REACH?stretches:squares.get(Math.floor(x/CELL)+' '+Math.floor(y/CELL))||[]).every(([a,b,dx,dy,west,east,south,north])=>{
+ if(x<west-by||x>east+by||y<south-by||y>north+by)return true;
+ const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+ return Math.hypot(x-a-t*dx,y-b-t*dy)>by;
+});
 // Harbours without a list of moored boats of their own have places alongside
 // their jetties, on the side the small decorative boats do not take.
 function alongside(port){
