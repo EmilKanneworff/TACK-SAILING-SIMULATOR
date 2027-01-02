@@ -278,6 +278,10 @@
    cleats:[{x:5.35,rise:.14},{x:.95,rise:0},{x:-4.62,rise:0}],
    cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,
    winchX:[-3.40,-1.60],jibWinch:0,
+   // The sheets as seen: length of each jib sheet, the way from the winch over the
+   // coaming to the floor as [out from the middle, height], and the rope covers as
+   // [ground, fleck].
+   sheetGear:{length:15,fall:[[1.085,1.235],[.60,1.066]],jib:['#c8342c','#f4f2ea'],main:['#e6e3d8','#2f66b0']},
    // The helmsman stays by the wheel, so the four move less than each of the others.
    crewOffsets:[0,.72,1.36,2.42],crewForeAftRange:.35,crewStepsAft:[0,.20,.32,.88],crewStepsFore:[0,.45,.55,.40],crewFloatVolume:.288,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.055,rigDragLinear:45,rigDragQuadratic:32,

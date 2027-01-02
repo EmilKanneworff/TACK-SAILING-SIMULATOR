@@ -56,6 +56,8 @@
       tail(kit,90,[c.x0+1.7,c.x0+2.3,-.30,.30],6.5,y,.0082,CREAM,null,3);
     },
     yacht(kit,scene){
+      // With sheets that run, their ends are drawn with them: SheetGear in sail-view.js.
+      if(scene.model.sheetGear)return;
       const c=scene.cockpitFor(),y=c.floorY+.012,w=Math.min(c.halfWidth,.62);
       tail(kit,12,[c.x1-.85,c.x1-.22,.06,w-.10],4.6,y,.0078,BLUE,null,3);
       tail(kit,19,[c.x1-.80,c.x1-.18,-w+.10,-.06],4.0,y,.0078,RED,null,3);

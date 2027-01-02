@@ -3892,7 +3892,7 @@ class SailingScene {
     this.scene.remove(root);
     this.hullWater.forget(this);
     if(this.isRemoteActor){this.tubeView?.dispose();this.tubeView=null;}
-    this.boatRoot=null;this.winches=this.winchHandles=null;
+    this.boatRoot=null;this.winches=this.winchHandles=this.sheetRope=this.sheetGear=null;
     if(retainPrograms)this.retiredBoat=root;
     else this.releaseBoatResources(root);
   }
