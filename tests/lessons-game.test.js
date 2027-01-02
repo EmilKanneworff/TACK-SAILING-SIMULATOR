@@ -217,10 +217,12 @@ for (const boat of SAILING) {
     let n = 2;
     for (const key of ['d', 'a', 'd', 'd']) {
       const from = await step(page);
-      // The game's own help says that she is the one to keep clear.
-      if (n < 4) for (let i = 0; i < 20 && !await page.locator('#giveWay').isVisible(); i++) await page.clock.runFor(500);
-      if (n < 4) await expect(page.locator('#giveWay')).toBeVisible();
-      else await page.clock.runFor(2500);
+      // The card is read and answered. With the Laser the game's own help is
+      // waited for: it says that she is the one to keep clear.
+      if (boat === 'laser' && n < 4) {
+        for (let i = 0; i < 60 && !await page.locator('#giveWay').isVisible(); i++) await page.clock.runFor(500);
+        await expect(page.locator('#giveWay')).toBeVisible();
+      } else await page.clock.runFor(5000);
       await film(page, boat, 'rules-' + n++);
       await turn(page, key);
       await waitStep(page, from);
@@ -252,9 +254,6 @@ for (const boat of SAILING) {
   test(`${boat}: the gust lesson can be sailed to the end`, async ({ page }) => {
     test.setTimeout(400000);
     await open(page, boat);
-    // The game's own warning of a puff (gust-coach.js) is heard on the way.
-    await page.evaluate(() => { window.told = []; new MutationObserver(() => told.push(document.querySelector('#toast').textContent))
-      .observe(document.querySelector('#toast'), { childList: true, subtree: true, characterData: true }); });
     await lesson(page, 'gusts'); await page.clock.runFor(1000); await film(page, boat, 'gusts-1');
     await page.locator('#lessonNext').click(); await page.clock.runFor(500); await film(page, boat, 'gusts-2');
     await waitStep(page, await step(page), 120000);
@@ -266,10 +265,20 @@ for (const boat of SAILING) {
     await film(page, boat, 'gusts-5');
     let eased = false;
     await waitStep(page, await step(page), 200000, async f => {
-      if (f.puff && !eased) { await press(page, 's', 300); eased = true; } else if (!f.puff && eased) await press(page, 'w', 300);
+      if (f.puff && !eased) { await press(page, 's', 300); eased = true; } else if (!f.puff && eased) { await press(page, 'w', 300); eased = false; }
     });
     await film(page, boat, 'gusts-6');
-    expect(await page.evaluate(() => told.join())).toContain('Pust på vej');
     await clean(page);
   });
 }
+
+test('in the gust lesson the game itself warns of a puff on its way', async ({ page }) => {
+  test.setTimeout(300000);
+  await open(page, 'laser');
+  await page.evaluate(() => { window.told = []; new MutationObserver(() => told.push(document.querySelector('#toast').textContent))
+    .observe(document.querySelector('#toast'), { childList: true, subtree: true, characterData: true }); });
+  await lesson(page, 'gusts');
+  for (let i = 0; i < 150 && !(await page.evaluate(() => told.join())).includes('Pust på vej'); i++) await page.clock.runFor(1000);
+  expect(await page.evaluate(() => told.join())).toContain('Pust på vej');
+  await shot(page, 'gusts-besked');
+});

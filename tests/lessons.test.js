@@ -55,8 +55,11 @@ test('a tack is through the wind, not a gybe', () => {
 test('a tack she stalled in does not count; she sails on and goes again', () => {
   const at = (twa, speed) => ({ twa, speed });
   const until = { tacked: true, speed: 2, kept: .5 };
-  assert.equal(run(until, [at(-60, 3), at(-10, .2), at(50, .3), at(50, 2.5)]), -1);
-  assert.equal(run(until, [at(-60, 3), at(-10, .2), at(50, 2.5), at(0, 1), at(-50, 2.2)]), 4);
+  const lay = (n, twa, speed) => Array(n).fill(at(twa, speed));
+  // A moment without way is no stall.
+  assert.equal(run(until, [at(-60, 3), at(-10, .2), at(50, 2.5)]), 2);
+  assert.equal(run(until, [at(-60, 3), ...lay(8, -10, .2), at(50, .3), at(50, 2.5)]), -1);
+  assert.equal(run(until, [at(-60, 3), ...lay(8, -10, .2), at(50, 2.5), at(0, 1), at(-50, 2.2)]), 11);
 });
 
 test('a puff is the next one, and it is eased out and hauled in again', () => {

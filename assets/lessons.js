@@ -8,7 +8,7 @@
   // sheet's word says), trim (how far in the sheet is, 0 to 1, from and to), turned (degrees from the course the step began on), and
   // hold (seconds of sailing it must be so). A step without until has "Videre".
   // speed (knots through the tack lesson), tacked (she has put her bow through
-  // the wind), kept (knots she never fell under while near head to wind), puff
+  // the wind), kept (knots she must not stay under while near head to wind), puff
   // (in a puff or out of it), eased and hauled (the sheet moved since the step
   // began), ride (a puff eased out and hauled in again), gave (kept clear of
   // the practice boat).
@@ -35,7 +35,7 @@
         {text:'Fart først: sejl på skrå op mod vinden, og trim med W og S, til farten er god.',point:['.helm-keys','#bridgeThrottle'],until:{speed:2,hold:3}},
         {text:'Vend: hold A, og drej op gennem vinden. Når sejlet fylder på den anden side, så tryk 0 (ret roret).',point:['.helm-keys'],until:{tacked:true}},
         {text:'Fald lidt af med D, hvis båden står stille. Hal ind, og få farten igen.',point:['.helm-keys','#bridgeThrottle'],until:{speed:2,hold:3}},
-        {title:'Prøv selv',text:'Vend tilbage: få fart, hold D helt gennem vinden, og tryk 0. Farten må ikke dø undervejs.',until:{tacked:true,speed:2,kept:.5,hold:1}}
+        {title:'Prøv selv',text:'Vend tilbage: få fart, hold D helt gennem vinden, og tryk 0. Farten må ikke dø undervejs.',until:{tacked:true,speed:2,kept:.3,hold:1}}
       ]},
     {id:'reef',title:'Reb sejlet',about:'Mindre sejl, når det blæser'},
     {id:'gusts',title:'Vindpust',about:'Se pustet komme, og vær klar',
@@ -43,9 +43,9 @@
       steps:[
         {text:'Vinden kommer i pust. Et pust ses som mørkt vand til luv, før det rammer.'},
         {text:'Sejl videre, og hold øje med vandet til luv. Vent på det næste pust.',until:{puff:true}},
-        {text:'Nu er pustet her. Slæk lidt ud: tryk S.',point:['.helm-keys','#bridgeThrottle'],until:{eased:.08}},
+        {text:'Nu er pustet her. Slæk lidt ud: tryk S.',point:['.helm-keys','#bridgeThrottle'],until:{eased:.05}},
         {text:'Vent, til pustet er væk. Hal så ind igen med W.',point:['.helm-keys','#bridgeThrottle'],until:{puff:false,hauled:.05}},
-        {title:'Prøv selv',text:'Næste pust: slæk, når det rammer, og hal ind, når det er forbi.',until:{ride:.06}}
+        {title:'Prøv selv',text:'Næste pust: slæk, når det rammer, og hal ind, når det er forbi.',until:{ride:.05}}
       ]},
     {id:'rules',title:'Hvem skal vige?',about:'De vigtigste vigeregler',
       sea:{speed:5,direction:200,x:0,y:-9500,angle:50,trimmed:true,balanced:true},
@@ -58,6 +58,7 @@
       ]}
   ];
   const SLIP=2.5; // seconds a word may slip before the count starts over
+  const STALL=5; // seconds head to wind without way before she has stalled
   const WORDS={haul:1,ease:-1,good:0};
   const turn=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))/D;
   // Where a step stands. `facts` is {tells, word, trim, heading, time}; `memo` is kept
@@ -103,7 +104,9 @@
     const side=Math.sign(facts.twa)||0,off=Math.abs(facts.twa);
     memo.side||=side;
     if(until.kept){
-      if(off<35&&facts.speed<until.kept)memo.stalled=true;
+      // Nearly stopped is no harm; lying there head to wind is.
+      if(off<35&&facts.speed<until.kept){memo.low??=facts.time;if(facts.time-memo.low>STALL)memo.stalled=true;}
+      else memo.low=null;
       if(memo.stalled&&off>=40&&facts.speed>=(until.speed||0)){memo.stalled=false;memo.side=side;}
     }
     if(side&&side!==memo.side&&off>100)memo.side=side;
@@ -198,7 +201,11 @@
         if(facts.time>=run.retry.at){run.retry=null;run.memo={};this.api.meet(run.lesson.sea,step.meet);run.state=this.api.state();this.text.textContent=step.text;}
         return;
       }
-      if(check(step.until,facts,run.memo))this.advance();
+      if(check(step.until,facts,run.memo)){this.advance();return;}
+      if(step.until?.kept){
+        const text=run.memo.stalled?'Båden gik i stå. Fald lidt af, få fart, og vend igen.':step.text;
+        if(this.text.textContent!==text)this.text.textContent=text;
+      }
     }
   }
   const api={LESSONS,check,Runner};

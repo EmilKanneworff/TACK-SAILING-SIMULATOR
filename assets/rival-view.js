@@ -102,8 +102,8 @@ function start(bridge, course) {
     env: weather(bridge.env()), model: course.model, world: worldOf(state), gunTime: gun, numbers: readNumbers(key) });
 }
 
-/* The lesson's practice boat (lessons.js): one boat on one course who keeps
- * such a speed that the two meet unless the player keeps clear. Her rig is
+/* The lesson's practice boat (lessons.js): one boat who keeps
+ * such a course and speed that the two meet unless the player keeps clear. Her rig is
  * sailed by the physics; where she goes is laid down here. */
 let practice = null;
 const PRACTICE = 'practice';
@@ -117,7 +117,7 @@ function meet(bridge, { theta, pace }) {
   Object.assign(fleet, { budget: true, inWorld: true, session: 'practice', id: ME, host: true, phase: 'race',
     players: [{ id: ME, name: 'Dig', boat: state.boatId }, { id: PRACTICE, name: 'Øvebåden', color: '#f2b233', boat: state.boatId }] });
   // Far enough off to be read and answered: some seconds of sailing.
-  const far = Math.max(30, boat.length * 8), mine = { x: Math.cos(state.theta), y: Math.sin(state.theta) };
+  const far = Math.max(45, Math.min(boat.kind === 'foiler' ? 120 : 70, boat.length * 5)), mine = { x: Math.cos(state.theta), y: Math.sin(state.theta) };
   const hers = { x: Math.cos(theta), y: Math.sin(theta) }, cross = { x: state.x + mine.x * far, y: state.y + mine.y * far };
   const at = pace ? { x: state.x + mine.x * far * .7, y: state.y + mine.y * far * .7 }
     : { x: cross.x - hers.x * far, y: cross.y - hers.y * far };
@@ -125,7 +125,7 @@ function meet(bridge, { theta, pace }) {
   initial.crewSide = Sim.physics.windwardCrewSide(Sim.physics.windForState(initial, { ...bridge.env(), boatId: state.boatId })) || -1;
   const other = Sim.createBoat(state.boatId, initial, { ...bridge.env(), boatId: state.boatId });
   Sim.alignSpawn(other, state, true);
-  practice = { other, theta, pace, boat, far, from: state.theta, at, speed: 1.5, own: 2, turned: false, closest: Infinity, result: {}, ticks: 0 };
+  practice = { other, theta, pace, boat, far, from: state.theta, at, speed: 1.5, own: 2, turned: false, clear: 0, closest: Infinity, result: {}, ticks: 0 };
   show();
 }
 function show() {
@@ -152,24 +152,32 @@ function practiseStep(me) {
   q.own += (v - q.own) * Math.min(1, dt);
   q.turned ||= Math.abs(wrap(me.theta - q.from)) > 12 * Math.PI / 180;
   const hers = { x: Math.cos(q.theta), y: Math.sin(q.theta) };
-  // Until she gives way, the other keeps such a speed that the two meet.
-  if (q.pace) q.speed = q.own * q.pace;
+  // Until she gives way, the other is held on a collision course: at the
+  // player's speed and on a steady bearing, so that only a turn away or no way
+  // on keeps them apart. Once she has, the other gets on, and there is room to
+  // pass behind.
+  let vx = hers.x * q.speed, vy = hers.y * q.speed;
+  if (q.pace) { q.speed = q.own * q.pace; vx = hers.x * q.speed; vy = hers.y * q.speed; }
   else if (!q.turned) {
-    const ux = me.vx / v, uy = me.vy / v, den = ux * hers.y - uy * hers.x, dx = x - me.x, dy = y - me.y;
-    if (Math.abs(den) > .1) {
-      const a = (dx * hers.y - dy * hers.x) / den, b = (dx * uy - dy * ux) / den;
-      if (a > c.length && b > c.length) q.speed = Math.max(.5 * q.own, Math.min(1.6 * q.own, b / (a / q.own)));
-    }
-  }
-  Object.assign(s, { x: x + hers.x * q.speed * dt, y: y + hers.y * q.speed * dt, theta: q.theta, vx: hers.x * q.speed, vy: hers.y * q.speed,
-    omega: 0, time: me.time });
+    const d = Math.max(.1, Math.hypot(me.x - x, me.y - y)), nx = (me.x - x) / d, ny = (me.y - y) / d;
+    const closing = Math.max(.3 * v, -2 * (me.vx * nx + me.vy * ny));
+    vx = me.vx + closing * nx; vy = me.vy + closing * ny;
+    q.speed = Math.min(1.5 * q.own, Math.hypot(vx, vy));
+    const k = q.speed / Math.max(.01, Math.hypot(vx, vy)); vx *= k; vy *= k;
+  } else { q.speed = Math.max(q.speed, q.own * 1.3); vx = hers.x * q.speed; vy = hers.y * q.speed; }
+  Object.assign(s, { x: x + vx * dt, y: y + vy * dt, theta: q.theta, vx, vy, omega: 0, time: me.time });
   const apart = Math.hypot(s.x - me.x, s.y - me.y);
   q.closest = Math.min(q.closest, apart);
   if (!q.result.failed && !q.result.gave) {
     const past = (s.x - q.at.x) * hers.x + (s.y - q.at.y) * hers.y, ahead = (me.x - s.x) * hers.x + (me.y - s.y) * hers.y;
     const done = q.pace ? ahead > c.length * 1.5 || apart > q.far * 1.5
       : apart > q.closest + c.length * 1.5 && q.closest < q.far * .9 || past > q.far + c.length * 4;
+    // Or she has turned, and the umpire's own rules find her clear for a while.
+    const pose = b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, heading: b.theta, length: c.length, boomSide: (b.boom || 0) > 0 ? 'starboard' : 'port' });
+    const w = P.windForState(me, env), ruling = globalThis.TackRaceRules.rightOfWay(pose(me), pose(s), { windFrom: Math.atan2(-w.vy, -w.vx) });
+    q.clear = q.turned && (ruling.keepClear !== 'a' || ruling.action === 'hold') ? q.clear + dt : 0;
     if (gap(me, s, c.length) < Math.max(.8, c.beam * .8)) q.result = { failed: 'hit' };
+    else if (q.clear > 2) q.result = { gave: true };
     else if (done) q.result = q.turned ? { gave: true } : { failed: 'missed' };
   }
   if (++q.ticks % 3 === 0) show();
