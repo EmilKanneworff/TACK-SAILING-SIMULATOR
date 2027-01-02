@@ -265,7 +265,8 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
   `boats.js`, og tegnes efter sit skrog (`hullSections`, `hullOffsets`, `mastHeight`, `tubes`, `sailboard`). Hun er en
   række i havnens `boats`, så hun tegnes, gynger og kan sejles på som de andre, uden fysik og uden ekstra tegnekald.
   Pladsen trækkes ved lod med fast frø (`SEED`, aldrig `Math.random`), så vært og gæster tæller samme rækker: en
-  båseplads, der er dyb nok (`hullDepth`), og hvorfra man kan gå om bord. Passer hun ingen bås, ligger hun langs en mole
+  båseplads, der er dyb nok (`hullDepth`), og hvorfra man kan gå om bord (en kort båd i en lang bås trækkes ind til
+  den ende, hvor man kan nå hende). Passer hun ingen bås, ligger hun langs en mole
   eller bred bro med `AIR` meter vand omkring sig, helst uden for den havn man starter i. Ingen anden havn får flere end
   6, og kontaktfladen følger hendes rigtige bredde (`beam`). Antallet følger antal
   bådtyper og havnepladser. En båd, der sejler efter køreplan (`TackFerryLines.LINES`), sover ikke; `ferry-lines.js`
