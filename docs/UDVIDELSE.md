@@ -23,6 +23,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Former til både | `craft-kit.js` (bløde kasser, loft, bøjede rør, `sweep`: bjælke der bliver smallere langs en kurve) |
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
+| Kikkert med pejling (tast Ø) | `binoculars.js`: øje og nærklip kommer af bådens `length` og `deckY`; nye både får den af sig selv |
 
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
@@ -251,6 +252,9 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Egne billeder af spillet: stop rAF, og før render `cam.updateMatrixWorld`, `sc.camera.copy(cam)`, flyt himlen,
   `hullWater.publish`, `lastReflection=-Infinity`, så spejlet. Ellers falske striber. Kamera `far` 8000, ikke 6000 (blå kuppel).
 
+- Byger ligger i `wind-field.js` (`at()` og shaderen har samme regnestykke, testet mod hinanden). Bygen regnes kun af
+  fælles vejr, frø og ur, så alle i et spil får den samme uden ny protokol. Beskeden før pust og byge bor i
+  `gust-coach.js`; både med sejl får den ud fra `kind`/`sailboard`.
 - Rotorvind (`simulation/rotor-wash.js`): vind, vand og sprøjt læser samme kilde. Et fartøj med `CARD.rotor` får det hele uden egen
   kode; kun `set()`/`clear()` kaldes fra `air-mode.js`. Fartøjet selv læser vind og hav med `env.noWash`, ellers mærker det sin egen
   vind. Uden kilde koster det et opslag, og bådene sejler tal for tal som før. Test: `tests/rotor-wash.test.js`.

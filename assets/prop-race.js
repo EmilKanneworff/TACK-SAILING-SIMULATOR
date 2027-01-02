@@ -32,7 +32,10 @@ class Race{
   // Speed of a length: its thrust drives all the water that has joined it, at
   // the rate at which new water passes. V is how fast the propeller runs away.
   static speed(q){return speedOf(q.K,q.b,q.V);}
-  update(s,given){
+ // env is the sea the picture shows. Without it the surface is read from the
+ // default sea, whose shelter from the land is then worked out on the spot:
+ // some 200 ms on a slow processor, as the first screw near by turned.
+ update(s,given,env){
     const dt=this.time==null?0:s.time-this.time;this.time=s.time;
     if(!(dt>0)){if(dt<0)this.clear();return;}
     if(dt>1.5){this.clear();return;}
@@ -42,13 +45,13 @@ class Race{
     list.forEach((e,i)=>{
       const K=e.T/(RHO*Math.PI);if(K<.004){this.due[i]=0;return;}
       this.due[i]=(this.due[i]||0)+step;
-      while(this.due[i]>=EVERY){this.due[i]-=EVERY;this.launch(s,a,e,K,vx,vy,this.due[i]);}
+      while(this.due[i]>=EVERY){this.due[i]-=EVERY;this.launch(s,a,e,K,vx,vy,this.due[i],env);}
     });
     this.run(s,a,step,wx,wy);
   }
-  launch(s,a,e,K,vx,vy,late){
+  launch(s,a,e,K,vx,vy,late,env){
     const P=this.actor.P,part=e.astern?(this.turn=-(this.turn||1)):0,at=P.bodyPoint(s,{x:e.x,y:e.y,z:e.z-part*.55*this.actor.halfBeamAt(e.x)}),ux=e.x1*a.fx+e.z1*a.rx,uy=e.x1*a.fy+e.z1*a.ry,V=Math.max(0,-(vx*ux+vy*uy));
-    const b=e.D*NARROW,w=speedOf(K,b,V),level=P.waveHeightAt(at.x,at.y,s.time);
+    const b=e.D*NARROW,w=speedOf(K,b,V),level=P.waveHeightAt(at.x,at.y,s.time,env);
     // Astern the hull stands in the way: the race is thrown up and out against
     // her stern, boils there and runs forward along both sides.
     // At a standstill the rudder and the swirl of the blades throw it upwards at once.
