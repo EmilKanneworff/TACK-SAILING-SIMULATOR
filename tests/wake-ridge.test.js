@@ -115,7 +115,7 @@ test('the sea is the same on every graphics level', () => {
   for (const id of ['low', 'balanced', 'high', 'ultra']) {
     const list = n => Array.from({ length: n }, () => ({ v: null, set(...v) { this.v = v; }, fromArray(v) { this.v = [...v]; } }));
     const water = { scene: { quality: id, graphicsProfile: { id } }, layers: new Set(), uniforms: {
-      ridgeCount: {}, ridgeBox: { value: list(6) }, ridgeAt: { value: list(38) }, ridgeSide: { value: list(38) }, ridgeFoam: { value: list(38) } } };
+      ridgeCount: {}, ridgeBox: { value: list(12) }, ridgeAt: { value: list(38) }, ridgeSide: { value: list(38) }, ridgeFoam: { value: list(38) } } };
     HullWater.prototype.publishRidges.call(water, [['a', fx]]);
     const u = water.uniforms;
     seen.push(JSON.stringify([u.ridgeBox.value, u.ridgeAt.value, u.ridgeSide.value, u.ridgeFoam.value]));

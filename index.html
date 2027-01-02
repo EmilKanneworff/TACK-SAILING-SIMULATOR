@@ -2466,7 +2466,7 @@ class SailingScene {
         // afterwards a smooth streak where the wind finds no ripples to hold.
         vec4 laid=foamLaid(vWorld.xz,distanceToEye);laid.xyz*=foamShown;
         // A surf wave: a glassy face, and its lip laid down as fresh foam.
-        vec4 surf=surfLook(vWorld.xz),astern=ridgeLook(vWorld.xz);surf.x=max(surf.x,.7*astern.w);surf.w=max(surf.w,.5*astern.w);
+        vec4 surf=surfLook(vWorld.xz),astern=ridgeLook(vWorld.xz);surf.x=max(surf.x,.45*astern.w);surf.w=max(surf.w,.35*astern.w);
         small*=1.-.75*surf.x;laid.xyz*=1.-max(surf.x,surf.z);laid.xy=max(laid.xy,vec2(.55,.45)*surf.y*foamShown);
         // The white and the smooth lane that a motor boat leaves far astern.
         laid=max(laid,vec4(astern.x,astern.y,.6*astern.x,.85*astern.z)*foamShown);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;

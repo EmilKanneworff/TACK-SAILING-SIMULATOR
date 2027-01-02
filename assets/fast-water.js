@@ -95,13 +95,13 @@
       const elapsed=Math.min(.1,this.torn),V=Math.hypot(s.vx,s.vy),wind=s.wind||{vx:0,vy:0},random=()=>scene.sprayRandom();this.torn=0;
       // The broad hump behind her, then the crest of each wall; the outer wall in
       // a turn throws its spray furthest.
-      const fast=smooth(6,16,V);
+      const fast=smooth(6,16,V),many=scene.quality==='balanced'?.35:.7;
       for(let i=1;i<9;i++){
         const p=ridge.points[i],q=ridge.points[i+1],len=Math.max(.1,Math.hypot(q.x-p.x,q.y-p.y)),nx=(q.y-p.y)/len,ny=-(q.x-p.x)/len;
         for(const side of [0,1,-1]){
           const height=side?Math.max(0,side>0?p.port:p.star):Math.max(0,p.centre);
           // The normal (nx,ny) of the track going aft points to port.
-          for(let n=Math.round((side?260:420)*height*height*fast*elapsed*Math.min(3,len)/2+random()*.5);n>0;n--){
+          for(let n=Math.round(many*(side?420:300)*(side&&height>1.5*Math.max(0,side>0?p.star:p.port)?3:1)*height*height*fast*elapsed*Math.min(3,len)/2+random()*.5);n>0;n--){
             const u=random(),off=side*mix(p.off,q.off,u),out=side?side*(.6+2*random()):(random()-.5)*1.6,
               x=mix(p.x,q.x,u)+nx*(off+(random()-.5)*p.wide),y=mix(p.y,q.y,u)+ny*(off+(random()-.5)*p.wide),born=scene.spray.length;
             scene.shedDrops(s,{x,y,h:scene.P.waveHeightAt(x,y,s.time,env)+height*(.7+.5*random()),

@@ -11,17 +11,17 @@ const MAX_WAVES=34,MAX_WINDOWS=12;
 const STERNS=4,NEAR=4,SURFS=2;
 // The ridge behind a planing motor boat: how many of them are drawn (her own
 // and the nearest other), and the points along each track.
-const RIDGES=2,RIDGE_POINTS=19,RIDGE_BOXES=3,RIDGE_RUN=(RIDGE_POINTS-1)/RIDGE_BOXES;
+const RIDGES=2,RIDGE_POINTS=19,RIDGE_BOXES=6,RIDGE_RUN=(RIDGE_POINTS-1)/RIDGE_BOXES;
 // The track of a ridge, shared by the shader that lifts the sea and the one
 // that paints it. At: a point of the track (world x and z), the height of the
 // middle there (under nought in the hollow) and its half width. Side: metres
 // run along the water there, how far out the two walls stand, and the heights
-// of the port and the starboard one. Box: the reach of each third.
+// of the port and the starboard one. Box: the reach of each sixth.
 const ridgeTrack=`
 uniform int ridgeCount;uniform vec4 ridgeBox[${RIDGES*RIDGE_BOXES}],ridgeAt[${RIDGES*RIDGE_POINTS}],ridgeSide[${RIDGES*RIDGE_POINTS}];
 // The nearest piece of one track: where on it, how far to the side (port of
 // her course is positive), and what is left past either end.
-bool ridgeNear(int n,vec2 p,out int near,out float part,out float y,out float past){
+bool ridgeNear(int n,vec2 p,out int near,out float part,out float y,out float past,out vec2 way){
   int first=n*${RIDGE_POINTS};near=-1;part=0.;float least=1e9;
   for(int c=0;c<${RIDGE_BOXES};c++){
     vec4 box=ridgeBox[n*${RIDGE_BOXES}+c];
@@ -36,10 +36,13 @@ bool ridgeNear(int n,vec2 p,out int near,out float part,out float y,out float pa
   }
   if(near<0)return false;
   vec2 a=ridgeAt[near].xy,ab=ridgeAt[near+1].xy-a,tangent=ab/max(1e-3,length(ab)),rel=p-a-ab*part;
-  y=dot(rel,vec2(-tangent.y,tangent.x));past=1.;
+  way=vec2(-tangent.y,tangent.x);y=dot(rel,way);past=1.;
   if((near==first&&part<=0.)||(near==first+${RIDGE_POINTS-2}&&part>=1.)){
     float along=dot(rel,tangent),wide=max(.1,ridgeAt[near].w);past=exp(-along*along/(wide*wide));
-  }else if(part<=0.||part>=1.)y=y<0.?-length(rel):length(rel);
+  }else if(part<=0.||part>=1.){
+    // Round a bend the water beyond a joint turns with it.
+    float far=length(rel),sign_=y<0.?-1.:1.;if(far>.01)way=rel*sign_/far;y=sign_*far;
+  }
   return true;
 }
 `;
@@ -221,23 +224,23 @@ float surfShape(vec4 at,vec4 size,vec2 p){
 ${ridgeTrack}
 // Height and slope (x and z) of one ridge.
 vec3 ridgeShape(int n,vec2 p){
-  int near;float part,y,past;
-  if(!ridgeNear(n,p,near,part,y,past))return vec3(0.);
+  int near;float part,y,past;vec2 normal;
+  if(!ridgeNear(n,p,near,part,y,past,normal))return vec3(0.);
   vec4 a=ridgeAt[near],b=ridgeAt[near+1],c=ridgeSide[near],e=ridgeSide[near+1];
-  vec2 ab=b.xy-a.xy;float len=max(1e-3,length(ab));vec2 tangent=ab/len,normal=vec2(-tangent.y,tangent.x);
+  vec2 ab=b.xy-a.xy;float len=max(1e-3,length(ab));vec2 tangent=ab/len;
   float centre=mix(a.z,b.z,part),wide=max(.1,mix(a.w,b.w,part)),arc=mix(c.x,e.x,part),off=mix(c.y,e.y,part);
   float yy=y-.14*wide*sin(arc*.83)-.07*wide*sin(arc*2.17+1.3),s=yy<0.?-1.:1.;
   float port=mix(c.z,e.z,part),star=mix(c.w,e.w,part),side=s>0.?port:star,other=s>0.?star:port;
-  float broad=1.+.8*clamp(side/max(other,.02)-1.,0.,1.);
-  float u=abs(yy)-off-.22*sin(arc*1.07+s*2.)-.12*sin(arc*2.9+s),wi=wide,span=u<0.?wi:2.*wide*broad,v=u/span;
+  float broad=1.+1.6*clamp(side/max(other,.02)-1.,0.,1.);
+  float u=abs(yy)-off-.34*sin(arc*1.07+s*2.)-.16*sin(arc*2.9+s),wi=wide,span=u<0.?wi:2.*wide*broad,v=u/span;
   float middle=1.+.22*sin(arc*1.71+.4)+.16*sin(arc*3.1+1.9);
-  float lump=1.+.22*sin(arc*1.31+.6+1.9*s)+.15*sin(arc*2.73+2.1-s),bell=exp(-v*v);
+  float lump=1.+.28*sin(arc*1.31+.6+1.9*s)+.2*sin(arc*2.73+2.1-s),bell=exp(-v*v);
   float hump=centre*exp(-yy*yy/(wide*wide)*1.3)*(centre>0.?middle:1.),wall=side*lump*bell;
   float dip=(u+1.8*wi)/wi,trough=-.22*side*exp(-dip*dip);
   float across=-2.6*yy/(wide*wide)*hump+s*(-2.*v/span*wall-2.*dip/wi*trough);
-  float rise=(s>0.?e.z-c.z:e.w-c.w)/len;
-  float along=((b.z-a.z)/len)*exp(-yy*yy/(wide*wide)*1.3)+rise*(lump*bell-.22*exp(-dip*dip))
-    +side*bell*(.29*cos(arc*1.31+.6+1.9*s)+.41*cos(arc*2.73+2.1-s));
+  // Only the middle is shaded along the track. Round a bend the slope along the
+  // walls does not turn with the water, and would draw a line at every joint.
+  float along=((b.z-a.z)/len)*exp(-yy*yy/(wide*wide)*1.3);
   return vec3((hump+wall+trough)*past,(normal*across+tangent*along)*past);
 }
 vec4 contactWave(vec2 p){
@@ -400,7 +403,7 @@ function ridgeOf(fx){
     // on the other side, the outer one, grows and the inner one sinks.
     const turn=(a.forwardX*b.forwardY-a.forwardY*b.forwardX)/Math.max(.05,a.t-b.t);
     const pull=limit(turn*speed/G,-1,1),lean=smooth(.06,.3,Math.abs(pull));
-    const outer=Math.min(1.6,wall*(1+1.3*lean)),inner=wall*(1-.6*lean);
+    const outer=Math.min(1.9,wall*(1+1.7*lean)),inner=wall*(1-.6*lean);
     const spread=root.TackFastWater?.wakeSlope(speed,model.referenceWaterline??length*.91)??.2;
     const wide=beam*.26+.012*d,off=beam*.75+d*spread*1.1;
     // White on top for a while, lace for longer, and the smooth lane longest.
@@ -417,7 +420,8 @@ function ridgeOf(fx){
   const boxes=Array.from({length:RIDGE_BOXES},(_,c)=>{
     const box=[Infinity,Infinity,-Infinity,-Infinity];
     for(const p of points.slice(c*RIDGE_RUN,(c+1)*RIDGE_RUN+1)){
-      const far=p.off+6*p.wide+1;
+      // Only the outer side of a turn throws its white far out.
+      const turned=limit(Math.max(p.port,p.star)/Math.max(.02,Math.min(p.port,p.star))-1),far=p.off+(4+5*turned)*p.wide+1;
       box[0]=Math.min(box[0],p.x-far);box[1]=Math.min(box[1],-p.y-far);box[2]=Math.max(box[2],p.x+far);box[3]=Math.max(box[3],-p.y+far);
     }
     return box;
@@ -443,10 +447,10 @@ function ridgeShape({points,boxes},x,z){
   if(near===0&&part<=0||near===RIDGE_POINTS-2&&part>=1){const along=rx*tx+rz*tz,w=Math.max(.1,a.wide);past=Math.exp(-along*along/(w*w));}
   else if(part<=0||part>=1)y=(y<0?-1:1)*Math.hypot(rx,rz);
   const yy=y-.14*wide*Math.sin(arc*.83)-.07*wide*Math.sin(arc*2.17+1.3),s=yy<0?-1:1;
-  const side=of(s>0?'port':'star'),other=of(s>0?'star':'port'),broad=1+.8*limit(side/Math.max(other,.02)-1);
-  const u=Math.abs(yy)-off-.22*Math.sin(arc*1.07+s*2)-.12*Math.sin(arc*2.9+s),v=u/(u<0?wide:2*wide*broad);
+  const side=of(s>0?'port':'star'),other=of(s>0?'star':'port'),broad=1+1.6*limit(side/Math.max(other,.02)-1);
+  const u=Math.abs(yy)-off-.34*Math.sin(arc*1.07+s*2)-.16*Math.sin(arc*2.9+s),v=u/(u<0?wide:2*wide*broad);
   const middle=1+.22*Math.sin(arc*1.71+.4)+.16*Math.sin(arc*3.1+1.9);
-  const lump=1+.22*Math.sin(arc*1.31+.6+1.9*s)+.15*Math.sin(arc*2.73+2.1-s),dip=(u+1.8*wide)/wide;
+  const lump=1+.28*Math.sin(arc*1.31+.6+1.9*s)+.2*Math.sin(arc*2.73+2.1-s),dip=(u+1.8*wide)/wide;
   return (centre*Math.exp(-yy*yy/(wide*wide)*1.3)*(centre>0?middle:1)+side*lump*Math.exp(-v*v)-.22*side*Math.exp(-dip*dip))*past;
 }
 
@@ -475,22 +479,26 @@ vec4 ridgeLook(vec2 p){
   vec4 look=vec4(0.);
   for(int n=0;n<${RIDGES};n++){
     if(n>=ridgeCount)break;
-    int near;float part,y,past;
-    if(!ridgeNear(n,p,near,part,y,past))continue;
+    int near;float part,y,past;vec2 way;
+    if(!ridgeNear(n,p,near,part,y,past,way))continue;
     float wide=max(.1,mix(ridgeAt[near].w,ridgeAt[near+1].w,part)),arc=mix(ridgeSide[near].x,ridgeSide[near+1].x,part),
       off=mix(ridgeSide[near].y,ridgeSide[near+1].y,part);
     float yy=y-.14*wide*sin(arc*.83)-.07*wide*sin(arc*2.17+1.3),s=yy<0.?-1.:1.;
-    if(abs(yy)>off+6.*wide)continue;
+    if(abs(yy)>off+9.*wide)continue;
     vec3 laid=mix(ridgeFoam[near].xyz,ridgeFoam[near+1].xyz,part)*past;
-    float side=s>0.?mix(ridgeSide[near].z,ridgeSide[near+1].z,part):mix(ridgeSide[near].w,ridgeSide[near+1].w,part);
-    float u=abs(yy)-off-.22*sin(arc*1.07+s*2.)-.12*sin(arc*2.9+s),v=u/(u<0.?wide:2.*wide);
+    float port=mix(ridgeSide[near].z,ridgeSide[near+1].z,part),star=mix(ridgeSide[near].w,ridgeSide[near+1].w,part),
+      side=s>0.?port:star,turned=clamp(side/max(s>0.?star:port,.02)-1.,0.,1.);
+    float u=abs(yy)-off-.34*sin(arc*1.07+s*2.)-.16*sin(arc*2.9+s),v=u/(u<0.?wide:2.*wide*(1.+1.6*turned));
     float tear=.78+.22*sin(arc*3.7+yy*2.3)*sin(arc*1.9-yy*3.1);
-    float high=smoothstep(.04,.4,side),crest=high*smoothstep(-.75,-.1,v)*(1.-smoothstep(.45,1.5,v));
+    float high=smoothstep(.04,.4,side),crest=high*smoothstep(-.8,-.15,v)*(1.-smoothstep(.55,1.9,v));
     float middle=exp(-yy*yy/(wide*wide*1.2));
     float lace=(1.-smoothstep(1.,2.6,v))*smoothstep(-.8,.2,v);
     float lane=1.-smoothstep(off*.7,off+1.5*wide,abs(yy));
-    look.x=max(look.x,laid.x*tear*max(crest,.85*middle));
+    look.x=max(look.x,.88*laid.x*tear*max(crest,.85*middle));
     look.y=max(look.y,laid.y*tear*max(.75*middle,.8*lace));
+    // In a turn the outer side is one broad sheet of white, out over its wall.
+    look.x=max(look.x,min(.8,laid.x)*tear*turned*high*(1.-smoothstep(.5,1.6,v)));
+    look.y=max(look.y,laid.y*tear*turned*high*(1.-smoothstep(1.2,2.4,v)));
     look.z=max(look.z,laid.z*lane);
     look.w=max(look.w,past*smoothstep(.15,.75,side)*smoothstep(-2.,-1.2,v)*(1.-smoothstep(-.6,-.15,v)));
   }
