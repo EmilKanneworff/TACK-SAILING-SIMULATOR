@@ -123,6 +123,17 @@ for (const level of ['easy', 'medium', 'hard']) {
   });
 }
 
+// Home from the finish they still keep clear: with her sheet let go beside
+// another a boat cannot steer, and drifts onto her. This race had such
+// touches before (owner's choice B, 1 Jan 2027).
+test('computer boats that have finished do not sail into one another', () => {
+  const run = race({ level: 'easy', count: 8, seed: 14 });
+  const done = id => run.boats.find(q => q.b.id === id)?.b.time;
+  const found = run.fouled.filter(f => f.rule !== '31' && f.pair.every(id => done(id) != null && done(id) <= f.time - 30))
+    .map(f => `${f.pair.join(' og ')} efter ${(f.time - 30).toFixed(0)} s, regel ${f.rule}`);
+  assert.deepEqual(found, []);
+});
+
 // Nobody sails into anybody, nor into a mark: two winds, two races of each.
 for (const level of ['easy', 'medium', 'hard']) {
   test(...named(`four ${level} computer boats sail their races without touching`), () => {
