@@ -34,7 +34,7 @@ function config(){
   hullMass:8900,rigMass:1200,equipmentMass:1600,equipmentCGX:-1.6,ballastMass:15000,crewMass:880,hullCGX:-.4,hullCGY:.1,rigCGY:10.0,
   ballastX:.35,ballastY:-2.30,ballastVolume:1.32,keelBottomY:-2.70,keelTopY:-1.05,keelChord:6.0,keelArea:8.0,
   sailArea:180,mainArea:102,jibArea:78,extraSails:['spinnaker'],spinnakerArea:215,
-  mastX:1.6,mastTop:27,boomY:2.40,boomLength:9.4,sailLuff:22.4,
+  boomPush:1200,mastX:1.6,mastTop:27,boomY:2.40,boomLength:9.4,sailLuff:22.4,
   sailCPChord:3.2,runningPressureArm:.28,sailCPHeight:10.2,mainCPX:-1.4,mainCPHeight:10.4,jibCPX:3.6,jibCPHeight:8.4,
   jibTackX:8.6,jibTackY:1.40,jibHeadX:1.62,jibHeadY:22.0,jibLuff:21.7,
   daggerArea:8.0,daggerDepth:2.75,daggerCPY:-1.6,daggerChord:5.0,daggerX:.35,keelDownwash:.5,

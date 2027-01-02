@@ -166,7 +166,7 @@
    // The deck is one mould with a turned-down edge that goes round the boat.
    gunwale:.042,deckCrown:.106,stemHead:{x:1.85,y:.36},
    hullMass:56,rigMass:10,equipmentMass:2,hullCGX:-.21,hullCGY:.04,rigCGY:1.65,
-   sailCLMax:2.06,sailProfileCD:.040,sailInducedCD:.078,sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.21,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
+   boomPush:150,sailCLMax:2.06,sailProfileCD:.040,sailInducedCD:.078,sailArea:7.06,mastX:1.02,mastTop:6.18,mastDragArea:.21,boomY:.98,boomLength:2.73,sailLuff:5.15,sailCPChord:1.04,sailCPHeight:2.66,
    daggerArea:.245,daggerDepth:.95,daggerChord:.30,daggerX:.20,keelDownwash:.5,rudderX:-2.05,rudderArea:.105,rudderChord:.205,rudderRake:.10,
    // Pitch: shell and deck as drawn 61, and the mast's length 30 kg m².
    yawInertia:182,rollInertia:57,pitchInertia:91,boomInertia:4.8,boomDamping:10,
@@ -193,7 +193,7 @@
   // Melges reference. Dimensions and masses are game calibrations, not class data.
   // The stable 'dinghy' identity is retained for existing multiplayer rooms.
   dinghy:make('dinghy','Racer 32','Let kapsejladsbåd på 9,75 meter med fire sejlere i trapez.',{
-   cloth:true,gybeHaul:3800,
+   cloth:true,gybeHaul:3800,boomPush:400,
    shortName:'Racer 32',kind:'keelboat',racingYacht:true,courseScale:2.55,
    // One big asymmetric on a retractable sprit. Melges sells two sizes for the
    // Melges 32, 103.4 and 121 m2 (melges.com/melges-32). This is the smaller,
@@ -255,6 +255,7 @@
    crewPoseRate:1.95,crewPoseAcceleration:6.2,crewPoseResponse:.16,
    crewPoseReturnRate:1.95,crewPoseReturnAcceleration:6.2,crewPoseReturnResponse:.16,
    drawnCloth:true,
+   boomPush:400,
    kind:'keelboat',length:13.1,referenceWaterline:12.5,beam:4.05,hullDepth:1.75,hullLift:.083,deckY:1.08,rocker:.32,chinePower:2.4,
    shape:[[-.48,.69],[-.37,.91],[-.18,1],[.04,.985],[.22,.86],[.38,.53],[.51,.014]],
    // Shell at the centroid of its plan, engine and tanks under the cockpit:
@@ -573,6 +574,11 @@ CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
   if(p.lines){const keel=lineAt(p,x,3),rise=lineAt(p,x,5);return keel+(lineAt(p,x,2)-keel)*((1-rise)*Math.pow(r,lineAt(p,x,4))+rise*r);}
   const u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));// hullLift raises the underside to where she floats on her painted waterline.
   return Math.min(p.deckY,p.deckY-depth*(1-Math.pow(r,p.chinePower))+(p.hullLift||0));}
+ // One section of the hull: hullBottom at x for as many z as are asked for, with
+ // what only depends on x worked out once. For models that walk round a section.
+ function hullSection(model,x){const p=get(model),w=halfBeamAt(p,x);if(w<=0||!p.lines||p.vee)return z=>hullBottom(p,x,z);
+  const keel=lineAt(p,x,3),rise=lineAt(p,x,5),high=lineAt(p,x,2),power=lineAt(p,x,4);
+  return z=>{const r=clamp(Math.abs(z)/w,0,1);return keel+(high-keel)*((1-rise)*Math.pow(r,power)+rise*r);};}
  // Top of the deck. A moulded deck has a sheer and is crowned to one radius;
  // the other decks are flat. Without z it is the edge outside the gunwale.
  function deckAt(model,x,z){
@@ -1066,6 +1072,6 @@ function headsailRule(jib,hoist,ordered){
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45,folkboat:42,'12metre':40}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={ballasted,engined,engineSize,engineWeight,outboardKg,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia,ashore,headsailRule,jibWinch};
+ root.SailingBoats={ballasted,engined,engineSize,engineWeight,outboardKg,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,hullSection,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia,ashore,headsailRule,jibWinch};
 
 });

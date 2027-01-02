@@ -209,12 +209,12 @@ function readControl(m,boat) {
       !Number.isFinite(m.trim)||!validUnit(m.trim)||!inRange(m.sheetTarget,0,1)||![1,2,3].includes(m.crewPose)||
       (m.difficulty!==undefined&&!['easy','hard'].includes(m.difficulty))||!validUnit(m.crew)||!validUnit(m.foreAft)||
       ![m.trimFast,m.steerDigital,m.spinnaker,m.ironsHelp,m.helmHold].every(validSwitch)||
-      ![undefined,-1,0,1].includes(m.trimKey)||!inRange(m.controlRate,.6,1.6)||!inRange(m.controlSensitivity,.5,1.5)||!inRange(m.motionDamping,.6,1.6)||
+      ![undefined,-1,0,1].includes(m.trimKey)||![undefined,-1,0,1].includes(m.boomPush)||!inRange(m.controlRate,.6,1.6)||!inRange(m.controlSensitivity,.5,1.5)||!inRange(m.motionDamping,.6,1.6)||
       (m.downwindType!==undefined&&!['spinnaker','gennaker','code0'].includes(m.downwindType))) return null;
   const control={ steer:m.steer,trim:m.trim,sheetTarget:m.sheetTarget,crew:m.crew??0,foreAft:m.foreAft??0,crewPose:m.crewPose,
     difficulty:m.difficulty??'hard',ironsHelp:m.ironsHelp??false,helmHold:m.helmHold??true,spinnaker:m.spinnaker??false,
     downwindType:m.downwindType??'spinnaker',trimFast:m.trimFast??true,trimKey:m.trimKey??0,steerDigital:m.steerDigital??true,
-    controlRate:m.controlRate??1,controlSensitivity:m.controlSensitivity??1,motionDamping:m.motionDamping??1 };
+    controlRate:m.controlRate??1,controlSensitivity:m.controlSensitivity??1,motionDamping:m.motionDamping??1,boomPush:m.boomPush??0 };
   // Who has come aboard beyond the crew: one number for each kind. An older
   // relay leaves the field out, and then they are simply not shown to others.
   if(typeof m.guests==='string'&&/^\d\d?(,\d\d?){0,4}$/.test(m.guests))control.guests=m.guests;

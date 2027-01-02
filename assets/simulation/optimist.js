@@ -42,7 +42,7 @@ function config(){
    [.15,.555,.310,-.074,14,.03],[.45,.525,.330,-.052,13,.03],[.72,.470,.360,-.008,12,.03],[.95,.400,.400,.060,11,.03],[1.155,.325,.445,.160,9,.03]],
   gunwale:.018,deckCrown:0,stemHead:{x:1.155,y:.46},bowTransom:true,
   hullMass:35,rigMass:5,equipmentMass:4,hullCGX:-.08,hullCGY:.05,rigCGY:1.15,
-  sailCLMax:1.9,sailProfileCD:.045,sailInducedCD:.085,sailArea:+S.area.toFixed(2),mastX:.875,mastTop:.55+1.73+.12,mastDragArea:.06,boomY:.55,boomLength:2.0,sailLuff:1.73,sailCPChord:.95,sailCPHeight:1.35,
+  boomPush:60,sailCLMax:1.9,sailProfileCD:.045,sailInducedCD:.085,sailArea:+S.area.toFixed(2),mastX:.875,mastTop:.55+1.73+.12,mastDragArea:.06,boomY:.55,boomLength:2.0,sailLuff:1.73,sailCPChord:.95,sailCPHeight:1.35,
   daggerArea:.165,daggerDepth:.62,daggerChord:.30,daggerX:.10,keelDownwash:.5,rudderX:-1.19,rudderArea:.070,rudderChord:.21,rudderRake:.06,
   yawInertia:34,rollInertia:16,pitchInertia:22,boomInertia:1.4,boomDamping:4,
   cloth:true,sheetHelp:true,

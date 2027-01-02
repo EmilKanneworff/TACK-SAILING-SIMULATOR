@@ -25,6 +25,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
 | Kikkert med pejling (tast Ø) | `binoculars.js`: øje og nærklip kommer af bådens `length` og `deckY`; nye både får den af sig selv |
 
+En sejlbåd med bom har `boomPush` (N, det hendes folk kan skubbe bommen med, når spilleren holder 4 eller 6): giv det på hvert nyt sejlfartøj med bom, ellers kan hun ikke bakkes ud af vindøjet. `tests/boom-push.test.js` fejler uden. En jolle (`kind: dinghy`) holdes desuden flad af gasten, så længe tasten holdes; det følger af data og skal ikke skrives pr. båd.
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
 En båd med påhængsmotor (eller drev) har `engine:{hp,kg,x,y}` på sit kort: Motorkraft bestemmer så motorens vægt
@@ -35,6 +36,8 @@ Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler,
 Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, højden i `wakes.js`, grøn flade og hvid kam i `hull-water.js`).
 De hvide arme ved planende fart og sprøjtet langs dem styres af `rails` i udseenderne i `fast-water.js` (`trace`, `lace`, `core`, `crests`, `spread`, `wide`, `spray`; `rails:null` slår dem fra). Nye planende både får dem af sig selv.
 Sejlbådes glatte stribe lægges af `slickAstern` i `foam-map.js` og vises i vandshaderen (`slick`), kun i svag vind og ikke på Lav.
+Midterryggen bag planende motorbåde (hækhjørnernes bølger mødes, løber langs sporet, væg på ydersiden i sving) bor i `ridgeOf`/`ridgeShape` i `hull-water.js`, med hvid top og sprøjt i `fast-water.js`. Højden kommer alene af bredde, fart og planing; en ny motorbåd får den uden egne tal (katamaraner, foilere og færger over 10 m har ingen). Kun tegningen, ikke fysikken. Test: `tests/wake-ridge.test.js`.
+
 Andre både mærker hækbølgen af sig selv: spillerens båd i vandnettet (`boat-water.js`), både uden net (computerbåde, gæster hos værten) gennem `wakes.js`. Den, der stepper flere både, kalder `wakes.record(både, tid)` og giver `wakes` til `stepFleetBoat`.
 
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`

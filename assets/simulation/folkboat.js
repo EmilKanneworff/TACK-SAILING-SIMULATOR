@@ -29,7 +29,7 @@ function config(){
   // 1000 kg of iron low in the keel; 600 kg of hull and deck, the class minimum in glass fibre.
   hullMass:640,rigMass:70,equipmentMass:220,equipmentCGX:-.6,ballastMass:1000,crewMass:225,hullCGX:-.18,hullCGY:.10,rigCGY:3.9,
   ballastX:-.25,ballastY:-1.02,ballastVolume:.135,keelBottomY:-1.20,keelTopY:-.42,keelChord:3.0,keelArea:2.30,
-  sailArea:24,mainArea:16.8,jibArea:7.2,mastX:1.02,mastTop:10.30,boomY:1.58,boomLength:3.40,sailLuff:8.55,
+  boomPush:300,sailArea:24,mainArea:16.8,jibArea:7.2,mastX:1.02,mastTop:10.30,boomY:1.58,boomLength:3.40,sailLuff:8.55,
   sailCPChord:1.35,runningPressureArm:.28,sailCPHeight:4.4,mainCPX:-.35,mainCPHeight:4.5,jibCPX:2.0,jibCPHeight:3.4,
   jibTackX:3.10,jibTackY:.76,jibHeadX:1.05,jibHeadY:6.90,jibLuff:6.47,
   daggerArea:2.30,daggerDepth:1.20,daggerCPY:-.70,daggerChord:2.6,daggerX:-.15,keelDownwash:.5,

@@ -9,6 +9,9 @@ const MAX_WAVES=34,MAX_WINDOWS=12;
 // heavy workboat, and the share of the speed head the dead water behind such a
 // broad, deep transom gives back as it closes in: most of it.
 const STERNS=4,NEAR=4,SURFS=2;
+// The ridge behind a planing motor boat: how many of them are drawn (her own
+// and the nearest other), and the points along each track.
+const RIDGES=2,RIDGE_POINTS=14;
 const HEAVY_FROM=4,HEAVY_FULL=12,HEAVY_HEAD=.8;
 // The crest behind a transom that is running dry stands about as high as the
 // transom was deep.
@@ -179,6 +182,40 @@ float surfShape(vec4 at,vec4 size,vec2 p){
   }
   return h;
 }
+// Behind a planing motor boat the two waves from the corners of her transom
+// meet in a ridge that stands up close behind her and rolls far aft along the
+// track she has run, so it winds through her turns. In a turn the arm on the
+// outside stands up as a wall beside it.
+// At: a point of the track (world x and z), height and half width there.
+// Side: metres along the water there, how far out the wall stands (signed),
+// its height. Box: the reach of the whole ridge.
+uniform int ridgeCount;uniform vec4 ridgeBox[${RIDGES}],ridgeAt[${RIDGES*RIDGE_POINTS}],ridgeSide[${RIDGES*RIDGE_POINTS}];
+// Height and slope (x and z) of one ridge.
+vec3 ridgeShape(int n,vec2 p){
+  vec4 box=ridgeBox[n];
+  if(any(lessThan(p,box.xy))||any(greaterThan(p,box.zw)))return vec3(0.);
+  int first=n*${RIDGE_POINTS},near=-1;float least=1e9,part=0.;
+  for(int i=0;i<${RIDGE_POINTS-1};i++){
+    vec2 a=ridgeAt[first+i].xy,ab=ridgeAt[first+i+1].xy-a,ap=p-a;
+    float t=clamp(dot(ap,ab)/max(1e-4,dot(ab,ab)),0.,1.);
+    vec2 d=ap-ab*t;float q=dot(d,d);
+    if(q<least){least=q;near=first+i;part=t;}
+  }
+  if(near<0)return vec3(0.);
+  vec4 a=ridgeAt[near],b=ridgeAt[near+1],c=ridgeSide[near],e=ridgeSide[near+1];
+  vec2 ab=b.xy-a.xy;float len=max(1e-3,length(ab));vec2 tangent=ab/len,normal=vec2(-tangent.y,tangent.x),rel=p-a.xy-ab*part;
+  float height=mix(a.z,b.z,part),wide=max(.1,mix(a.w,b.w,part)),arc=mix(c.x,e.x,part),offset=mix(c.y,e.y,part),wall=mix(c.z,e.z,part);
+  // Past an end the distance is not across the track: it falls away there.
+  float y=dot(rel,normal),beyond=dot(rel,tangent),end=exp(-beyond*beyond/(wide*wide));
+  // It winds a little from side to side, and heaps and sags as it rolls.
+  float sway=.28*wide*sin(arc*.83)+.14*wide*sin(arc*2.17+1.3),lump=1.+.30*sin(arc*1.31+.6)+.20*sin(arc*2.73+2.1);
+  float u=(y-sway)/wide,side=(abs(u)-2.1)/.9,top=exp(-u*u*1.3),trough=.28*exp(-side*side);
+  float v=(y-offset)/(wide*1.15),bank=wall*exp(-v*v);
+  float value=height*lump*(top-trough)+bank*lump;
+  float across=height*lump*(-2.6*u*top+trough*2.*side/.9*sign(u))/wide-2.*v*bank*lump/(wide*1.15);
+  float along=((b.z-a.z)/len)*lump*(top-trough)+height*(top-trough)*(.39*cos(arc*1.31+.6)+.55*cos(arc*2.73+2.1))*-1.;
+  return vec3(value*end,(normal*across+tangent*along)*end);
+}
 vec4 contactWave(vec2 p){
   vec4 wave=heldNear(packetWave(p)+fieldWave(p),p);
   for(int i=0;i<${STERNS};i++){
@@ -189,6 +226,11 @@ vec4 contactWave(vec2 p){
     float height=wave.x*(1.-here.y)+here.x;
     wave.yz=wave.yz*(1.-here.y)+(vec2(east.x,south.x)-here.x)/.2-wave.x*(vec2(east.y,south.y)-here.y)/.2;
     wave.w+=height-wave.x;wave.x=height;
+  }
+  for(int i=0;i<${RIDGES};i++){
+    if(i>=ridgeCount)break;
+    vec3 ridge=ridgeShape(i,p);
+    wave.x+=ridge.x;wave.yz+=ridge.yz;wave.w+=ridge.x;
   }
   for(int i=0;i<${SURFS};i++){
     if(i>=surfCount)break;
@@ -289,6 +331,73 @@ function sternShape({at,size,keep},time,x,z){
   return [(line+lumps)*across*w,w];
 }
 
+// The ridge a hull of this size throws up at this speed, metres above the sea.
+// It needs her up on the plane; the broader and the faster, the higher.
+function ridgeHeight(model,speed,planing){
+  const beam=model.hullBeam??model.beam,fast=speed/Math.sqrt(G*beam);
+  return Math.min(.95,.27*beam)*smooth(.2,.65,planing)*smooth(1.5,2.6,fast)*(.7+.3*smooth(2.6,4.5,fast));
+}
+// Every motor boat but the ferry, which has its own stern wave in the water.
+const ridged=actor=>actor.isMotor&&!actor.isCat&&!actor.isFoiler&&!(actor.model.kind==='motor'&&actor.model.length>10);
+// The ridge of one boat, point by point along the track of her transom, from
+// what she did when she was there. It comes only from her track and her own
+// numbers, so every graphics level and every player get the same.
+function ridgeOf(fx){
+  const {actor,path,time}=fx,model=actor.model;
+  if(!ridged(actor)||path.length<3)return null;
+  const length=model.length,beam=model.hullBeam??model.beam,aft=model.hullSections[0][0];
+  // The corner waves meet a good beam behind her, and the ridge runs on for
+  // many lengths.
+  const meet=1.5*beam,reach=13*length;
+  const at=p=>{const age=time-p.t;return {x:p.x+aft*p.forwardX+p.driftX*age,y:p.y+aft*p.forwardY+p.driftY*age};};
+  const points=[],box=[Infinity,Infinity,-Infinity,-Infinity];
+  let i=0,from=at(path[0]),gone=0,high=0;
+  for(let n=0;n<RIDGE_POINTS;n++){
+    const d=n<3?meet*n*.5:meet+(reach-meet)*((n-2)/(RIDGE_POINTS-3))**1.6;
+    let to=at(path[Math.min(i+1,path.length-1)]),step=Math.hypot(to.x-from.x,to.y-from.y);
+    while(gone+step<d&&i<path.length-2){gone+=step;from=to;to=at(path[++i+1]);step=Math.hypot(to.x-from.x,to.y-from.y);}
+    const t=limit((d-gone)/Math.max(1e-6,step)),a=path[i],b=path[i+1],ran=gone+step>=d;
+    const x=mix(from.x,to.x,t),y=mix(from.y,to.y,t),age=time-mix(a.t,b.t,t);
+    const speed=mix(a.speed,b.speed,t),planing=mix(a.planing,b.planing,t);
+    const rise=.25+.75*smooth(0,meet,d),fall=1/(1+(Math.max(0,d-meet)/(3.2*length))**1.5);
+    const full=ridgeHeight(model,speed,planing)*Math.exp(-age/7)*(ran?1:0)*(n===RIDGE_POINTS-1?0:1);
+    const height=full*rise*fall,wide=beam*.3+.022*d;
+    // How hard she was turning there, in g, over nought to starboard: the arm
+    // on the other side stands up.
+    const turn=(a.forwardX*b.forwardY-a.forwardY*b.forwardX)/Math.max(.05,a.t-b.t);
+    const pull=limit(turn*speed/G,-1,1),lean=smooth(.06,.3,Math.abs(pull));
+    const spread=root.TackFastWater?.wakeSlope(speed,model.referenceWaterline??length*.91)??.2;
+    // Counted along the normal (-tz,tx) of the track going aft, which points
+    // to port.
+    const offset=(pull>0?1:-1)*(beam*.5+d*spread*1.15),wall=Math.min(1.1,full*2*lean)*smooth(0,meet,d)*fall;
+    // Counted from a start that wraps where all the waves along it do.
+    const odo=mix(a.odo??0,b.odo??0,t),first=points[0];
+    const arc=first?first.arc-(first.odo-odo):odo%(200*Math.PI);
+    points.push({x,y,d,height,wide,odo,arc,offset,wall});
+    high=Math.max(high,height,wall);
+    const far=3.4*wide+Math.abs(offset)*(wall>0?1:0)+2;
+    box[0]=Math.min(box[0],x-far);box[1]=Math.min(box[1],-y-far);box[2]=Math.max(box[2],x+far);box[3]=Math.max(box[3],-y+far);
+  }
+  return high>.02?{state:fx.state,points,box}:null;
+}
+// The shader's ridgeShape, for what reads the drawn height in the program.
+function ridgeShape({points,box},x,z){
+  if(x<box[0]||z<box[1]||x>box[2]||z>box[3])return 0;
+  let least=Infinity,near=0,part=0;
+  for(let i=0;i<points.length-1;i++){
+    const a=points[i],b=points[i+1],abx=b.x-a.x,abz=a.y-b.y,apx=x-a.x,apz=z+a.y;
+    const t=limit((apx*abx+apz*abz)/Math.max(1e-4,abx*abx+abz*abz)),q=(apx-abx*t)**2+(apz-abz*t)**2;
+    if(q<least){least=q;near=i;part=t;}
+  }
+  const a=points[near],b=points[near+1],abx=b.x-a.x,abz=a.y-b.y,len=Math.max(1e-3,Math.hypot(abx,abz)),tx=abx/len,tz=abz/len;
+  const rx=x-a.x-abx*part,rz=z+a.y-abz*part,of=k=>mix(a[k],b[k],part);
+  const height=of('height'),wide=Math.max(.1,of('wide')),arc=of('arc'),offset=of('offset'),wall=of('wall');
+  const across=-rx*tz+rz*tx,beyond=rx*tx+rz*tz,end=Math.exp(-beyond*beyond/(wide*wide));
+  const sway=.28*wide*Math.sin(arc*.83)+.14*wide*Math.sin(arc*2.17+1.3),lump=1+.30*Math.sin(arc*1.31+.6)+.20*Math.sin(arc*2.73+2.1);
+  const u=(across-sway)/wide,side=(Math.abs(u)-2.1)/.9,v=(across-offset)/(wide*1.15);
+  return (height*(Math.exp(-u*u*1.3)-.28*Math.exp(-side*side))+wall*Math.exp(-v*v))*lump*end;
+}
+
 // The boats that pull a surf wave now (simulation/wakes.js).
 function surfs(water){
   const list=[];
@@ -379,7 +488,8 @@ class HullWater {
     this.uniforms.hullField={value:field};this.uniforms.hullFieldBox={value:new T.Vector4()};
     this.uniforms.sternChurn={value:new T.Vector4()};this.uniforms.sternChurnSize={value:new T.Vector3()};
     this.fieldStep=-1;
-    this.sterns=[];this.near=[];this.surfs=[];
+    this.sterns=[];this.near=[];this.surfs=[];this.ridges=[];
+    Object.assign(this.uniforms,{ridgeCount:{value:0},ridgeBox:{value:vectors(RIDGES)},ridgeAt:{value:vectors(RIDGES*RIDGE_POINTS)},ridgeSide:{value:vectors(RIDGES*RIDGE_POINTS)}});
     Object.assign(this.uniforms,{hullNearCount:{value:0},hullNearAt:{value:vectors(NEAR)},hullNearPlan:{value:vectors(NEAR)},hullNearCap:{value:Array.from({length:NEAR},()=>new T.Vector2())}});
     Object.assign(this.uniforms,{sternCount:{value:0},sternTime:{value:0},sternAt:{value:vectors(STERNS)},sternSize:{value:vectors(STERNS)},sternKeep:{value:new Array(STERNS).fill(0)}});
     Object.assign(this.uniforms,{surfCount:{value:0},surfAt:{value:vectors(SURFS)},surfSize:{value:vectors(SURFS)}});
@@ -565,6 +675,7 @@ class HullWater {
     if(hulls){const u=x/water.cell-water.i0,v=y/water.cell-water.j0;hulls*=smooth(0,8,Math.min(u,v,127-u,127-v))*(1-sternShare(sternOf(water),x,y));}
     let height=heldNear(this.near,hulls+this.packetHeight(x,y),x,-y);
     for(const stern of this.sterns){const [t,w]=sternShape(stern,this.uniforms.sternTime.value,x,-y);height=height*(1-w)+t;}
+    for(const ridge of this.ridges)height+=ridgeShape(ridge,x,-y);
     for(const wave of this.surfs)height+=surfShape(wave,this.uniforms.sternTime.value,x,-y);
     return height;
   }
@@ -726,6 +837,8 @@ class HullWater {
       while(path.length>1&&s.time-path.at(-1).t>PATH_SECONDS)path.pop();
       path.unshift(live={});
     }
+    // Metres run, so that the lumps of the ridge stay where the water is.
+    live.odo=path[1]?path[1].odo+Math.hypot(s.x-path[1].x,s.y-path[1].y):0;
     live.t=s.time;live.x=s.x;live.y=s.y;live.forwardX=forwardX;live.forwardY=forwardY;
     live.speed=fx.waveSpeed;live.height=fx.waveHeight;live.planing=planing;
     live.driftX=s.waterX||0;live.driftY=s.waterY||0;
@@ -1199,6 +1312,7 @@ class HullWater {
     const nearby=[...this.actors.entries()].filter(([,fx])=>s.time-fx.time<.48&&s.time-fx.time>-.5)
       .sort(([,a],[,b])=>Number(b.local)-Number(a.local)||Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y));
     for(const [id,fx] of this.actors)if(Math.abs(s.time-fx.time)>2)this.actors.delete(id);
+    this.publishRidges(nearby);
     if(camera.position.y>=135){
       contactWaveCount.value=contactWindowCount.value=0;
       for(const [,fx] of nearby)fx.actor.hullWetUniforms.sampled.value=0;
@@ -1251,6 +1365,23 @@ class HullWater {
         if(!fx.local)remoteSampled=true;
       }else fx.actor.hullWetUniforms.sampled.value=0;
     }
+  }
+
+  publishRidges(nearby){
+    const {ridgeCount,ridgeBox,ridgeAt,ridgeSide}=this.uniforms;
+    this.ridges=[];
+    for(const [,fx] of nearby){
+      if(this.ridges.length===RIDGES)break;
+      const ridge=ridgeOf(fx);
+      if(!ridge)continue;
+      const n=this.ridges.push(ridge)-1;
+      ridgeBox.value[n].fromArray(ridge.box);
+      ridge.points.forEach((p,i)=>{
+        ridgeAt.value[n*RIDGE_POINTS+i].set(p.x,-p.y,p.height,p.wide);
+        ridgeSide.value[n*RIDGE_POINTS+i].set(p.arc,p.offset,p.wall,0);
+      });
+    }
+    ridgeCount.value=this.layers.has('lokale-boelger')?0:this.ridges.length;
   }
 
   reflect(s,env){
@@ -1310,6 +1441,6 @@ class HullWater {
   }
 }
 
-HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape,look:surfLookShader};HullWater.transoms=transoms;
+HullWater.waveShader=waveShader;HullWater.reflectLayer=reflectLayer;HullWater.stern={of:sternOf,share:sternShare};HullWater.skiffWaves=skiffWaves;HullWater.surf={of:surfs,shape:surfShape,look:surfLookShader};HullWater.transoms=transoms;HullWater.ridge={of:ridgeOf,shape:ridgeShape,height:ridgeHeight};
 root.SailingHullWater=HullWater;
 })(typeof window==='undefined'?globalThis:window);

@@ -111,3 +111,10 @@ test('a short fetch restores wind waves and locally generated long sea on differ
   assert.equal(S.sample(separate,0,-160,0),1);
   assert.equal(S.sample(separate,0,-160,1),S.sample(f,0,-160,1));
 });
+test('a lee map made in slices is the one made in one go',async()=>{
+  const fresh=()=>{const c={SailingWorld:context.SailingWorld,setTimeout,performance};c.globalThis=c;vm.runInNewContext(fs.readFileSync(path.resolve('assets/shelter.js'),'utf8'),c);return c.SailingShelter;};
+  const sliced=fresh(),whole=fresh().field(40);
+  assert.equal(sliced.prepare(40),false,'not made at once');
+  const until=Date.now()+60000;while(!sliced.prepare(40)){assert.ok(Date.now()<until);await new Promise(done=>setTimeout(done,5));}
+  assert.deepEqual(Array.from(sliced.field(40).data),Array.from(whole.data));
+});
