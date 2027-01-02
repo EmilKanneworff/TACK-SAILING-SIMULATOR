@@ -206,7 +206,9 @@
   }
   // The sleepers of the harbour, measured as his own boat is.
   const asleep=(sleepers,port,boats)=>port&&sleepers?sleepers.of(port).map(b=>({...hullOf(b,boats.get(b.id)),id:b.id,row:b.row,port})):[];
-  const SHARED='Andre både kan man ikke gå om bord i i multiplayer endnu';
+  // In multiplayer: harbours whose boats changed since the last picture, and how
+  // long he may wait at a boat's side for the host's word.
+  const stale=new Set(),ASK=6000;
   // His joints: standing, walking or running, forward, back or to the side.
   // `pace` is in m/s, `step` counts strides and `way` is where he is going, as an
   // angle left of where his body points.
@@ -279,6 +281,8 @@
   const CSS='#walkPanel{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:14px;pointer-events:auto;white-space:nowrap;z-index:4}'+
     '#walkPanel[hidden],#walkPanel .walk-keys[hidden],#walkPanel .walk-tip:empty{display:none}#walkPanel p{margin:0;font-size:13px}#walkPanel kbd{margin-left:4px;padding:0 6px;border:1px solid #ffffff55;border-radius:5px;font:inherit;font-size:12px}#walkPanel button{background:#ffffff14;color:inherit;border:1px solid #ffffff33;border-radius:9px;padding:0 12px;font:inherit;cursor:pointer;min-height:40px;min-width:40px;touch-action:none}#walkPanel .walk-run[aria-pressed=true]{background:#e77948;color:#fff}'+
     'body.on-foot #hud>:not(#walkPanel):not(#toast):not(#pauseBadge):not(.topbar){display:none!important}'+
+    // On foot what he is told stands above his keys, not behind them.
+    'body.on-foot #hud .toast{bottom:calc(76px + env(safe-area-inset-bottom))!important}'+
     // Above the dock while he is still aboard.
     'body:not(.on-foot) #walkPanel{bottom:auto;top:96px}@media(max-width:600px){#walkPanel{flex-wrap:wrap;justify-content:center;white-space:normal;width:92vw}}';
   const MOVES={KeyW:'on',ArrowUp:'on',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
@@ -291,7 +295,8 @@
     const keep=[scene.person,scene.sailor];scene.buildSailor();
     const person=scene.person,group=scene.sailor;group.name='walker';[scene.person,scene.sailor]=keep;
     if(look){const [who,tint]=look.split(':');global.TackCharacterView.dress(scene,person,who,+tint);}
-    else person.torso.material.color?.set('#e77948');
+    // The detailed Laser vest is a group of its own; it is orange already.
+    else person.torso.material?.color?.set('#e77948');
     scene.scene.add(group);return {person,group,scene,look,built:scene.boatId,pace:0,step:0};
   }
   // `at` is where he stands, `under` the floor below each foot.
@@ -385,7 +390,6 @@
       if(!this.on){if(this.spot)this.stepAshore(this.spot);return;}
       const boat=this.within();
       if(!boat)this.api.toast('Gå hen til båden for at gå om bord',3);
-      else if(boat.id&&global.FriVindLobby?.fleet?.session)this.api.toast(SHARED,4);
       else this.board(boat);
     }
     within(){return boardable(this.boat(),asleep(global.TackSleepers,this.walk.harbour(this.at.x,this.at.y),global.SailingBoats),this.at.x,this.at.y);}
@@ -411,6 +415,15 @@
     // Into a boat that lay asleep: she is his now, made fast where she lay, and
     // the one he came in stays where he left her, asleep in her place.
     take(boat){
+      // With others, the host says who has her. Meanwhile he waits on her deck.
+      const lobby=global.FriVindLobby;
+      if(lobby?.fleet?.session){
+        // Taken by another while he climbed: her place in the harbour holds another boat.
+        if(!boat.port.boats?.includes(boat.row)){this.api.toast('En anden nåede at tage båden.',4);return;}
+        if(!lobby.take?.(boat,global.TackSleepers.times(boat.port,boat.row))){this.api.toast('En anden båd kan kun tages under fri sejlads',3);return;}
+        this.hop={k:1,ashore:false,other:boat,waiting:true,asked:performance.now()};
+        return;
+      }
       const s=this.state,port=boat.port,left={id:s.boatId,x:s.x,y:s.y,theta:s.theta};
       this.reset();
       global.TackSleepers.swap(port,boat.row,left);
@@ -418,6 +431,17 @@
       const held=global.SailingGear.holdFast(this.state);if(held)global.TackGear.order('berth',true);
       this.scene?.harbourScene?.refresh(port);
       this.api.toast('Du er om bord i '+global.SailingBoats.get(boat.id).name+(held?'. Kast los, når du vil sejle':''),4);
+    }
+    // The host gave him the boat he asked for. His own comes with the next
+    // picture from the host, and then he is at her helm (frame).
+    granted(take){
+      if(this.hop?.waiting){this.hop.waiting='granted';this.hop.take=take;}
+      this.api.toast('Du er om bord i '+global.SailingBoats.get(take.id).name+'. Kast los, når du vil sejle',4);
+    }
+    // Someone else was quicker, or the host said no: he stands on the quay again.
+    refused(text){
+      if(this.hop?.waiting!==true)return false;
+      this.hop=null;this.api.toast(text,4);return true;
     }
     show(){
       const afoot=this.on&&!this.hop,close=afoot?this.within():null,text=this.api.setText;
@@ -430,6 +454,7 @@
     frame(scene,s,dt,active,now=performance.now()){
       this.others.draw(scene,global.FriVindLobby?.fleet,dt);
       if(scene!==this.scene){this.scene=scene;this.fig=null;this.group=null;}
+      if(stale.size&&scene.harbourScene){for(const port of stale)scene.harbourScene.refresh(port);stale.clear();}
       // Told to the physics, and by way of the controls to other players. `s` is
       // the boat as drawn; the state itself may be replaced by the host's picture.
       const boats=[s,this.state].filter(Boolean);
@@ -451,7 +476,12 @@
       let pace=0,gone=0,way=0;
       if(this.hop){
         const h=this.hop;h.k=Math.min(1,h.k+dt/(h.ashore?2.3:2));
-        if(h.k>=1){
+        if(h.waiting){
+          // The host was asked for her and has not answered: he steps back on the quay.
+          if(h.waiting===true&&performance.now()-h.asked>ASK){this.hop=null;this.api.toast('Værten svarede ikke. Prøv igen',3);}
+          // Given a boat of his own kind, only her place tells that she has come.
+          else if(h.take&&(Math.hypot(s.x-h.take.x,s.y-h.take.y)<2||performance.now()-h.asked>2*ASK)){this.reset();return;}
+        }else if(h.k>=1){
           this.hop=null;
           // The other boat is taken when this picture is done with the one he had.
           if(!h.ashore){if(h.other)queueMicrotask(()=>this.take(h.other));else{this.reset();this.api.toast('Du er om bord igen',2.5);}return;}
@@ -527,7 +557,15 @@
       scene.cameraMode=-1;scene.sky.position.copy(scene.boatRoot.position);return true;
     }
   }
-  const api={Others,rules,hullOf,hullGap,canBoard,boardable,asleep,landingSpot,moored,unmanned,gait,climb,strideOf,REACH,WALK,RUN,Walker};
+  // The room's takes of sleeping boats (live-rooms.js), done here too in turn.
+  function follow(list,me){
+    for(const {take,port} of global.TackSleepers?.follow(list)||[]){
+      stale.add(port);
+      if(take.by===me)current?.granted(take);
+    }
+  }
+  const refused=text=>!!current?.refused(text);
+  const api={follow,refused,Others,rules,hullOf,hullGap,canBoard,boardable,asleep,landingSpot,moored,unmanned,gait,climb,strideOf,REACH,WALK,RUN,Walker};
   global.TackWalk=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
