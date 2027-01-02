@@ -25,6 +25,7 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
 | Kikkert med pejling (tast Ø) | `binoculars.js`: øje og nærklip kommer af bådens `length` og `deckY`; nye både får den af sig selv |
 
+En sejlbåd med bom har `boomPush` (N, det hendes folk kan skubbe bommen med, når spilleren holder 4 eller 6): giv det på hvert nyt sejlfartøj med bom, ellers kan hun ikke bakkes ud af vindøjet. `tests/boom-push.test.js` fejler uden. En jolle (`kind: dinghy`) holdes desuden flad af gasten, så længe tasten holdes; det følger af data og skal ikke skrives pr. båd.
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
 En båd med påhængsmotor (eller drev) har `engine:{hp,kg,x,y}` på sit kort: Motorkraft bestemmer så motorens vægt
@@ -35,7 +36,7 @@ Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler,
 Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, højden i `wakes.js`, grøn flade og hvid kam i `hull-water.js`).
 De hvide arme ved planende fart og sprøjtet langs dem styres af `rails` i udseenderne i `fast-water.js` (`trace`, `lace`, `core`, `crests`, `spread`, `wide`, `spray`; `rails:null` slår dem fra). Nye planende både får dem af sig selv.
 Sejlbådes glatte stribe lægges af `slickAstern` i `foam-map.js` og vises i vandshaderen (`slick`), kun i svag vind og ikke på Lav.
-Midterryggen bag planende motorbåde (hækhjørnernes bølger mødes, løber langs sporet, væg på ydersiden i sving) bor i `ridgeOf`/`ridgeShape` i `hull-water.js`, med hvid top og sprøjt i `fast-water.js`. Højden kommer alene af bredde, fart og planing; en ny motorbåd får den uden egne tal (katamaraner, foilere og færger over 10 m har ingen). Kun tegningen, ikke fysikken. Test: `tests/wake-ridge.test.js`.
+Vandet bag planende motorbåde (hulrum ved hækken, pukkel længere bagude jo hurtigere, to vægge i et V hvis vinkel følger farten (`RIDGE_V`), i sving en høj ydervæg; på Lav udelades de fine skumstriber) bor i `ridgeOf`/`ridgeShape` og `ridgeLook` (hvidt skum, glat stribe, grøn indervæg) i `hull-water.js`, sprøjtet i `ridgeSpray` i `fast-water.js`. Alt kommer af bredde, fart, planing og sporet; en ny motorbåd får det uden egne tal (katamaraner, foilere og motorbåde over 10 m har intet). Kun tegningen, ikke fysikken. Test: `tests/wake-ridge.test.js`.
 
 Færgerne på ruterne (`ferry-traffic.js`) har kølvand efter uret, ens i alle vinduer: `TackFerryLines.wakes` lægger
 deres vej ind i `wakes.js` (gynger spillerens båd uden for vandnettet, `BoatWater.ships`), og `drawn` giver skumsporet
@@ -55,6 +56,7 @@ Til både med forrude findes `wiper(kit,akse,bladEnde1,bladEnde2,farve)`: en vin
 Drejer en motorbåd for stift, så skru på kortet/konfigurationen i den rækkefølge: `rudderArea` (mest virkning,
 men kræng følger med), `hand` (udslag ved fart), finner (`daggerArea`) og `yawHold`, og `heldHelm` (hvor hurtigt
 en holdt tast lægger roret over). Mål med en halv omgang som i `tests/motor-turning.test.js`.
+Motorkraft over 1 (`powerboat.js`, gælder alle motorbåde uden egne tal): bak får højst dobbelt kraft (`asternPower`), `level` holder et enkeltskrog oprejst ved ligeud og højst 35° i hårdt sving, og gashåndtaget kommer hurtigere igen efter et stejlt udspring. Katamaraner (`hullOffsets`) er undtaget fra de to sidste. `tests/motor-power-x10.test.js` kører bak på alle motorbåde.
 Enkelt fast skrue: `propulsion.walkAstern` (prop walk i bak; over nul til bagbord, under til styrbord, som i `gear.js`).
 Båd med tanke: `ballast.hold` gør hende træg i svinget, når de er fulde (`powerboat.js`).
 
@@ -72,6 +74,8 @@ huden `tube` (gummibåd/RIB), vægt over 15 t (stor), motorbåd, ellers sejlbåd
 mod det ramte (`TARGET`), fender/dæk (`soft`) og vægten. Grænserne står pr. klasse i `CLASSES`, og alle klasser tager skade.
 `jumpAt` er det trin, hvor folkene springer fra borde. Ild kun med motor og brændstof, i trin 3 og ikke i vand.
 Både meldes gennem `state.touch`; fly gennem deres egne `crashed` og `broken`. Skriv aldrig et fartøjs navn i de to filer.
+"Reparér båd?" (`assets/repair-prompt.js`, tasten J, kun mens spørgsmålet står) kommer 5,5 s efter, at hun er ude af spil (`jumpAt`) eller styrtet.
+`refloat` i `damage.js` finder vandet ud fra kortets `draft`, `daggerDepth`, `rudderDepth` og `foilDrop`: en ny båd får det selv.
 
 ## Sådan tilføjer du en båd
 

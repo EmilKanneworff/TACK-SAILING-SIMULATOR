@@ -12,9 +12,12 @@
   // How the keys to an item are written: the letter, an arrow and the number.
   // On a later page, how many presses of the letter: "2× F → 4".
   const keys=(letter,page,slot)=>(page?(page+1)+'× ':'')+letter+' → '+(4+slot);
+  // The hand on the boom, held (owner, 2 Jan): the two outer keys of 4, 5 and 6,
+  // free on a boat with sails while no group is open. Change the keys here.
+  const BOOM=[{name:'Bom bagbord',side:-1},null,{name:'Bom styrbord',side:1}];
   class KeyGroups{
     constructor(api){
-      KeyGroups.now=this;this.api=api;this.letter=null;this.page=0;this.held=new Map();
+      KeyGroups.now=this;this.api=api;this.letter=null;this.page=0;this.held=new Map();this.boomPush=0;
       addEventListener('keydown',e=>this.down(e),true);
       addEventListener('keyup',e=>this.up(e.code),true);
       addEventListener('blur',()=>this.release());
@@ -120,6 +123,7 @@
     // jet the nozzle. An engine with only a tilt has down and up.
     home(){
       const c=this.context(),helm=this.api.helm(),craft=helm?.craft,trim=global.TackTrim?.now;
+      if(c.model.boomPush&&!this.api.launch()?.on)return {title:'Skub',items:BOOM.map(item=>item&&{name:item.name,down:()=>{this.boomPush=item.side;},up:()=>{if(this.boomPush===item.side)this.boomPush=0;}})};
       if(c.model.kind!=='motor'||this.api.launch()?.on||helm?.active||!craft||!trim||craft.trim===false&&!craft.tilt)return null;
       const hold=way=>({down:()=>{trim.button=way;this.panel.api.wake();},up:()=>{if(trim.button===way)trim.button=0;}});
       if(craft.trim===false)return {title:'Vip',items:[{name:'ned',run:()=>trim.travel(-1)},null,{name:'op',run:()=>trim.travel(1)}]};

@@ -96,7 +96,11 @@ function prepare(s,c,control,dt){
  if((m.order??0)<=0)m.most=1;
  if(upright<1&&!m.over)m.most=Math.min(m.most??1,Math.max(.05,m.hand*.7));
  m.over=upright<1;
- if((s.pitch||0)<12*D)m.most=Math.min(1,(m.most??1)+dt*.03);
+ // A boat given more than her own engines gets the throttle back sooner: at 3 %
+ // a second the 3.8 m inflatable with 200 hp took a quarter of a minute to get
+ // it all. Quicker than this and she porpoises, and so does a catamaran at 200
+ // knots at this rate, so a multihull keeps the slow one.
+ if((s.pitch||0)<12*D)m.most=Math.min(1,(m.most??1)+dt*(!c.hullOffsets&&tuned(c,'power')>1?.1:.03));
  const hand=Math.min(upright,m.most??1,easy&&flying?.25:1);
  m.hand=move(m.hand,hand,dt*(upright<1&&hand<m.hand?10:easy&&flying?5:.55));
  age(m,dt);
@@ -203,6 +207,25 @@ const boostOf=c=>c.handling?.power??1;
 // degrees, where a rudder starts to stall and turns her less, and a blade
 // that grips harder (owner, 30 Dec).
 const ruddered=c=>sailable(c)&&!TUNABLE.includes(c.id),rudderGrip=c=>ruddered(c)?tuned(c,'steer'):1,lockOf=c=>ruddered(c)?40*D:60*D;
+// Backing, no one gives a boat more than twice her engines: the flat transom
+// pushes a wall of water, and with ten times the power she went 58 knots astern
+// and lay with her deck under water. With way on ahead all of it is there to
+// stop her with. `way` is her speed along the hull, m/s.
+const asternPower=(c,way=0)=>{const f=tuned(c,'power');return f>2?mix(2,f,smooth(3,8,way)):f;};
+// A hull run far faster than she was drawn for rides on a strip of her keel and
+// falls over on one chine: the sports fisher lay at 35 degrees going straight.
+// With more power than her own the helmsman and her trim tabs hold her level,
+// straight ahead; in a hard turn she leans as before, but no further than
+// LEAN. A multihull stands on her hulls and needs none of it. Nothing at x1.
+const LEVEL={share:.35,full:4,damp:.3,lean:35*D};
+function level(s,c,deep){
+ // Her speed through the water, also while she slides or spins.
+ const speed=Math.hypot(s.vx-(s.waterX||0),s.vy-(s.waterY||0));
+ const extra=c.hullOffsets?0:smooth(1,LEVEL.full,tuned(c,'power'))*smooth(10,20,speed)*Math.min(1,deep*8);
+ if(!extra)return 0;
+ const heel=Math.sin(s.heel),straight=1-clamp(Math.abs(s.steerIntent||0),0,1),over=Math.max(0,Math.abs(heel)-Math.sin(LEVEL.lean))*Math.sign(heel);
+ return -LEVEL.share*c.mass*c.gravity*(c.hullBeam||c.beam)*extra*(straight*(heel+LEVEL.damp*s.heelRate)+2*over);
+}
 const steerFactor=(c,way=0)=>{const f=(c.handling?.steer??1)*tuned(c,'steer');return f>1?mix(f,1,smooth(8,20,Math.abs(way))):f;};
 // The angle a full wheel gives the engines at this speed.
 const travel=(c,forward,m)=>Math.min(50*D,curve(c.hand,Math.abs(forward))*steerFactor(c,forward))*(m?.ease??1);
@@ -256,7 +279,7 @@ function forces(s,c,a,wind,P,env,dt){
   // Near the surface, or tilted far out at speed, the propeller draws air.
   e.wet=smooth(-.12,.16,hit.depth)*(1-p.air*smooth(p.airFrom,p.airTo,m.trim/D-34*(hit.depth-.42))*smooth(9,18,u)*smooth(.1,.5,Math.abs(e.order)));
   if(s.ground?.depth<c.length)e.wet*=smooth(.04,.35,hit.depth+root.SailingContact.overBed(s,point));
-  const strength=pullOf(c),rev=revsOf(c),boost=boostOf(c),load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear*rev,u,e.wet,Math.max(1,rev*rev));
+  const engine=e.gear<0?asternPower(c,speed):tuned(c,'power'),strength=(c.handling?.power??1)*engine,rev=Math.cbrt(engine),boost=boostOf(c),load=propeller(p,c.waterDensity,e.gear*e.rpm/60/p.gear*rev,u,e.wet,Math.max(1,rev*rev));
   if(boost!==1){load.thrust*=boost;load.torque*=boost;
    load.wash=load.thrust>0?Math.sqrt(Math.max(0,u)**2+8*load.thrust/(c.waterDensity*PI*p.diameter**2))-Math.max(0,u):0;}
   // What the eye would say: the share of the disc below the surface, tilted as
@@ -485,7 +508,7 @@ function hull(s,c,a,env,dt,hydro){
   const shifted=m.shift?m.shift*c.gravity*(c.crewMass+(c.guestMass||0))*Math.min(.6,.1*c.referenceWaterline)*Math.min(1,deep*4):0;
   // With the wheel amidships a hull with the handling for it soon stops turning.
   const stop=c.handling?.stopGrip?-slowed(c.handling.stopGrip*steerFactor(c,speed)*(1-clamp(Math.abs(s.steerIntent||0),0,1))*(1-Math.abs(m.bow))*smooth(0,.1,deep),c.yawInertia,dt)*s.omega:0;
-  return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll,pitch:pitch+steadyPitch-leaning-shifted,yaw:yaw+stop}};
+  return {lift,drag:-forward,surge:forward,side,rise:s.heaveVelocity||0,power:0,moment:{roll:roll+steadyRoll+level(s,c,deep),pitch:pitch+steadyPitch-leaning-shifted,yaw:yaw+stop}};
 }
 // Whether moving the people fore and aft (keys 1, 2 and 3) is worth offering:
 // only where they weigh at least 30 % of the boat. Below that it hardly trims her.
@@ -495,5 +518,5 @@ const race=s=>s.motor?.wash||0;
 // a little over the other, and at idle each hunts by itself. The thrust is
 // worked out without it, so it never pulls her off her course.
 const counter=(rpm,limit,time,i=0)=>rpm*(1+(i?-.0034:.0034)+(1-smooth(.12,.35,rpm/limit))*(.009*Math.sin(time*(2.1+i*.43)+i)+.006*Math.sin(time*(5.3+i*.7)))+.0012*Math.sin(time*(.31+i*.17)+i*2));
-root.SailingPowerboat={weightShifts,TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,powerOf,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
+root.SailingPowerboat={weightShifts,TUNABLE,tuning,sailable,sailOf,rudderGrip,lockOf,powerOf,asternPower,pullOf,revsOf,boostOf,steerFactor,kick,age,jolt,KICKS,counter,dipped,create,prepare,setTrim:trim,accumulator,hub,travel,blades,lifted,forces,hull,propeller,race,hump,strips,leverFor,tunnelLift};
 });

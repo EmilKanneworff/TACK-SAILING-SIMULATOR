@@ -39,7 +39,8 @@ test('the keys that open more always stand on the short line', async ({ page }) 
   await expect.poll(() => page.evaluate(() => document.querySelector('.key-line').textContent.length)).toBeGreaterThan(0);
   const keys = await page.evaluate(() => [...document.querySelectorAll('.key-line .key-chip kbd')].map(k => k.textContent));
   // Only the boat's extra functions: the basic keys and the menus' keys are not listed.
-  expect(keys).toEqual(['F', 'G', 'H', 'M', 'R']);
+  // 4 and 6 are the hand on the boom, which has no dial.
+  expect(keys).toEqual(['4', '6', 'F', 'G', 'H', 'M', 'R']);
   expect(await page.locator('.key-line button').count()).toBe(0);
 });
 
