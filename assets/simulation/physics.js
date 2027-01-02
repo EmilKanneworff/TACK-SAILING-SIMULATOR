@@ -1506,23 +1506,13 @@ function internalAngularMomentum(points,before,cg,dt,boomMomentum=0){
 function bladeYawDamping(c,cg,parts){
  return parts.reduce((sum,[blade,load])=>sum+.5*c.waterDensity*blade.area*load.wet*load.speed*c.foilLiftSlope*(1-load.stall)*(blade.x-cg.x)**2,0);
 }
-// The water a hull must also get moving when she speeds up or slows down along
-// her own length: Lamb's coefficient for a spheroid of her waterline length and
-// displacement, as a share of her mass. A couple of per cent for a slender hull,
-// and it goes as she lifts out of the water.
-function surgeAddedShare(c,mass,submergedVolume){
- const volume=mass/c.waterDensity,a=c.length/2,b2=3*volume/hullsOf(c).length/(2*Math.PI*a);
- const e=Math.sqrt(Math.max(1e-6,1-b2/(a*a)));
- const alpha=2*(1-e*e)/(e*e*e)*(.5*Math.log((1+e)/(1-e))-e);
- return alpha/(2-alpha)*clamp(submergedVolume/volume,0,1);
-}
 // Translate and rotate about the instantaneous centre of mass. Forces and
 // moments arrive about the hull origin in the same convention as pointMotion.
 // Heel and heading are the same turn for a boat that stands on her bow or stern.
 // Closer to upright than this, the cosine of 75.5 degrees, the split between them
 // grew without limit and her numbers ran away within a second.
 const ON_END=.25;
-function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,balance,motion,surge=0){
+function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,balance,motion){
  // A sailor in the water or climbing the hull pushes on the sea, not on the
  // boat. Their weight still counts, but their movement gives it no speed.
  const own=configFor(s),adrift=own.sailboard||s.crewSwim>.02&&own.crewSlipAngle;
@@ -1535,9 +1525,7 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  const velocity=pointMotion(s,oldOffset,axis);
  const initial={x:velocity.x+oldDrift.f*axis.fx+oldDrift.r*axis.rx,
   y:velocity.y+oldDrift.f*axis.fy+oldDrift.r*axis.ry,z:velocity.z+oldDrift.up};
- // Along her length the force must also move the water she takes with her.
- const ahead={x:axis.fx,y:axis.fy,z:0},drive=addScaled(force,ahead,-dot3(force,ahead)*surge/(1+surge));
- let endVelocity=addScaled(initial,drive,dt/mass),positionVelocity=endVelocity;
+ let endVelocity=addScaled(initial,force,dt/mass),positionVelocity=endVelocity;
  const offset=bodyOffset(s,cg),forward=force.x*axis.fx+force.y*axis.fy,side=force.x*axis.rx+force.y*axis.ry;
  const originMoment=forceMoment(s,cg,forward,side,force.z);
  const inertia={
@@ -1576,7 +1564,7 @@ function integrateMass(s,dt,mass,cg,originInertia,force,moment,waterInertia,bala
  let spin,yawWater=0;
  if(waterInertia?.sway>0){
   const wet=advanceAddedWater(s,dt,mass,offset,waterInertia,frame,axis,inverse,initial,
-    toWorld(frame,oldSpin),toWorld(frame,angular),toWorld(frame,torque),drive,internal);
+    toWorld(frame,oldSpin),toWorld(frame,angular),toWorld(frame,torque),force,internal);
   spin=wet.spin;endVelocity=wet.velocity;positionVelocity=wet.positionVelocity;yawWater=wet.yawWater;
  }else{
   const momentum=addScaled(angular,torque,dt);
@@ -3329,8 +3317,7 @@ function stepOnce(s,controls,inputEnv,dt){
  const settled=s.motor?.rider&&s.motor.notice?crewSegments:beforeCrew;
  integrateMass(s,h,c.mass+aboard,hydro.cg,inertia,force,{roll:rollMoment,pitch:pitchMoment,yaw:yawMoment},waterInertia,balance,
   // Cloth pulls on the boat with its boom's inertia already counted.
-  {points:crewSegments,before:settled,oldBoomRate,boomInertia:net?0:c.boomInertia},
-  surgeAddedShare(c,c.mass+aboard,hydro.submergedVolume));
+  {points:crewSegments,before:settled,oldBoomRate,boomInertia:net?0:c.boomInertia});
  root.SailingContact?.move(s,c,h);
  const floodTarget=smooth(.025,-.065,hydro.coamingClearance);s.cockpitWet+=(floodTarget-s.cockpitWet)*(1-Math.exp(-h/(floodTarget>s.cockpitWet?c.floodFillSeconds:c.floodDrainSeconds)));
  root.SailingRecovery.observe(s,c,hydro);
