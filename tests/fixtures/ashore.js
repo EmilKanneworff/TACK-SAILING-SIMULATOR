@@ -73,7 +73,7 @@ async function walkTo(page, to, near = .9, run = false) {
 // asleep that he can reach: points to walk through, and the boat.
 function findWay(wanted) {
   const town = SailingTown, walk = SAILING_GAME.walker.walk, at = SAILING_GAME.walker.at, STEP = .25;
-  const boats = TackWalk.asleep(TackSleepers, town.port, SailingBoats).filter(b => !wanted || b.id === wanted), key = (i, j) => i + ',' + j;
+  const all = TackWalk.asleep(TackSleepers, town.port, SailingBoats), boats = all.filter(b => !wanted || b.id === wanted), key = (i, j) => i + ',' + j;
   const toGo = (x, y) => Math.min(...boats.map(b => Math.hypot(b.x - x, b.y - y)));
   // A star, its open points in buckets of a metre.
   const from = new Map([[key(0, 0), null]]), high = new Map([[key(0, 0), at.h]]), open = [], push = (i, j, gone) => {
@@ -85,7 +85,8 @@ function findWay(wanted) {
   for (let f = 0, n = 0; f < open.length && n < 3e6;) {
     if (!open[f]?.length) { f++; continue; }
     const [i, j, gone] = open[f].pop(), x = at.x + i * STEP, y = at.y + j * STEP; n++;
-    const boat = boats.find(b => TackWalk.hullGap(b, x, y) < TackWalk.REACH - .5);
+    // Near enough, and nearer than any other: that one the game offers him.
+    const gap = b => TackWalk.hullGap(b, x, y), boat = boats.find(b => gap(b) < TackWalk.REACH - .5 && all.every(o => o === b || gap(o) > gap(b) + 1.2));
     if (boat) {
       const way = [];
       for (let k = key(i, j); k; k = from.get(k)) { const [a, b] = k.split(',').map(Number); way.unshift({ x: at.x + a * STEP, y: at.y + b * STEP }); }
