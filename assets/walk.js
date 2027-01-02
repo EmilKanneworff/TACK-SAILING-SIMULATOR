@@ -295,7 +295,8 @@
     const keep=[scene.person,scene.sailor];scene.buildSailor();
     const person=scene.person,group=scene.sailor;group.name='walker';[scene.person,scene.sailor]=keep;
     if(look){const [who,tint]=look.split(':');global.TackCharacterView.dress(scene,person,who,+tint);}
-    else person.torso.material.color?.set('#e77948');
+    // The detailed Laser vest is a group of its own; it is orange already.
+    else person.torso.material?.color?.set('#e77948');
     scene.scene.add(group);return {person,group,scene,look,built:scene.boatId,pace:0,step:0};
   }
   // `at` is where he stands, `under` the floor below each foot.
