@@ -49,6 +49,12 @@ en holdt tast lægger roret over). Mål med en halv omgang som i `tests/motor-tu
 Enkelt fast skrue: `propulsion.walkAstern` (prop walk i bak; over nul til bagbord, under til styrbord, som i `gear.js`).
 Båd med tanke: `ballast.hold` gør hende træg i svinget, når de er fulde (`powerboat.js`).
 
+## Havneøvelser
+
+Øvelserne er data i `assets/harbour-drills.js` (`DRILLS`: start, mål, stjerner) ved en kajstrækning (`QUAY`).
+En båd er med, når den har udstyret `berth` og enten er motorbåd eller har `engine` (`eligible`): en ny båd
+kommer med af sig selv, og `tests/harbour-drills-game.test.js` prøver alle.
+
 ## Skader og havari
 
 Reglerne står i `assets/simulation/damage.js`, det man ser og hører i `assets/damage-view.js`.
