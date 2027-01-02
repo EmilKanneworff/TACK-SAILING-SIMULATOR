@@ -55,7 +55,9 @@ test('every computer boat has her own lane on the line, all on one tack', () => 
 
 // Four have a lane each in the front row. Eight, on a line laid for nine,
 // wait in two rows; the second sails through the wind shadow of the first.
-for (const [count, limit] of [[4, 15], [8, 30]]) for (const direction of [225, 270]) {
+// Keeping clear in good time (owner's choice B) spreads the four out: the last
+// is over some 5-8 s later than before, at most 17 s.
+for (const [count, limit] of [[4, 20], [8, 30]]) for (const direction of [225, 270]) {
   test(`${count} computer boats in wind from ${direction}°: all over the line within ${limit} s of the gun, none early and none touching`, () => {
     const { fleet, early, crossed } = start({ count, direction, seed: 1, until: limit + 1 });
     assert.equal(early.size, 0, 'over the line early: ' + [...early].join(', '));

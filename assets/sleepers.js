@@ -3,7 +3,9 @@
  * boats, [x, y, bearing, length, kind, boat id], so she is drawn with them,
  * heaves with them and can be run into as they can. She has no physics. Where
  * she lies follows from her measures in boats.js: in a berth she fits, and if
- * no berth takes her, at anchor off the biggest harbour. */
+ * no berth takes her, at anchor off the biggest harbour. A boat that sails a
+ * line by the timetable (simulation/ferry-lines.js) is out on it, and so does
+ * not lie asleep too. */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
  else install(globalThis);
@@ -13,7 +15,8 @@ const chart=g.SeaChart,world=g.SailingWorld,boats=g.SailingBoats;
 if(!chart||!world||!boats)return;
 const PI=Math.PI,hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 const origin=port=>[port.cx||0,port.cy||0];
-const clearOfRoutes=(x,y,by)=>(chart.routes||[]).every(([,,pts])=>pts.every((p,i)=>{
+// The fairways and the Bjørnø ferry's way, which the chart keeps apart.
+const clearOfRoutes=(x,y,by)=>[...(chart.routes||[]).map(r=>r[2]),chart.ferryRoute||[]].every(pts=>pts.every((p,i)=>{
  if(!i)return true;
  const [a,b]=pts[i-1],dx=p[0]-a,dy=p[1]-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
  return Math.hypot(x-a-t*dx,y-b-t*dy)>by;
@@ -69,7 +72,7 @@ function anchor(port,c,seed,room){
  const ferries=world.mooringsOf(port.id).filter(m=>m.carFerry);
  for(let r=radius*.55;r<=radius;r+=9)for(let k=0;k<48;k++){
   const a=(k/48+hash(seed)*1)*2*PI,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
-  if(!afloat(x,y,c.hullDepth+1,half+4)||!world.dockClear(x,y,half+room)||!clearOfRoutes(x,y,c.beam/2+12))continue;
+  if(!afloat(x,y,c.hullDepth+1,half+4)||!world.dockClear(x,y,half+room)||!clearOfRoutes(x,y,Math.max(half,c.beam/2)+12))continue;
   const [ox,oy]=origin(port);
   if(!free(port,x,y,half+5)||ferries.some(m=>Math.hypot(m.x-x,m.y-y)<230+half))continue;
   (port.boats||=[]).push([x-ox,y-oy,35+(hash(seed+3)-.5)*24,...rowFor(c)]);return true;
@@ -81,7 +84,10 @@ function install_(){
  chart.sleeping=true;
  const harbours=chart.ports.map(port=>({port,list:places(port)})).sort((a,b)=>b.list.length-a.list.length);
  if(!harbours.length)return;
- const all=boats.ALL;
+ // Those out on a timetable here are not in harbour as well.
+ const here=id=>chart.ports.some(p=>p.id===id);
+ const timed=new Set((g.TackFerryLines?.LINES||[]).filter(l=>l.legs&&l.stops.every(here)).map(l=>l.boat));
+ const all=boats.ALL.filter(c=>!timed.has(c.id));
  // The biggest harbour has one of every kind.
  const [first,...others]=harbours;
  const rest=all.filter((c,i)=>!berth(first.list,c,i));
@@ -94,6 +100,8 @@ function install_(){
  }
 }
 install_();
+// The walls of the moored boats follow the lists as they now are.
+for(const port of chart.ports||[])if(port.boats)world.remoor?.(port);
 // The sleeping boats of a harbour in world measure, for drawing and boarding.
 function of(port){
  const [ox,oy]=origin(port);
