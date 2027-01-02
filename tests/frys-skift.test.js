@@ -53,5 +53,7 @@ test('the wind map of a new bearing is asked for in slices, also with the game p
  const from=await page.evaluate(()=>SAILING_GAME.state.time);
  await page.evaluate(()=>{const W=SailingWind,prepare=W.prepare;window.asked=[];W.prepare=d=>{asked.push(d);return prepare(d);};SAILING_GAME.env.direction=(SAILING_GAME.env.direction+150)%360;});
  await page.waitForFunction(()=>asked.includes(SAILING_GAME.env.direction),null,{timeout:30000});
+ // The lee of the land for the new sea as well, also made in slices.
+ await page.waitForFunction(()=>{const S=SailingShelter,sea=SailPhysics.waveProfileFor(SAILING_GAME.env);return [sea.angle,sea.windAngle].every(a=>S.prepare(S.waveDirection(a)));},null,{timeout:60000});
  expect(await page.evaluate(()=>SAILING_GAME.state.time),'paused').toBe(from);
 });

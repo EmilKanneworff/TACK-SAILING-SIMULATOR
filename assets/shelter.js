@@ -68,13 +68,15 @@
   return harbourCells;
  }
 
- function build(direction){
-  const centre=coastRays(direction),left=coastRays(direction-9),right=coastRays(direction+9);
+ function* build(direction){
+  const centre=coastRays(direction);yield;
+  const left=coastRays(direction-9);yield;
+  const right=coastRays(direction+9);yield;
   const data=new Uint8Array(N*N*4);
   const short=f=>.012+.988*Math.pow(clamp(f/1250,0,1),.67);
   const formed=f=>Math.pow(clamp(f/1370,0,1),.86);
   const openSwell=Math.exp(-1450/355);
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  for(let j=0;j<N;j++,yield 0)for(let i=0;i<N;i++){
    const x=B.minX+stepX*i,y=B.minY+stepY*j,fetch=centre(x,y);
    const a=left(x,y),b=right(x,y);
    const k=(j*N+i)*4;
@@ -97,13 +99,42 @@
   return {direction,data,size:N,bounds:B};
  }
 
- function field(direction){
-  const key=quantize(direction),old=cache.get(key);
-  const value=old||build(key);
-  if(old)cache.delete(key);
+ function store(key,value){
+  cache.delete(key);
   cache.set(key,value);
   if(cache.size>12)cache.delete(cache.keys().next().value);
   return value;
+ }
+
+ const pending=new Map();
+ function field(direction){
+  const key=quantize(direction),old=cache.get(key);
+  if(old)return store(key,old);
+  const job=pending.get(key)||build(key);
+  pending.delete(key);
+  let next;
+  do next=job.next();while(!next.done);
+  return store(key,next.value);
+ }
+
+ // A few rows at a time, so that a new sea does not make its map in one picture.
+ // True when it is there.
+ function prepare(direction){
+  const key=quantize(direction);
+  if(cache.has(key))return true;
+  if(pending.has(key))return false;
+  const job=build(key);
+  pending.set(key,job);
+  const work=()=>{
+   if(pending.get(key)!==job)return;
+   const until=performance.now()+2.5;
+   let next;
+   do next=job.next();while(!next.done&&performance.now()<until);
+   if(!next.done){setTimeout(work,0);return;}
+   pending.delete(key);store(key,next.value);
+  };
+  setTimeout(work,0);
+  return false;
  }
 
  function combinedField(swell,wind){
@@ -212,6 +243,6 @@
       return share.y>0.?2:share.x>0.?1:0;
     }
  `;
- g.SailingShelter={quays,nearQuay,MOST,facing,echoes,echoShader,THROWN,field,combinedField,sample,sampleGradient,waveDirection,shader,bounds:B,size:N,fetchLimit:LIMIT,
+ g.SailingShelter={quays,nearQuay,MOST,facing,echoes,echoShader,THROWN,field,prepare,combinedField,sample,sampleGradient,waveDirection,shader,bounds:B,size:N,fetchLimit:LIMIT,
    contains:(x,y)=>x>=B.minX&&x<=B.maxX&&y>=B.minY&&y<=B.maxY};
 });

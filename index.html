@@ -8830,7 +8830,11 @@ function frame(now){
     // The wind map of the bearing asked for is made in slices once it has stood still,
     // so that a fresh start soon after a change does not make it in one picture.
     if(env.direction!==askedWind.direction)askedWind={direction:env.direction,at:now,ready:false};
-    else if(!askedWind.ready&&now-askedWind.at>800&&env.shelter!==false)askedWind.ready=globalThis.SailingWind.prepare(env.direction);
+    else if(!askedWind.ready&&now-askedWind.at>800&&env.shelter!==false&&globalThis.SailingWind.prepare(env.direction)){
+      // Then what the land shelters her from in the new sea, a few rows at a time.
+      const sea=P.waveProfileFor(env),lee=globalThis.SailingShelter;
+      askedWind.ready=[sea.angle,sea.windAngle].map(a=>lee.prepare(lee.waveDirection(a))).every(Boolean);
+    }
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
     world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);
     // The old level is drawn until the next one's programs are built.
