@@ -3,7 +3,9 @@
  * boats, [x, y, bearing, length, kind, boat id], so she is drawn with them,
  * heaves with them and can be run into as they can. She has no physics. Where
  * she lies follows from her measures in boats.js: in a berth she fits, and if
- * no berth takes her, at anchor off the biggest harbour. */
+ * no berth takes her, at anchor off the biggest harbour. A boat that sails a
+ * line by the timetable (simulation/ferry-lines.js) is out on it, and so does
+ * not lie asleep too. */
 (function(install){
  if(typeof module!=='undefined'&&module.exports)module.exports=install;
  else install(globalThis);
@@ -81,7 +83,10 @@ function install_(){
  chart.sleeping=true;
  const harbours=chart.ports.map(port=>({port,list:places(port)})).sort((a,b)=>b.list.length-a.list.length);
  if(!harbours.length)return;
- const all=boats.ALL;
+ // Those out on a timetable here are not in harbour as well.
+ const here=id=>chart.ports.some(p=>p.id===id);
+ const timed=new Set((g.TackFerryLines?.LINES||[]).filter(l=>l.legs&&l.stops.every(here)).map(l=>l.boat));
+ const all=boats.ALL.filter(c=>!timed.has(c.id));
  // The biggest harbour has one of every kind.
  const [first,...others]=harbours;
  const rest=all.filter((c,i)=>!berth(first.list,c,i));
