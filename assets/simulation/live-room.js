@@ -54,7 +54,8 @@ class RoomSimulation {
     return [...players.values()].map(p => Boats.get(p.boat)).reduce((a,b) => b.length > a.length ? b : a, Boats.get('laser'));
   }
 
-  spawn(player, initial) {
+  // `lies` keeps her where she is given, as a boat taken over at her berth.
+  spawn(player, initial, lies=false) {
     const previous = this.boats.get(player.id);
     const field = { ...this.env, boatId: player.boat, difficulty: player.control?.difficulty ?? 'hard' };
     const spawn = initial || previous || Sim.map.spawn;
@@ -64,10 +65,20 @@ class RoomSimulation {
     };
     initialState.crewSide=P.windwardCrewSide(P.windForState(initialState,field))||-1;
     const state = Sim.createBoat(player.boat, initialState, field);
-    Sim.placeAtSafeSpawn(state);
+    if (!lies) Sim.placeAtSafeSpawn(state);
     Sim.alignSpawn(state, this.world, true);
     P.refresh(state,field);
     this.boats.set(player.id,state);
+  }
+
+  // A player has stepped into a boat asleep in a harbour (walk.js): she is his,
+  // made fast where she lay, and the one he came in lies asleep in her place.
+  // `harbour` is every take of the room so far, his the last.
+  take(player, harbour) {
+    const take=harbour.at(-1);
+    globalThis.TackSleepers?.follow(harbour);
+    this.spawn(player,{ x:take.x,y:take.y,theta:take.theta },true);
+    globalThis.SailingGear?.holdFast?.(this.boats.get(player.id));
   }
 
   freeSpawn(slot) {
