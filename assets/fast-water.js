@@ -101,7 +101,7 @@
         for(const side of [0,1,-1]){
           const height=side?Math.max(0,side>0?p.port:p.star):Math.max(0,p.centre);
           // The normal (nx,ny) of the track going aft points to port.
-          for(let n=Math.round(many*(side?420:300)*(side&&height>1.5*Math.max(0,side>0?p.star:p.port)?3:1)*height*height*fast*elapsed*Math.min(3,len)/2+random()*.5);n>0;n--){
+          for(let n=Math.round(many*(side?640:440)*(side&&height>1.5*Math.max(0,side>0?p.star:p.port)?3:1)*height*height*fast*elapsed*Math.min(3,len)/2+random()*.5);n>0;n--){
             const u=random(),off=side*mix(p.off,q.off,u),out=side?side*(.6+2*random()):(random()-.5)*1.6,
               x=mix(p.x,q.x,u)+nx*(off+(random()-.5)*p.wide),y=mix(p.y,q.y,u)+ny*(off+(random()-.5)*p.wide),born=scene.spray.length;
             scene.shedDrops(s,{x,y,h:scene.P.waveHeightAt(x,y,s.time,env)+height*(.7+.5*random()),

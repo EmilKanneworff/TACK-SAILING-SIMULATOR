@@ -238,17 +238,28 @@ vec3 ridgeShape(int n,vec2 p){
   float yy=y-.14*wide*sin(arc*.83)-.07*wide*sin(arc*2.17+1.3),s=yy<0.?-1.:1.;
   float port=mix(c.z,e.z,part),star=mix(c.w,e.w,part),side=s>0.?port:star,other=s>0.?star:port;
   float broad=1.+1.6*clamp(side/max(other,.02)-1.,0.,1.);
-  float u=abs(yy)-off-.34*sin(arc*1.07+s*2.)-.16*sin(arc*2.9+s),wi=wide,span=u<0.?wi:2.*wide*broad,v=u/span;
+  // A wall is a breaking lip: steep inside, a narrow top and a skirt outside.
+  float u=abs(yy)-off-.34*sin(arc*1.07+s*2.)-.16*sin(arc*2.9+s),span=u<0.?.8*wide:2.*wide*broad,v=u/span,sharp=.3*wide,w=u/sharp;
   float middle=1.+.22*sin(arc*1.71+.4)+.16*sin(arc*3.1+1.9);
-  float lump=1.+.28*sin(arc*1.31+.6+1.9*s)+.2*sin(arc*2.73+2.1-s),bell=exp(-v*v);
-  float root=wide*(1.8-.8*smoothstep(1.,5.,off/wide));
-  float hump=centre*exp(-yy*yy/(root*root)*1.3)*(centre>0.?middle:1.),wall=side*lump*bell;
-  float dip=(u+1.8*wi)/wi,trough=-.22*side*exp(-dip*dip);
-  float across=-2.6*yy/(root*root)*hump+s*(-2.*v/span*wall-2.*dip/wi*trough);
+  float lump=1.+.28*sin(arc*1.31+.6+1.9*s)+.2*sin(arc*2.73+2.1-s),bell=exp(-v*v),lip=exp(-w*w);
+  float root=wide*(2.5-1.4*smoothstep(1.,6.,off/wide));
+  float hump=centre*exp(-yy*yy/(root*root)*1.3)*(centre>0.?middle:1.),wall=side*lump*(.76*bell+.24*lip);
+  float dip=(u+1.5*wide)/(.8*wide),trough=-.2*side*exp(-dip*dip);
+  // Near her the top is torn into heaps a metre or so long. Far off the sea's
+  // grid is too coarse to hold them.
+  float torn=.24*(1.-smoothstep(2.5,7.,off/wide)),one=arc*4.7+yy*3.3,two=arc*3.1-yy*4.6;
+  float chop=1.+torn*sin(one)*sin(two),up=max(hump,0.)+wall;
+  float across=-2.6*yy/(root*root)*hump*chop+s*chop*side*lump*(-1.52*v/span*bell-.48*w/sharp*lip)-s*2.*dip/(.8*wide)*trough
+    +up*torn*(3.3*cos(one)*sin(two)-4.6*sin(one)*cos(two));
+  // In a turn the broad outer side folds into rows that follow the track.
+  if(u>0.&&broad>1.){
+    float row=.2*side*clamp((broad-1.)/1.6,0.,1.),k=2.2/wide,flat_=exp(-.5*v*v);
+    trough+=row*sin(k*u)*flat_;across+=s*row*flat_*(k*cos(k*u)-sin(k*u)*v/span);
+  }
   // Only the middle is shaded along the track. Round a bend the slope along the
   // walls does not turn with the water, and would draw a line at every joint.
-  float along=((b.z-a.z)/len)*exp(-yy*yy/(root*root)*1.3);
-  return vec3((hump+wall+trough)*past,(normal*across+tangent*along)*past);
+  float along=((b.z-a.z)/len)*exp(-yy*yy/(root*root)*1.3)-up*torn*(4.7*cos(one)*sin(two)+3.1*sin(one)*cos(two));
+  return vec3((hump+wall+trough+up*(chop-1.))*past,(normal*across+tangent*along)*past);
 }
 vec4 contactWave(vec2 p){
   vec4 wave=heldNear(packetWave(p)+fieldWave(p),p);
@@ -415,10 +426,10 @@ function ridgeOf(fx){
     // The hollow, the hump where the sides meet, and a low tail after it. Flat
     // out the middle lies low and the walls are what is seen.
     const middle=1-.4*smooth(1.4,3.4,fast);
-    const hump=.85*u*u*Math.exp(2*(1-u)),tail=.3*smooth(.6,2,u)/(1+(d/(9*beam))**1.2);
+    const hump=.65*u*u*Math.exp(2*(1-u)),tail=.3*smooth(.6,2,u)/(1+(d/(9*beam))**1.2);
     const centre=wave*(middle*Math.max(hump,tail)-.45*Math.exp(-4*u*u));
     const crest=1.4*beam,fall=Math.max(1/(1+(Math.max(0,d-crest)/(9*beam))**1.3),.3/(1+d/(50*beam)));
-    const wall=.95*wave*smooth(0,crest,d)*fall;
+    const wall=.8*wave*smooth(0,crest,d)*fall;
     // How hard she was turning there, in g, over nought to starboard: the wall
     // on the other side, the outer one, grows and the inner one sinks.
     const turn=(a.forwardX*b.forwardY-a.forwardY*b.forwardX)/Math.max(.05,a.t-b.t);
@@ -445,7 +456,7 @@ function ridgeOf(fx){
     let reach=0,sag=0;
     for(const p of run){
       // Only the outer side of a turn throws its white far out.
-      const turned=limit(Math.max(p.port,p.star)/Math.max(.02,Math.min(p.port,p.star))-1),far=p.off+(4+5*turned)*p.wide+1;
+      const turned=limit(Math.max(p.port,p.star)/Math.max(.02,Math.min(p.port,p.star))-1),far=p.off+(4.5+5*turned)*p.wide+1;
       box[0]=Math.min(box[0],p.x-far);box[1]=Math.min(box[1],-p.y-far);box[2]=Math.max(box[2],p.x+far);box[3]=Math.max(box[3],-p.y+far);
       reach=Math.max(reach,far);if(len>.01)sag=Math.max(sag,Math.abs((p.x-head.x)*cy-(p.y-head.y)*cx)/len);
     }
@@ -474,11 +485,14 @@ function ridgeShape({points,boxes},x,z){
   else if(part<=0||part>=1)y=(y<0?-1:1)*Math.hypot(rx,rz);
   const yy=y-.14*wide*Math.sin(arc*.83)-.07*wide*Math.sin(arc*2.17+1.3),s=yy<0?-1:1;
   const side=of(s>0?'port':'star'),other=of(s>0?'star':'port'),broad=1+1.6*limit(side/Math.max(other,.02)-1);
-  const u=Math.abs(yy)-off-.34*Math.sin(arc*1.07+s*2)-.16*Math.sin(arc*2.9+s),v=u/(u<0?wide:2*wide*broad);
+  const u=Math.abs(yy)-off-.34*Math.sin(arc*1.07+s*2)-.16*Math.sin(arc*2.9+s),v=u/(u<0?.8*wide:2*wide*broad),w=u/(.3*wide);
   const middle=1+.22*Math.sin(arc*1.71+.4)+.16*Math.sin(arc*3.1+1.9);
-  const lump=1+.28*Math.sin(arc*1.31+.6+1.9*s)+.2*Math.sin(arc*2.73+2.1-s),dip=(u+1.8*wide)/wide;
-  const root=wide*(1.8-.8*limit((off/wide-1)/4)**2*(3-2*limit((off/wide-1)/4)));
-  return (centre*Math.exp(-yy*yy/(root*root)*1.3)*(centre>0?middle:1)+side*lump*Math.exp(-v*v)-.22*side*Math.exp(-dip*dip))*past;
+  const lump=1+.28*Math.sin(arc*1.31+.6+1.9*s)+.2*Math.sin(arc*2.73+2.1-s),dip=(u+1.5*wide)/(.8*wide);
+  const root=wide*(2.5-1.4*smooth(1,6,off/wide));
+  const hump=centre*Math.exp(-yy*yy/(root*root)*1.3)*(centre>0?middle:1),wall=side*lump*(.76*Math.exp(-v*v)+.24*Math.exp(-w*w));
+  const torn=.24*(1-smooth(2.5,7,off/wide)),chop=torn*Math.sin(arc*4.7+yy*3.3)*Math.sin(arc*3.1-yy*4.6);
+  const row=u>0&&broad>1?.2*side*limit((broad-1)/1.6)*Math.sin(2.2*u/wide)*Math.exp(-.5*v*v):0;
+  return (hump+wall+row-.2*side*Math.exp(-dip*dip)+(Math.max(hump,0)+wall)*chop)*past;
 }
 
 // The boats that pull a surf wave now (simulation/wakes.js).
@@ -502,8 +516,12 @@ ${ridgeTrack}
 // after: fresh white on the crests and the hump, old lace between and outside
 // them, the smooth lane, and the clean face inside each wall.
 uniform vec4 ridgeFoam[${RIDGES*RIDGE_POINTS}];uniform float ridgeFine;
+// Where along the water and how far out the ridge was last found, for the
+// grain of its foam, which lies in threads along the way she went.
+vec2 ridgeRun;
+// x: solid white, y: thin lace, z: the smooth lane, w: dark, clear water.
 vec4 ridgeLook(vec2 p){
-  vec4 look=vec4(0.);
+  vec4 look=vec4(0.);ridgeRun=vec2(0.);float most=0.;
   for(int n=0;n<${RIDGES};n++){
     if(n>=ridgeCount)break;
     int near;float part,y,past;vec2 way;
@@ -516,30 +534,33 @@ vec4 ridgeLook(vec2 p){
     if(laid.x+laid.y+laid.z<.01)continue;
     float port=mix(ridgeSide[near].z,ridgeSide[near+1].z,part),star=mix(ridgeSide[near].w,ridgeSide[near+1].w,part),
       side=s>0.?port:star,turned=clamp(side/max(s>0.?star:port,.02)-1.,0.,1.);
-    float u=abs(yy)-off-.34*sin(arc*1.07+s*2.)-.16*sin(arc*2.9+s),v=u/(u<0.?wide:2.*wide*(1.+1.6*turned));
-    float tear=.78+.22*sin(arc*3.7+yy*2.3)*sin(arc*1.9-yy*3.1);
-    float high=smoothstep(.04,.4,side),crest=high*smoothstep(-.85,-.2,v)*(1.-smoothstep(.8,2.2,v));
+    float u=abs(yy)-off-.34*sin(arc*1.07+s*2.)-.16*sin(arc*2.9+s),v=u/(u<0.?.8*wide:2.*wide*(1.+1.6*turned));
+    float tear=.8+.2*sin(arc*3.7+yy*2.3)*sin(arc*1.9-yy*3.1);
+    float high=smoothstep(.04,.4,side),crest=high*smoothstep(-.95,-.2,v)*(1.-smoothstep(.2,1.1,v));
     // The white in the middle thins once the walls are far out: they are what is seen.
-    float root=wide*(1.8-.8*smoothstep(1.,5.,off/wide)),middle=exp(-yy*yy/(root*root*1.2))*(1.-.55*smoothstep(3.5,10.,off/wide));
-    float lace=(1.-smoothstep(1.6,3.4,v))*smoothstep(-.8,.2,v);
-    float lane=1.-smoothstep(off*.7,off+1.5*wide,abs(yy));
-    look.x=max(look.x,.88*laid.x*tear*max(crest,.85*middle));
-    look.y=max(look.y,laid.y*tear*max(.75*middle,.8*lace));
+    float root=wide*(2.5-1.4*smoothstep(1.,6.,off/wide)),middle=exp(-yy*yy/(root*root*.9))*(1.-.25*smoothstep(3.5,10.,off/wide));
+    float skirt=(1.-smoothstep(1.4,4.2,v))*smoothstep(0.,.6,v);
+    float white=laid.x*tear*max(.9*crest,.78*middle);
+    if(white+laid.y*high>most){most=white+laid.y*high;ridgeRun=vec2(arc,yy+turned*(.7*sin(arc*1.3+yy*.9)+.4*sin(arc*2.9-yy*2.1)));}
+    look.x=max(look.x,white);
+    look.y=max(look.y,laid.y*tear*max(.55*middle,.6*high*skirt));
     // The fine detail is left out on the lowest level; the field is the same.
     if(ridgeFine>.5){
-      // Between the walls the water is streaked with foam, with a thinner line a
-      // good half of the way out; past the crest it ends in ragged fingers.
-      float inside=1.-smoothstep(off*.75,off,abs(yy)),streak=.5+.5*sin(yy*2.1+1.7*sin(arc*.31))*sin(yy*.9-arc*.57);
-      float line=exp(-pow((abs(yy)-.55*off)/(.5*wide),2.));
+      // Between the walls a few thin threads of foam, and past the crest ragged fingers.
+      float inside=1.-smoothstep(off*.75,off,abs(yy));
+      float line=exp(-pow((abs(yy)-.55*off)/(.3*wide),2.));
       float finger=max(0.,sin(arc*.93+2.*s)*sin(arc*2.3+yy*1.4));
-      look.y=max(look.y,laid.y*high*max(.5*inside*streak,finger*smoothstep(0.,1.,v)*(1.-smoothstep(2.,4.2,v))));
-      look.x=max(look.x,.4*laid.x*tear*high*line*inside);
+      look.y=max(look.y,laid.y*high*max(.22*inside+.3*line*inside,finger*smoothstep(0.,1.,v)*(1.-smoothstep(2.,4.2,v))));
       // In a turn the outer side is one broad sheet of white, out over its wall.
       look.x=max(look.x,min(.8,laid.x)*tear*turned*high*(1.-smoothstep(.5,1.6,v)));
       look.y=max(look.y,laid.y*tear*turned*high*(1.-smoothstep(1.2,2.4,v)));
     }
-    look.z=max(look.z,laid.z*lane);
-    look.w=max(look.w,past*smoothstep(.15,.75,side)*smoothstep(-2.,-1.2,v)*(1.-smoothstep(-.6,-.15,v)));
+    // Out over the outer side of a turn the white lies in rows with darker water between.
+    if(u>0.&&turned>0.){float row=1.-.38*turned*smoothstep(.1,-.9,sin(2.2*u/wide+.9*sin(arc*.23)+.5*sin(arc*1.7+yy)));look.x*=row;look.y*=row;}
+    look.z=max(look.z,laid.z*(1.-smoothstep(off*.7,off+1.5*wide,abs(yy))));
+    // The face inside each wall and the water on to the middle stand dark.
+    float gap=smoothstep(.55*root,1.5*root,abs(yy))*(1.-smoothstep(-1.4,-.5,v));
+    look.w=max(look.w,past*smoothstep(.15,.6,side)*max(gap,smoothstep(-2.4,-1.4,v)*(1.-smoothstep(-.8,-.2,v))));
   }
   return look;
 }

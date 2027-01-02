@@ -2467,10 +2467,11 @@ class SailingScene {
         // afterwards a smooth streak where the wind finds no ripples to hold.
         vec4 laid=foamLaid(vWorld.xz,distanceToEye);laid.xyz*=foamShown;
         // A surf wave: a glassy face, and its lip laid down as fresh foam.
-        vec4 surf=surfLook(vWorld.xz),astern=ridgeLook(vWorld.xz);surf.x=max(surf.x,.45*astern.w);surf.w=max(surf.w,.35*astern.w);
+        vec4 surf=surfLook(vWorld.xz),astern=ridgeLook(vWorld.xz);
         small*=1.-.75*surf.x;laid.xyz*=1.-max(surf.x,surf.z);laid.xy=max(laid.xy,vec2(.55,.45)*surf.y*foamShown);
         // The white and the smooth lane that a motor boat leaves far astern.
-        laid=max(laid,vec4(astern.x,astern.y,.6*astern.x,.85*astern.z)*foamShown);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
+        // Its white is painted by itself further down; here it stirs the water.
+        laid.xyz*=1.-.9*astern.w;laid=max(laid,vec4(0.,0.,.45*astern.x,.85*astern.z)*foamShown);vec2 onFoam=vWorld.xz-foamDrift;float stirred=laid.z;
         // \`breaking\` counts standard deviations above the breaking level.
         float breaking=-9.,capBack=0.;vec2 onWind=vec2(dot(vWorld.xz,detailAxis),dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)));
         float capsHere=capShare(air.z)*foamShown;
@@ -2837,6 +2838,27 @@ class SailingScene {
           // The tumbling water is a heap of lumps with blue shade between them.
           froth*=mix(vec3(1.),mix(vec3(.50,.60,.66),vec3(1.02),smoothstep(-1.5,1.3,.8*grain.x+.7*speck.x+.5*over)),wild*(1.-.6*blurred));
           color=mix(color,froth,max(cover*thick,veil));
+        }
+        // Behind a motor boat: dark, clear water inside the walls, and on the
+        // crests and the middle a dense, grainy white that ends raggedly.
+        if(astern.w>.01)color=mix(color,color*vec3(.30,.45,.60)+vec3(0.,.002,.008),astern.w*foamShown);
+        if(max(astern.x,astern.y)>.015){
+          // Threads drawn out along her way (the run wraps after 200 tiles), and
+          // bubbles that lie where the water is.
+          float blurred=smoothstep(30.,140.,distanceToEye);
+          vec4 fine=tornWater(vWorld.xz,.9,0.);
+          vec4 drawn=tornWater(vec2(ridgeRun.y,ridgeRun.x*.6366197724)+.22*fine.zw,2.,0.);
+          vec4 grain=waterDetail>.9&&distanceToEye<35.?tornWater(vWorld.zx+.04*fine.zw,.34,0.):vec4(0.);
+          float field=(.50*drawn.x+.30*drawn.y+.78*fine.x+.35*grain.x)/1.03;
+          float soft=.3+.9*blurred,white=clamp(astern.x,0.,.93);
+          float core=smoothstep(-soft,soft,field-foamLevel(white))*smoothstep(.02,.16,white);
+          float threads=1.-smoothstep(.12,.55+.7*blurred,abs(.8*fine.y+.55*grain.y+.3*drawn.x));
+          float lace=threads*smoothstep(-.9,.9,drawn.x+2.2*astern.y-1.)*smoothstep(.02,.25,astern.y);
+          float lit=max(0.,dot(normalize(vec3(-slope.x-.22*grain.z-.12*fine.z,1.,-slope.y-.22*grain.w-.12*fine.w)),sunDir))*pastBoat;
+          vec3 froth=vec3(.86,.90,.92)*(.40+.20*light+.42*sunStrength*lit)*mix(vec3(.66,.76,.84),vec3(1.06),smoothstep(-1.4,1.,fine.y+.8*grain.x+.5*drawn.x));
+          // Aerated water under the white shines pale green.
+          color=mix(color,vec3(.17,.34,.34)*(.35+.65*sunStrength)*light,.5*smoothstep(.15,.9,astern.x)*foamShown);
+          color=mix(color,froth,max(core*(.80+.2*smoothstep(.2,.8,white)),.75*lace)*foamShown);
         }
         // From a fresh breeze the foam gathers in thin lines along the wind.
         if(foamShown<.5){}else if(foamReady>.5&&waterDetail>.6){
