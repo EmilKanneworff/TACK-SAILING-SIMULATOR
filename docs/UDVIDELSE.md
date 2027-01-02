@@ -129,6 +129,7 @@ Tjek til sidst: find alle steder forælderen står: `grep -rnw <forælder> asset
 - Faserne (`klar`, `drejer`, `slip`, `hal`, `saet`) læses ét sted, `assets/simulation/tack-phase.js`, ud fra ror, kurs og vind. Den styrer intet. Besætning, tekst, lyd og dug spørger den.
 - Spil er bådens data: `winchX` (agterste først) og `jibWinch` (det spil, forsejlsskødet, håndtaget og manden deler). Brug `SailingBoats.jibWinch(model,side)`.
 - Det slappe skøde i en vending gælder tegnet dug (`drawnCloth`) med `winchX`. Dug, der skubber båden (`cloth`), må ikke røres for udseendets skyld.
+- Blafren, boblen ved forliget, vindpust og smækket, når sejlet fyldes, lægges på billedet af tegnet dug i `SailView.stir` (`sail-view.js`) ud fra `sail.main/jib` `luff` og `alpha`, skødets træk og vinden. En ny båd med `drawnCloth` får det af sig selv og har ingen tal til det. Net, der skubber båden (`cloth`), får det ikke. Test: `tests/sail-stir.test.js`.
 - Synligt tov på spil: bådens data `sheetGear` (`length` = skødets længde i m, `fall` = vejen fra spillet over karmen til dørken som `[ud fra midten, højde]`, `jib`/`main` = `[bund, plet]`). `SheetGear` i `sail-view.js` tegner omgange, fald og ende ud fra bådens egne liner; tromlens højde står på spillet (`scene.winches[i].drum = {y, top}`). Skjult på Lav og langt væk, hvor de glatte liner tegnes. Båden må have `scene.jibSheets`, `scene.mainSheet` og et hul i cockpittet (`cockpit.floorY`).
 
 ## Lektioner

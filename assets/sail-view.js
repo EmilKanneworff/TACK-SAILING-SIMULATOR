@@ -10,6 +10,8 @@ const K=global.SailingCloth,{ROWS,COLS,WIDE,HEAD,NODES,CLEW}=K;
 // after a hundred turns, so that the numbers stay small.
 const FOLD=8.5,FAR=200*Math.PI/FOLD;
 const DEG=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// 0 below a, 1 above b, and the other way round when a is the larger.
+const soft=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 // A smooth curve through n+1 evenly spaced points: which four to mix, and how
 // much of each. Past the ends the curve goes straight on.
 function mix(n,t){
@@ -55,6 +57,8 @@ class SailView{
   this.lean=this.aft=this.out=this.boom=this.rise=0;
   // Slackness, strength and how far the narrow folds have run. See foldsOf().
   this.slack=this.beat=this.run=0;this.steep=new Float32Array(WIDE);
+  // What the wind does with a cloth that is only for the eye. See stir().
+  this.flog=this.bubble=this.surge=this.pop=this.popRate=this.waves=this.air=this.stirred=0;
  }
  // Take over the net at a moment between its last two steps. A boat without
  // a net of its own, such as a friend's, gets one that follows what is known.
@@ -62,7 +66,63 @@ class SailView{
   const seen=K.seen(s)||this.follow(s,env,dt,still);this.take(seen.net,seen.net.part??seen.part);
   if(this.front)this.front.take(seen.net.jib,seen.net.jib.part??seen.part);
   if(this.scene.model.drawnRig){this.raise();this.front?.raise();}
-  if(this.scene.model.drawnCloth){this.lay(s,env);this.front?.lay(s,env);}
+  if(this.scene.model.drawnCloth){
+   this.stir(s,s.sail?.main,dt);this.front?.stir(s,s.sail?.jib,dt);
+   this.lay(s,env);this.front?.lay(s,env);
+  }
+ }
+ // The nets that are only for the eye are coarse, are stepped 15 times a second and are
+ // held full (sail-cloth.js: fill and lies), so they barely flog, bubble or answer a gust.
+ // That is put on here, on the picture alone, from what the boat's state tells of:
+ //  flog    how much of the sail shakes: its luff, or a jib whose sheet is slack. Waves
+ //          run aft from the luff and grow towards the free edge, faster in more wind.
+ //  bubble  a sail that is just too far out, or too close, lifts along its luff first.
+ //  surge   a gust: the head falls off to leeward and the leech shakes until she is used
+ //          to it. In a fresh wind the leech trembles a little all the time.
+ //  pop     a sail that fills after shaking snaps full and swings once or twice.
+ // Nothing goes back to the net or to the boat.
+ stir(s,sail,dt){
+  const {cut,net,x,y,z}=this,aws=s.wind?.aws||0,awa=s.wind?.awa??0,h=Math.min(.1,Math.max(0,dt||0));
+  // A sail that is rolled away or lies down on the mast has nothing to shake.
+  if(!net||net.away||!sail||s.capsized||s.recovering||net.furl<.35){this.flog=this.bubble=this.surge=this.pop=this.popRate=this.stirred=0;return;}
+  const jib=!cut.boom,luff=clamp(sail.luff??0,0,1),alpha=Math.abs(sail.alpha??1),drawing=Math.abs(awa)>.3?1:0;
+  const slackSheet=jib&&net.sheet!==undefined&&net.sheet<.5&&aws>1&&Math.abs(awa)<2.2?.8:0;
+  const flog=Math.max(soft(.5,.97,luff),slackSheet);
+  const bubble=Math.max(soft(.04,.3,luff)*(1-soft(.75,.97,luff)),drawing*soft(.17,.08,alpha)*(1-flog));
+  if(!this.stirred){this.stirred=1;this.flog=flog;this.bubble=bubble;this.air=aws;}
+  const was=this.flog,near=tau=>1-Math.exp(-h/tau);
+  // The shaking starts at once and dies as the sail takes the wind.
+  this.flog+=(flog-this.flog)*near(flog>this.flog?.12:.55);
+  this.bubble+=(bubble-this.bubble)*near(.25);
+  this.air+=(aws-this.air)*near(2.5);
+  const surge=clamp((aws-this.air)/(this.air+1.5)*3.5,0,1);
+  this.surge+=(surge-this.surge)*near(surge>this.surge?.25:1.2);
+  // Filling: a damped swing, set off by the shaking that went away.
+  this.popRate+=Math.max(0,was-this.flog)*9*soft(1.5,7,aws);
+  for(let left=h;left>1e-6;left-=1/120){const d=Math.min(1/120,left);this.popRate-=(144*this.pop+7*this.popRate)*d;this.pop+=this.popRate*d;}
+  // Waves run with the wind: about .35 of its speed in hertz for a sail of this kind.
+  this.waves=(this.waves+h*(.5+.3*aws))%1000;
+  const shake=this.flog*soft(.8,9,aws),lift=this.bubble*soft(1.2,7,aws),leech=.006*soft(7,12,aws)+.03*this.surge,open=.09*this.surge,pop=clamp(this.pop,-1,1);
+  if(shake<.002&&lift<.002&&leech<.001&&open<.001&&Math.abs(pop)<.002)return;
+  const t=this.waves*2*Math.PI,heights=cut.heights,size=jib?.8:.95;
+  for(let j=0;j<ROWS;j++){
+   const a=j*WIDE,dx=x[a+COLS]-x[a],dz=z[a+COLS]-z[a],chord=Math.hypot(dx,dz);
+   if(chord<.05)continue;
+   // Square to the chord of the row, to windward.
+   let nx=-dz/chord,nz=dx/chord;if((nz<0?-1:1)!==(awa<0?-1:1)){nx=-nx;nz=-nz;}
+   const v=heights[j],high=Math.sin(Math.PI*clamp(v,0,1)),
+    // A jib is free along its foot; the foot of a mainsail is held by its boom.
+    free=jib?(.55+.45*high)*(1-v*v*v):soft(0,.3,v)*(1-.6*v*v),gust=1+.35*Math.sin(.31*t+5*v)*Math.sin(.17*t+1.3);
+   for(let i=1;i<WIDE;i++){
+    const n=a+i,u=i/COLS;
+    let move=shake*size*.21*Math.pow(u,jib?.7:1.15)*free*gust*(.72*Math.sin(2*Math.PI*1.25*u-t+4.2*v)+.38*Math.sin(2*Math.PI*2.1*u-1.43*t+2.1-6.5*v));
+    if(u<.5)move+=lift*.045*Math.sin(2*Math.PI*u)*high*(.75+.25*Math.sin(1.9*t+7*v-9*u));
+    if(u>.7){const edge=(u-.7)/.3;move+=leech*edge*edge*free*Math.sin(2.6*t+23*v+3*u);}
+    // A gust twists the head off, and filling bellies the sail, both to leeward.
+    move-=open*u*u*v+pop*.06*Math.sin(Math.PI*u)*high;
+    const far=move*Math.min(chord,4.2);x[n]+=far*nx;z[n]+=far*nz;
+   }
+  }
  }
  // A rig that is drawn taller than the physics has it: every row is moved up in
  // proportion, and narrowed a little towards the head.
@@ -234,8 +294,9 @@ class SailView{
   const cloth=mesh.material.userData.cloth;
   // A net that is only for the eye is coarse in its folds: drawn in full, the cruiser's
   // laminate looked like crumpled paper in a fresh breeze.
-  const fine=this.scene.model.drawnCloth?.2:1;
-  if(cloth){cloth.state.value.set(this.slack*fine,this.beat,this.run*FOLD,load);for(let i=0;i<this.steep.length;i++)cloth.folds.value[i]=this.steep[i]*fine;}
+  // One that shakes does look crumpled, so its folds then come out in full.
+  const drawn=this.scene.model.drawnCloth,shake=drawn?this.flog*soft(1.5,8,s.wind?.aws||0):0,fine=drawn?.2+.8*shake:1;
+  if(cloth){cloth.state.value.set(Math.max(this.slack*fine,.7*shake),Math.max(this.beat,shake),this.run*FOLD,load);for(let i=0;i<this.steep.length;i++)cloth.folds.value[i]=Math.max(this.steep[i]*fine,.16*shake*i/COLS);}
  }
  // The boom swings and lifts with the clew.
  swing(pivot){pivot.rotation.set(0,this.boom,-Math.asin(clamp(this.rise/this.reach,-.6,.6)),'YZX');}
