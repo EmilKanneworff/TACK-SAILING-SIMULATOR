@@ -410,7 +410,7 @@
     wheel.place(new T.TorusGeometry(R,.021,7,5,.16),'#e6e2d6',0,0,0,0,Math.PI/2,Math.PI/2-.08);
     scene.helmWheel=wheel.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.45,envMapIntensity:.6}));
     scene.helmWheel.name='yacht-wheel';scene.helmWheel.userData.radius=R;scene.helmWheel.position.set(c.x0+.92,D+.47,0);scene.hull.add(scene.helmWheel);
-    scene.winches=[];for(const side of [-1,1])for(const x of scene.model.winchX)scene.winches.push({x,z:side*(c.halfWidth+.16),y:D+.345});
+    scene.winches=[];for(const side of [-1,1])for(const x of scene.model.winchX)scene.winches.push({x,z:side*(c.halfWidth+.16),y:D+.345,drum:{y:D+.178,top:D+.334}});
     // One tapered, oval mast that bends as a whole.
     const spar=new T.MeshStandardMaterial({color:GRAPHITE,roughness:.42,metalness:.35,envMapIntensity:.45});
     const foot=shape.roof(m.mastX,0)-.03,rows=range(0,1,16),sides=14;
@@ -447,7 +447,9 @@
     // Sheets and wires keep their guide lines; one instanced mesh gives them body.
     y.ropes=[];
     const add=(line,r,color)=>{for(let i=0;i<line.geometry.attributes.position.count-1;i++)y.ropes.push({line,i,r,color});};
-    add(scene.mainSheet,.010,ROPE.main);for(const l of scene.jibSheets)add(l,.009,ROPE.jib);for(const l of scene.shrouds)add(l,.0065,'#3f474b');add(scene.backstay,.0065,'#3f474b');add(scene.forestay,.021,'#26292c');add(scene.vang,.026,'#2c3135');
+    // From afar and on Low the sheets are plain, in the ground colour of their rope.
+    const gear=scene.model.sheetGear;
+    add(scene.mainSheet,.010,gear?.main[0]??ROPE.main);for(const l of scene.jibSheets)add(l,.009,gear?.jib[0]??ROPE.jib);for(const l of scene.shrouds)add(l,.0065,'#3f474b');add(scene.backstay,.0065,'#3f474b');add(scene.forestay,.021,'#26292c');add(scene.vang,.026,'#2c3135');
     y.wire=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,6,1),new T.MeshStandardMaterial({roughness:.7,envMapIntensity:.3}),y.ropes.length);
     y.ropes.forEach((rope,i)=>y.wire.setColorAt(i,new T.Color(rope.color)));y.wire.name='yacht-ropes';y.wire.frustumCulled=false;y.wire.castShadow=true;scene.hull.add(y.wire);
     y.pose=new T.Object3D();y.a=new T.Vector3();y.b=new T.Vector3();y.up=new T.Vector3(0,1,0);y.dir=new T.Vector3();
@@ -499,7 +501,7 @@
   function follow(scene){
     const y=scene.yacht,{pose,a,b,dir,up}=y;
     y.ropes.forEach((rope,n)=>{
-      const p=rope.line.geometry.attributes.position,shown=rope.line.visible&&rope.i<p.count-1;
+      const p=rope.line.geometry.attributes.position,shown=rope.line.visible&&!rope.line.userData.dressed&&rope.i<p.count-1;
       if(shown){a.fromBufferAttribute(p,rope.i);b.fromBufferAttribute(p,rope.i+1);}
       const length=shown?a.distanceTo(b):0;
       if(length<1e-3)pose.scale.setScalar(0);

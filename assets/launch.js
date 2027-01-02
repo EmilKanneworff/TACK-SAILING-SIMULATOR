@@ -74,6 +74,9 @@
   // What the reversing camera shows on top of the picture.
   const GUIDE=`<svg><path class="far"/><path class="mid"/><path class="close"/><path class="marks"/></svg><p><b>Bakkamera</b><span class="bend"></span><span class="depth"></span></p>`;
 
+  // ms after the first picture of a scene, and ms of the processor per picture.
+  const PREPARE={after:4000,slice:8};
+
   class Launch{
     static has=has;
     constructor(api){
@@ -329,6 +332,31 @@
       text(this.lines.depth,t.depth<=0?'På land':'Dybde ved båden '+metres(t.depth));this.lines.depth.classList.toggle('good',!!t.deep);
     }
 
+    // The pickup is the heaviest thing ashore to build. While one sails she is
+    // made a few panels in each picture and her drawing programs are asked for,
+    // so that starting with car and trailer does not stand the picture still.
+    madeFor(scene){return this.made?.scene===scene?this.made:(this.made={scene,from:performance.now(),making:null,car:null,job:null,done:false});}
+    build(made,until){
+      made.making??=global.TackTow.carMaking(made.scene.T);
+      let step;do step=made.making.next();while(!step.done&&performance.now()<until);
+      if(step.done)made.car=step.value;
+    }
+    prepare(scene){
+      const made=this.madeFor(scene),now=performance.now();
+      if(made.done||!global.TackTow.carMaking||global.TackLoader?.busy||now-made.from<PREPARE.after)return;
+      try{
+        if(!made.car){this.build(made,now+PREPARE.slice);return;}
+        made.job??={root:made.car.group};
+        made.done=!global.TackShaderAhead||global.TackShaderAhead.ready(scene,made.job);
+      }catch(error){global.TackCrashLog?.record('contained',error,{part:'bilen forberedes'});made.done=true;made.making=null;}
+    }
+    // The pickup for this scene: the one made ready, finished now if need be.
+    pickup(scene){
+      const made=this.madeFor(scene);
+      if(!made.car)this.build(made,Infinity);
+      made.done=true;return made.car;
+    }
+
     // Car, trailer and slipway in the harbour.
     draw(scene,s){
       this.drawGuide(scene,s);
@@ -336,12 +364,13 @@
       if(global.TackLaunchHand&&!scene.ashore){const hand=this.hand=new global.TackLaunchHand();scene.ashore=now=>hand.update(scene,now);}
       const M=global.TackTow;if(!M)return;const T=scene.T;
       if(this.scene!==scene){this.scene=scene;const slip=M.slip(T);scene.scene.add(slip.group);this.models=null;}
-      const t=s?.tow;if(!t){if(this.models)for(const m of Object.values(this.models))(m.group||m.mesh).visible=false;return;}
+      const t=s?.tow;if(!t){if(this.models)for(const m of Object.values(this.models))(m.group||m.mesh).visible=false;this.prepare(scene);return;}
       if(!this.models||this.models.id!==t.id){
         // The last ones leave the harbour and the graphics card. Before, each change
         // between the boats on trailers left one more car, trailer and two ropes.
-        if(this.models)for(const m of Object.values(this.models))M.release(m.group||m.mesh);
-        const car=M.car(T),trailer=M.trailer(T,t.id),line=M.line(T),tug=M.line(T);this.models={car,trailer,line,tug};Object.defineProperty(this.models,'id',{value:t.id});
+        // The pickup is the same behind every boat, and is kept.
+        if(this.models)for(const m of Object.values(this.models))if(m!==this.models.car)M.release(m.group||m.mesh);
+        const car=this.pickup(scene),trailer=M.trailer(T,t.id),line=M.line(T),tug=M.line(T);this.models={car,trailer,line,tug};Object.defineProperty(this.models,'id',{value:t.id});
         for(const m of [car.group,trailer.group,line.mesh,tug.mesh])scene.scene.add(m);
       }
       const {car,trailer,line,tug}=this.models,put=(g,p)=>{g.visible=true;g.position.set(p.x,p.heave,-p.y);g.rotation.set(p.heel,p.theta,p.pitch,'YZX');};
