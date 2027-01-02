@@ -166,13 +166,27 @@ const slot=(port,at,c,own)=>[-1,1].every(side=>{
   return off(x,y,[ox+r[0]-u,oy+r[1]-v],[ox+r[0]+u,oy+r[1]+v])<half+.1;
  });
 });
+// Where she would lie in that berth: in the middle of it, or, being shorter,
+// drawn in to the end of it from which one can board her.
+function berthed(port,p,c){
+ const at=where(p),room=(p.length-c.length)/2;
+ for(const d of room>.3?[0,room,-room]:[0]){
+  const spot={x:at.x+Math.cos(at.theta)*d,y:at.y+Math.sin(at.theta)*d,theta:at.theta};
+  if(deep(spot,c)&&!slot(port,spot,c,p.row)&&boardable(port,spot,c))return spot;
+ }
+ return null;
+}
 // A place for her in this harbour, drawn by lot: a berth of about her size, or
 // any she fits.
 function berth(h,c,random){
- const ok=p=>{const at=where(p);return deep(at,c)&&!slot(h.port,at,c,p.row)&&boardable(h.port,at,c);};
+ let spot;
+ const ok=p=>!!(spot=berthed(h.port,p,c));
  const found=byLot(h.list.filter(p=>fits(p,c)&&p.length<c.length+4),ok,random)||byLot(h.list.filter(p=>fits(p,c)),ok,random);
- if(found)take(found,c);
- return !!found;
+ if(!found)return false;
+ if(found.row){const [ox,oy]=origin(h.port);found.row[0]=spot.x-ox;found.row[1]=spot.y-oy;}
+ else{found.x=spot.x;found.y=spot.y;}
+ take(found,c);
+ return true;
 }
 // For one that no berth takes: alongside a mole or a broad pier.
 function alongQuay(h,c,random){
