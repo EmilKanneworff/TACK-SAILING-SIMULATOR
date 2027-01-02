@@ -1778,6 +1778,10 @@ function updateCrew(s,controls,env,dt,sail){
  else s.crewAuto=null;
  let poseTarget=automatic?automaticCrewTarget(s,c,controls,wind,sail??s.sail,dt):manualCrewTarget(s,target);
  if(c.wings)poseTarget=root.SailingSkiff.balance(s,c,sail??s.sail,poseTarget,automatic,dt);
+ // A dinghy sailor with his hand on the boom is over on that side himself, as
+ // long as the key is held. Bigger boats carry their people where they were.
+ const pusher=c.kind==='dinghy'&&c.boomPush&&!s.capsized&&!s.recovering?Math.sign(controls.boomPush||0):0;
+ if(pusher)s.crewSide=pusher;
  const inward=poseTarget<(s.crewPoseBlend??poseTarget);
  // On Let the crew works by itself, but at the pace of people: about a second
  // from the middle to full hiking, and a tack in the time it takes to cross.
@@ -2872,7 +2876,19 @@ function startGybe(s,c,wind,limit,lively){
  if(s.gybeTarget&&s.boom*s.gybeTarget<=0&&awa!=null&&Math.sign(awa)===s.gybeTarget&&Math.abs(awa)<PI-Math.max(sternMargin,10*DEG))s.gybeTarget=0;
  return hardBoom;
 }
-function updateBoom(s,c,sail,env,dt,lively){
+// The sailor's hand on the boom, as long as the player holds a key: push -1
+// puts it out to port, 1 to starboard. It is how a boat stuck head to wind is
+// brought round. `boomPush` is what that boat's people can push with, in N; the
+// hand is no further out than the boom and an arm reach, and it cannot follow a
+// boom that already swings at a hand's speed. The sheet stops it as ever.
+const HAND_REACH=1.5,HAND_SPEED=1.5;
+function boomPushTorque(s,c,push){
+ const side=Math.sign(push||0);
+ if(!side||!c.boomPush||s.capsized||s.recovering)return 0;
+ const arm=Math.min(.6*c.boomLength,HAND_REACH);
+ return side*c.boomPush*arm*clamp(1-side*(s.boomRate||0)*arm/HAND_SPEED,0,1);
+}
+function updateBoom(s,c,sail,env,dt,lively,hand=0){
  const limit=s.gear?root.SailingGear.boomLimit(s,c,boomLimit(s.sheet,c)):boomLimit(s.sheet,c),rig=s.rig;
  const hardBoom=startGybe(s,c,sail.wind,limit,lively);
  const swing=hardBoom&&(rig.gybeUntil??0)>s.time;
@@ -2886,7 +2902,7 @@ function updateBoom(s,c,sail,env,dt,lively){
  const gybeTorque=across*sail.qArea*backPressure*chordScale;
  const damping=c.boomDamping*(swing?(c.kind==='foiler'?.70:.46):1);
  const lineTorque=sheetTorque(s,limit,c);
- const torque=attached*airTorque+gybeTorque+backingBoomTorque(s,c)+lineTorque
+ const torque=attached*airTorque+gybeTorque+backingBoomTorque(s,c)+hand+lineTorque
   -damping*oldRate+(root.SailingRecovery?.boomTorque(s,env)||0)+(s.gear?root.SailingGear.boomTorque(s,c):0);
  const rateLimit=c.boomSwingRate??5.5;
  const speed=clamp(oldRate+torque/c.boomInertia*dt,-rateLimit,rateLimit);
@@ -2925,14 +2941,14 @@ function updateBoom(s,c,sail,env,dt,lively){
 // tackle of four parts that loses a third, 3.7 m from the mast (estimate), as long
 // as the boom does not outrun his hands.
 const HAUL=280;
-function sailCloth(s,c,env,dt,lively){
+function sailCloth(s,c,env,dt,lively,hand=0){
  const wind=windForState(s,env),limit=s.gear?root.SailingGear.boomLimit(s,c,boomLimit(s.sheet,c)):boomLimit(s.sheet,c),rig=s.rig,oldRate=s.boomRate;
  const hardBoom=startGybe(s,c,wind,limit,lively),across=s.gybeTarget||0;
  // Cloth can stay full for some seconds by the lee, so the clock starts as the boom comes over.
  if(rig.gybeSide*s.boom<0)rig.gybeUntil=s.time+2.2;
  // In still air there is no gybe to help: with .4 m/s over the deck he lets the boom be.
  const hands=c.gybeHaul?c.gybeHaul*(1-smooth(1,2.4,across*s.boomRate)):HAUL,haul=across*s.boom<0?across*hands*smooth(.4,1.5,wind.aws):0;
- const {sail,moment}=root.SailingCloth.sail(s,c,env,dt,haul+backingBoomTorque(s,c)+(root.SailingRecovery?.boomTorque(s,env)||0),wind);
+ const {sail,moment}=root.SailingCloth.sail(s,c,env,dt,haul+backingBoomTorque(s,c)+hand+(root.SailingRecovery?.boomTorque(s,env)||0),wind);
  withExtra(sail,s,c,env);
  rig.gybeImpact=(rig.gybeImpact??0)*Math.exp(-dt/.30);
  // The sheet catches the boom on the new side at the speed it came with.
@@ -3187,10 +3203,10 @@ function stepOnce(s,controls,inputEnv,dt){
  const extra=c.extraSails&&(c.id==='yacht'||ctrl.spinnaker||s.spinnaker);
  if(c.id==='yacht'||extra||ctrl.rig?.reef||s.cruiserRig||(c.jibArea&&Number.isFinite(ctrl.rig?.jibSheet)))updateSoftRig(s,ctrl,env,h);
  if(extra)updateCruiserSail(s,ctrl,env,c,h);
- const oldBoomRate=s.boomRate,beforeCrew=(s.crewJoints||B.crewPoseAt(s)).segments;
- const net=c.cloth?sailCloth(s,c,{...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},h,lively):null;
+ const hand=boomPushTorque(s,c,ctrl.boomPush),oldBoomRate=s.boomRate,beforeCrew=(s.crewJoints||B.crewPoseAt(s)).segments;
+ const net=c.cloth?sailCloth(s,c,{...env,waveCurrent:s.seaState,waveCurrentRate:s.seaStateRate||0,waveProfile:s.waveProfile},h,lively,hand):null;
  let sail=net?net.sail:aero(s,env);const awa=sail.wind.awa;
- const boom=net?net.boom:updateBoom(s,c,sail,env,h,lively);
+ const boom=net?net.boom:updateBoom(s,c,sail,env,h,lively,hand);
  backJib(s,c,ctrl,awa,h);
  if(awa!=null&&Math.abs(awa)<100*DEG&&Math.abs(awa)>12*DEG){const side=Math.sign(awa);if(s.lastTackSide&&side!==s.lastTackSide&&Math.abs(awa)<60*DEG)s.tackCount++;s.lastTackSide=side;}
  updateCrew(s,ctrl,env,h,sail);
