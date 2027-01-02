@@ -153,7 +153,8 @@
     choose(level){
       this.level=level==='hard'?'hard':'easy';
       for(const b of this.levelButtons)b.setAttribute('aria-pressed',String(b.dataset.level===this.level));
-      if(!this.run)return;
+      // Only a lesson with the choice touches the difficulty.
+      if(!this.run?.lesson.sea.balanced)return;
       this.api.level?.(this.level);
       const step=this.run.steps[this.run.step];if(step&&!this.run.retry)this.text.textContent=this.say(step);
     }
