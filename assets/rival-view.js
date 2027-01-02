@@ -35,7 +35,7 @@ function menu() {
 let worker = null, run = 0, game = null, fleet = null, last = null, sentAt = -Infinity, gun = 0, ghosts = new Map(), info = null;
 
 function stop() {
-  run++;
+  run++; practice = null;
   worker?.terminate(); worker = null; last = null; info = null; ghosts = new Map();
   fleet?.clear(); fleet = null;
 }
@@ -102,8 +102,92 @@ function start(bridge, course) {
     env: weather(bridge.env()), model: course.model, world: worldOf(state), gunTime: gun, numbers: readNumbers(key) });
 }
 
+/* The lesson's practice boat (lessons.js): one boat who keeps
+ * such a course and speed that the two meet unless the player keeps clear. Her rig is
+ * sailed by the physics; where she goes is laid down here. */
+let practice = null;
+const PRACTICE = 'practice';
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+function meet(bridge, { theta, pace }) {
+  stop();
+  const state = bridge.state(), boat = Sim.profiles.get(state.boatId);
+  game = { bridge, course: null };
+  fleet = new globalThis.FriVindFleet({ scene: bridge.scene, env: bridge.env, state: bridge.state, lee: bridge.lee,
+    limit: bridge.limit, results() {}, weather() {}, race() {}, free() {}, correct() {}, wait() {}, enter() {}, lobby() {} }, () => {});
+  Object.assign(fleet, { budget: true, inWorld: true, session: 'practice', id: ME, host: true, phase: 'race',
+    players: [{ id: ME, name: 'Dig', boat: state.boatId }, { id: PRACTICE, name: 'Øvebåden', color: '#f2b233', boat: state.boatId }] });
+  // Far enough off to be read and answered: some seconds of sailing.
+  const far = Math.max(45, Math.min(boat.kind === 'foiler' ? 120 : 70, boat.length * 5)), mine = { x: Math.cos(state.theta), y: Math.sin(state.theta) };
+  const hers = { x: Math.cos(theta), y: Math.sin(theta) }, cross = { x: state.x + mine.x * far, y: state.y + mine.y * far };
+  const at = pace ? { x: state.x + mine.x * far * .7, y: state.y + mine.y * far * .7 }
+    : { x: cross.x - hers.x * far, y: cross.y - hers.y * far };
+  const initial = { ...at, theta, vx: hers.x * 1.5, vy: hers.y * 1.5, time: state.time, crewPose: 2 };
+  initial.crewSide = Sim.physics.windwardCrewSide(Sim.physics.windForState(initial, { ...bridge.env(), boatId: state.boatId })) || -1;
+  const other = Sim.createBoat(state.boatId, initial, { ...bridge.env(), boatId: state.boatId });
+  Sim.alignSpawn(other, state, true);
+  practice = { other, theta, pace, boat, far, from: state.theta, at, speed: 1.5, own: 2, turned: false, clear: 0, closest: Infinity, result: {}, ticks: 0 };
+  show();
+}
+function show() {
+  const s = practice.other;
+  fleet.receive({ time: s.time, serial: 1, mode: 'course', boats: { [PRACTICE]: { ...s, rig: s.rig && { ...s.rig } } }, races: null, acks: {}, results: [] });
+}
+// Gap between the two hulls, each taken as a line from stern to bow.
+function gap(a, b, length) {
+  let least = Infinity;
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
+    const p = i * length / 8, q = j * length / 8;
+    least = Math.min(least, Math.hypot(a.x + Math.cos(a.theta) * p - b.x - Math.cos(b.theta) * q, a.y + Math.sin(a.theta) * p - b.y - Math.sin(b.theta) * q));
+  }
+  return least;
+}
+function practiseStep(me) {
+  const q = practice, s = q.other, dt = Sim.fixedDt, P = Sim.physics, env = { ...game.bridge.env(), boatId: s.boatId, helmHold: false };
+  const wind = P.windForState(s, env), awa = Math.abs(wind.awa ?? 0), c = q.boat;
+  const sheet = Math.max(0, Math.min(1, (c.boomMax - Math.max(c.boomMin, Math.min(c.boomMax, awa - 16 * Math.PI / 180))) / Math.max(1e-6, c.boomMax - c.boomMin)));
+  const x = s.x, y = s.y;
+  Sim.stepFleetBoat(s, { steer: 0, trim: Math.max(-1, Math.min(1, (sheet - s.sheet) * 5)), sheetTarget: sheet, trimFast: true, trimKey: 0,
+    crewPose: 2, crew: P.windwardCrewSide(wind) || 0, difficulty: 'easy' }, { ...env, difficulty: 'easy' }, dt, me, me.time * 1000);
+  const v = Math.max(1, Math.hypot(me.vx, me.vy));
+  q.own += (v - q.own) * Math.min(1, dt);
+  q.turned ||= Math.abs(wrap(me.theta - q.from)) > 12 * Math.PI / 180;
+  const hers = { x: Math.cos(q.theta), y: Math.sin(q.theta) };
+  // Until she gives way, the other is held on a collision course: at the
+  // player's speed and on a steady bearing, so that only a turn away or no way
+  // on keeps them apart. Once she has, the other gets on, and there is room to
+  // pass behind.
+  let vx = hers.x * q.speed, vy = hers.y * q.speed;
+  if (q.pace) { q.speed = q.own * q.pace; vx = hers.x * q.speed; vy = hers.y * q.speed; }
+  else if (!q.turned) {
+    const d = Math.max(.1, Math.hypot(me.x - x, me.y - y)), nx = (me.x - x) / d, ny = (me.y - y) / d;
+    const closing = Math.max(.3 * v, -2 * (me.vx * nx + me.vy * ny));
+    vx = me.vx + closing * nx; vy = me.vy + closing * ny;
+    q.speed = Math.min(1.5 * q.own, Math.hypot(vx, vy));
+    const k = q.speed / Math.max(.01, Math.hypot(vx, vy)); vx *= k; vy *= k;
+  } else { q.speed = Math.max(q.speed, q.own * 1.3); vx = hers.x * q.speed; vy = hers.y * q.speed; }
+  Object.assign(s, { x: x + vx * dt, y: y + vy * dt, theta: q.theta, vx, vy, omega: 0, time: me.time });
+  const apart = Math.hypot(s.x - me.x, s.y - me.y);
+  q.closest = Math.min(q.closest, apart);
+  if (!q.result.failed && !q.result.gave) {
+    const past = (s.x - q.at.x) * hers.x + (s.y - q.at.y) * hers.y, ahead = (me.x - s.x) * hers.x + (me.y - s.y) * hers.y;
+    const done = q.pace ? ahead > c.length * 1.5 || apart > q.far * 1.5
+      : apart > q.closest + c.length * 1.5 && q.closest < q.far * .9 || past > q.far + c.length * 4;
+    // Or she has turned, and the umpire's own rules find her clear for a while.
+    const pose = b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, heading: b.theta, length: c.length, boomSide: (b.boom || 0) > 0 ? 'starboard' : 'port' });
+    const w = P.windForState(me, env), ruling = globalThis.TackRaceRules.rightOfWay(pose(me), pose(s), { windFrom: Math.atan2(-w.vy, -w.vx) });
+    q.clear = q.turned && (ruling.keepClear !== 'a' || ruling.action === 'hold') ? q.clear + dt : 0;
+    if (gap(me, s, c.length) < Math.max(.8, c.beam * .8)) q.result = { failed: 'hit' };
+    else if (q.clear > 2) q.result = { gave: true };
+    else if (done) q.result = q.turned ? { gave: true } : { failed: 'missed' };
+  }
+  if (++q.ticks % 3 === 0) show();
+}
+// The lesson is over: her boat goes. A race's boats are left alone.
+function part() { if (practice) stop(); }
+
 // After each step of the player's boat.
 function step() {
+  if (practice) { practiseStep(game.bridge.state()); return; }
   if (!worker) return;
   const { bridge, course } = game, state = bridge.state();
   collide(state);
@@ -141,7 +225,8 @@ function crowd() {
 }
 
 menu();
-globalThis.TackRivalView = { start, stop, step, render, choice, starters,
+globalThis.TackRivalView = { start, stop, meet, part,
+  get met() { return practice?.result; }, step, render, choice, starters,
   get crowd() { return crowd(); },
   // Some computer boat is still out on the course.
   get racing() { return !!worker && Object.values(fleet?.races ?? {}).some(race => !race.finished); },
