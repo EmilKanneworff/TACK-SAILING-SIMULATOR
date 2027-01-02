@@ -634,7 +634,7 @@ class HullWater {
     size3.set(stern?.length??0,stern?.beam??0,stern?.strength??0);
     // The scene's z runs south.
     if(stern)this.uniforms.sternChurn.value.set(stern.x,-stern.y,stern.cos,-stern.sin);
-    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live||water.past.live||water.wave)){box.w=0;this.fieldStep=-1;return;}
+    if(!water||water.i0===null||this.layers.has('lokale-boelger')||!(water.own.live||water.others.live||water.past.live||water.wave||water.ships)){box.w=0;this.fieldStep=-1;return;}
     const {cell,size,i0,j0}=water;
     const late=water.lag;
     if(this.fieldStep===water.steps&&this.fieldWater===water&&box.w){box.x=i0*cell+late.x;box.y=j0*cell+late.y;return;}
@@ -649,6 +649,19 @@ class HullWater {
         // Her own waves, also those just left behind her.
         if(stern&&f!==water.others)h*=1-sternShare(stern,(i0+i)*cell+late.x,(j0+j)*cell+late.y);
         every[k]+=h;if(!f.tracked)height[k]+=h;
+      }
+    }
+    // A ship's waves from far off (water.ships), read at every other cell.
+    if(water.ships){
+      const read=(i,j)=>water.ships.height((i0+i)*cell+late.x,(j0+j)*cell+late.y),low=this.farRow??=[new Float32Array(size),new Float32Array(size)];
+      for(let i=0;i<size;i+=2)low[0][i]=read(i,0);
+      for(let j=0;j<size-2;j+=2){
+        const [a,b]=low;for(let i=0;i<size;i+=2)b[i]=read(i,j+2);
+        for(let q=0;q<2;q++)for(let i=0,k=(j+q)*size;i<size-2;i++,k++){
+          const n=i&~1,p=(i&1)/2,h=(a[n]*(1-p)+a[n+2]*p)*(1-q/2)+(b[n]*(1-p)+b[n+2]*p)*q/2;
+          height[k]+=h;every[k]+=h;
+        }
+        low[0]=b;low[1]=a;
       }
     }
     // The following wave is not in any field.

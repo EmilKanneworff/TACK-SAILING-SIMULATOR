@@ -5447,6 +5447,8 @@ class SailingScene {
         // A hull that skims beats the water behind her white from side to side,
         // once the hollow has closed, and it clears again over some seconds.
         if(point.boil>0)churn=Math.min(2,churn+point.boil*Math.exp(-age*.34)*(point.hollow>.2?clamp(speed*age/point.hollow*2.2,0,1):1));
+        // A track that knows how much air its screws leave says so itself.
+        if(point.churn!=null)churn=point.churn;
         const sin=point.dirY??Math.sin(point.theta),cos=point.dirX??Math.cos(point.theta);
         const omega=point.period>0?2*Math.PI/point.period:0;
         const orbitalTime=omega?Math.sin(omega*age)/omega:0;
@@ -5566,6 +5568,8 @@ class SailingScene {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`});
+    // The long wakes of the ferries on their lines (ferry-traffic.js).
+    this.shipWakeMesh=this.mesh(this.foamRibbonGeometry(192,4,3),material);this.shipWakeMesh.frustumCulled=false;this.shipWakeMesh.renderOrder=2;
     this.foilWakeMesh=this.mesh(this.foamRibbonGeometry(180,4,3),line);this.foilWakeMesh.frustumCulled=false;this.foilWakeMesh.renderOrder=2;
     const sprayCapacity=4200,pg=new T.BufferGeometry();
     pg.setAttribute('position',new T.BufferAttribute(new Float32Array(sprayCapacity*3),3).setUsage(T.DynamicDrawUsage));
@@ -5869,12 +5873,15 @@ class SailingScene {
     const foamed=this.foamMap.covers(this);
     this.fleetWakeMesh.visible=!sea.layers.has('koelvand')&&this.graphicsProfile.id!=='minimum';
     if(this.fleetWakeMesh.visible){
-      const nearby=[...sea.actors.values()].filter(a=>!a.local&&time-a.time<.35&&time-a.time>-.5&&!(foamed&&this.foamMap.covers(a.actor)))
+      const nearby=[...sea.actors.values()].filter(a=>!a.local&&!a.actor.timetable&&time-a.time<.35&&time-a.time>-.5&&!(foamed&&this.foamMap.covers(a.actor)))
         .sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y));
       const paths=nearby.slice(0,this.quality==='low'?1:2).flatMap(a=>sea.foamPaths(a).slice(0,2));
       if(paths.length)this.writeFoamRibbon(this.fleetWakeMesh.geometry,paths.map(p=>p.track),s,env,false,paths.map(p=>p.head));
       else this.fleetWakeMesh.geometry.setDrawRange(0,0);
     }
+    const ships=globalThis.TackFerryTraffic?.drawn(s)??[];
+    this.shipWakeMesh.visible=ships.length>0&&!sea.layers.has('koelvand')&&this.graphicsProfile.id!=='minimum';
+    if(this.shipWakeMesh.visible&&this.shipsDrawn!==ships){this.shipsDrawn=ships;this.writeFoamRibbon(this.shipWakeMesh.geometry,ships.flatMap(ship=>ship.lanes),s,env);}
     this.contactFoam.visible=!sea.layers.has('kontakt');
     this.foilWakeMesh.visible=(this.isFoiler||!!this.model.sailboard)&&!sea.layers.has('foilspor');
     this.foamPoints.visible=this.graphicsProfile.id!=='minimum'&&!sea.layers.has('sproejt');
@@ -6306,6 +6313,15 @@ class SailingScene {
     });
     const mesh=this.mesh(geometry,material,parent);
     mesh.renderOrder=5;mesh.userData.waterRibbon=true;mesh.userData.baseOpacity=opacity;mesh.userData.worldPath=points.map(p=>({x:p.x,y:p.y}));return mesh;
+  }
+  // The hulls' water as the V reads it, with the ferries' paths from their
+  // timetable in the place of what was sampled near by.
+  withShips(water,s){
+    const ships=global.TackFerryTraffic?.drawn(s)??[];
+    if(!ships.length)return water;
+    const actors=new Map([...water.actors].filter(([,fx])=>!fx.actor.timetable));
+    for(const ship of ships){ship.fx.time=s.time;actors.set(ship.id,ship.fx);}
+    return {actors,pathAt:(path,time)=>water.pathAt?water.pathAt(path,time):this.hullWater.pathAt(path,time)};
   }
   // How fast the boats' propellers drive the water at a place, or nothing.
   streamAt(x,y){
@@ -6866,7 +6882,7 @@ class SailingScene {
       if(!this.foamMap.draws(fx.actor)||Math.abs(s.time-fx.time)>.4||Math.hypot(fx.x-s.x,fx.y-s.y)>60||!fx.local&&!this.foamMap.holds(fx.x,fx.y))continue;
       fx.actor.foamTime=s.time;foaming.push({actor:fx.actor,s:fx.state,fx});
     }
-    this.foamMap.update(s,foaming,env);this.slowWake.update(s,this);this.vWake.update(s,global.TackFloatWake.among(this.hullWater,floats),this.graphicsProfile.id);global.TackRotorWashView.show(this,s,env);
+    this.foamMap.update(s,foaming,env);this.slowWake.update(s,this);this.vWake.update(s,this.withShips(global.TackFloatWake.among(this.hullWater,floats),s),this.graphicsProfile.id);global.TackRotorWashView.show(this,s,env);
     if(this.foamPoints.visible){this.updateSprayGeometry(s,env);this.spraySheet.update(s.time);}
     else if(this.spray.length){this.sprayPool.push(...this.spray);this.spray.length=0;this.foamPoints.geometry.setDrawRange(0,0);}
     this.updateLensDrops(s,options);
@@ -6892,7 +6908,7 @@ class SailingScene {
   // The foam button of the F8 view: every layer of foam and spray is left out
   // of the picture and put back after it, so that nothing else learns of it.
   renderWithoutFoam(){
-    const layers=[this.foamPoints,this.spraySheet?.mesh,this.contactFoam,this.wakeMesh,this.fleetWakeMesh,this.foilWakeMesh,
+    const layers=[this.foamPoints,this.spraySheet?.mesh,this.contactFoam,this.wakeMesh,this.fleetWakeMesh,this.shipWakeMesh,this.foilWakeMesh,
       this.surfaceFoam?.mesh,this.bowRoller?.mesh,this.crestSpray?.points,this.shoreFoam];
     this.scene.traverse(node=>{if(['exhaust-spray','ferry-wash','ferry-smoke'].includes(node.name))layers.push(node);});
     const hidden=layers.filter(node=>node?.visible);
@@ -8664,6 +8680,7 @@ const boatWater=new globalThis.SailingBoatWater.BoatWater({depth:globalThis.Sail
 function waters(){
   const fleet=globalThis.FriVindLobby?.fleet;
   boatWater.main=state;boatWater.peers=[...(fleet?.inWorld?[...fleet.boats.values()]:globalThis.TackRivalView?.peers??[]),...(globalThis.TackFerryTraffic?.peers??[])];boatWater.pads=state.gear?.tube?.pads??null;
+  boatWater.ships=globalThis.TackFerryTraffic?.wake(state,boatWater.size*boatWater.cell/2)??null;
   return mode==='course'&&course?.model?{...env,marks:course.model.buoys,boatWater}:{...env,boatWater};
 }
 const airGame={get state(){return state;},env:()=>waters(),bottom:box=>standsAtBottom(box)};

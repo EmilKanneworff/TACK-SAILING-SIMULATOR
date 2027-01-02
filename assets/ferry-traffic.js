@@ -11,9 +11,15 @@ const Sim = globalThis.TackSimulation, ME = 'me';
 const KNOT = .514444;
 
 let game = null, fleet = null, states = new Map(), ghosts = new Map(), shown = [];
+// Their waves far off (wakes.js) and the ways behind them that are drawn.
+let waves = null, far = null, trails = [], trailed = -1e9;
+// How long a track of churned water stays white, seconds, and how far off a
+// ferry's wake is drawn, metres.
+const FOAM_SECONDS = 90, SEEN = 900;
 
 function stop() {
   blasts.clear();fleet?.resetWorld?.(); fleet = null; game = null; states = new Map(); ghosts = new Map(); shown = [];
+  waves = null; far = null; trails = []; trailed = -1e9;
 }
 
 // Boats sailed by people: the player, and in a shared game the others too.
@@ -31,7 +37,7 @@ function make() {
   const Lines = globalThis.TackFerryLines, bridge = game.bridge;
   fleet = new globalThis.FriVindFleet({ scene: bridge.scene, env: bridge.env, state: bridge.state, lee() {},
     limit: bridge.limit, results() {}, weather() {}, race() {}, free() {}, correct() {}, wait() {}, enter() {}, lobby() {} }, () => {});
-  Object.assign(fleet, { budget: true, inWorld: true, session: 'ferries', id: ME, host: true, phase: 'race',
+  Object.assign(fleet, { budget: true, inWorld: true, session: 'ferries', id: ME, host: true, phase: 'race', timetable: true,
     players: [{ id: ME, name: 'Dig', boat: bridge.state().boatId },
       ...Lines.LINES.map(line => ({ id: 'ferry-' + line.id, name: line.name, color: '#ffffff', boat: line.boat }))] });
 }
@@ -95,8 +101,51 @@ function collide(state, boats) {
 
 function render(dt) { fleet?.render(dt); }
 
-globalThis.TackFerryTraffic = { start, stop, step, render,
+// The ferries' stern waves where the player's boat is, worked out anew ten
+// times a second (BoatWater.ships).
+function wake(state, grid) {
+  if (!game || !globalThis.SailingWakes) return null;
+  waves ??= { set: new globalThis.SailingWakes.Wakes(), at: -1e9 };
+  if (Math.abs(state.time - waves.at) >= .1) {
+    const Lines = globalThis.TackFerryLines;
+    waves.at = state.time; far = Lines.wakes(waves.set, Lines.clock(), state.time, state, sailed(state), grid);
+  } else if (far) waves.set.time = state.time;
+  return far;
+}
+
+/* The way behind each ferry near enough to be seen, for the drawing of her
+ * wake: the churned water as two lanes from her two sides (`lanes`, for the
+ * foam ribbons), and her path as the V of every hull reads it (`fx`). From the
+ * clock alone, so it is there however lately the player came. */
+function drawn(state) {
+  const Lines = globalThis.TackFerryLines;
+  if (!game || !Lines) return [];
+  if (state.time >= trailed && state.time - trailed < .2) return trails;
+  trailed = state.time; trails = [];
+  const clock = Lines.clock(), out = sailed(state);
+  for (const line of Lines.LINES) {
+    const now = !out.includes(line.boat) && Lines.at(line, clock);
+    if (!now || Math.hypot(now.x - state.x, now.y - state.y) > SEEN) continue;
+    const m = Sim.profiles.get(now.boat), beam = m.hullBeam ?? m.beam, aft = m.length * .47;
+    const way = Lines.history(line, clock, FOAM_SECONDS).concat({ ...now, c: clock, n: Math.floor(clock / .5) + 1 }).reverse();
+    const lanes = [-1, 1].map(side => way.map(p => {
+      const age = clock - p.c, cos = Math.cos(p.theta), sin = Math.sin(p.theta), off = side * (beam * .2 + Math.min(age, 20) * .04);
+      return { x: p.x - aft * cos + off * sin, y: p.y - aft * sin - off * cos, t: state.time - age, theta: p.theta, speed: p.speed,
+        width: beam * .3 + age * .07, life: FOAM_SECONDS, strength: Math.min(1, p.speed / 2.5),
+        churn: 1.5 * Math.exp(-age / 30) * Math.min(1, p.speed / 3),
+        segment: 0, serial: p.n, spacing: p.speed * .5 };
+    }));
+    const path = way.map(p => ({ x: p.x, y: p.y, t: state.time - (clock - p.c), speed: p.speed, planing: 0,
+      forwardX: Math.cos(p.theta), forwardY: Math.sin(p.theta), odo: 0 }));
+    trails.push({ id: 'ferry-' + line.id, lanes,
+      fx: { actor: { model: m }, path, state: { vx: now.vx, vy: now.vy }, time: state.time, x: now.x, y: now.y, local: false } });
+  }
+  return trails;
+}
+
+globalThis.TackFerryTraffic = { start, stop, step, render, wake, drawn,
   get fleet() { return fleet; }, get shown() { return shown; },
-  // Only the ferries drawn in full disturb the water.
-  get peers() { return fleet ? [...fleet.boats].filter(([id]) => !fleet.lites.get(id)?.root.visible).map(([, s]) => s) : []; } };
+  // Every ferry disturbs the water, however she is drawn: the physics may not
+  // depend on the pictures.
+  get peers() { return fleet ? [...fleet.boats.values()] : []; } };
 })();
