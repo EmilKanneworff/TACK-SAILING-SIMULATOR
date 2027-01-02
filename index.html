@@ -4456,10 +4456,10 @@ class SailingScene {
     }
     for(const sheet of this.jibSheets)sheet.visible=jibUp;
     if(!m.racingYacht)(m.drawnBy?global[m.drawnBy]:global.TackYacht).update(this,s);
-    else if(jibUp&&cloth)cloth.jibSheets(this.jibSheets,{x:m.winchX[1],y:deck+.20,z:c.halfWidth+.16});
+    else if(jibUp&&cloth)cloth.jibSheets(this.jibSheets,{...SailingBoats.jibWinch(m),y:deck+.20});
     else if(jibUp){
       const jibClew=this.jibFoilerPoint(1,0,s);
-      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(m.winchX[1],deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
+      for(let i=0;i<2;i++)this.updateLine(this.jibSheets[i],[jibClew,this.V(SailingBoats.jibWinch(m).x,deck+.20,(i?1:-1)*(c.halfWidth+.16))]);
     }
     for(const t of this.telltales){
       t.line.visible=!t.jib||jibUp;
