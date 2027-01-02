@@ -50,6 +50,12 @@ en holdt tast lægger roret over). Mål med en halv omgang som i `tests/motor-tu
 Enkelt fast skrue: `propulsion.walkAstern` (prop walk i bak; over nul til bagbord, under til styrbord, som i `gear.js`).
 Båd med tanke: `ballast.hold` gør hende træg i svinget, når de er fulde (`powerboat.js`).
 
+## Havneøvelser
+
+Øvelserne er data i `assets/harbour-drills.js` (`DRILLS`: start, mål, stjerner) ved en kajstrækning (`QUAY`).
+En båd er med, når den har udstyret `berth` og enten er motorbåd eller har `engine` (`eligible`): en ny båd
+kommer med af sig selv, og `tests/harbour-drills-game.test.js` prøver alle.
+
 ## Skader og havari
 
 Reglerne står i `assets/simulation/damage.js`, det man ser og hører i `assets/damage-view.js`.
@@ -125,7 +131,10 @@ Tjek til sidst: find alle steder forælderen står: `grep -rnw <forælder> asset
 
 En lektion er data i `assets/lessons.js`: en liste af trin med tekst, hvad der peges på (`point`), og hvad der
 afslutter trinnet (`until`). Skriv aldrig et bådnavn i en lektion. Kan en båd ikke et trin, får trinnet et
-`needs`, og `lessonGame().can` svarer ud fra bådens data. `tests/lessons-game.test.js` sejler lektionen på alle
+`needs`, og `lessonGame().can` svarer ud fra bådens data. Kan den ikke hele lektionen, får lektionen `needs`
+og `without` (beskeden). Et trin med `meet` sender en øvebåd på kollisionskurs (`TackRivalView.meet`): `angle` er
+spillerens kurs mod vinden, `other` øvebådens, og `pace` hendes andel af spillerens fart. `sea.balanced` lader
+mandskabet flytte sig selv, og `sea.trimmed` sætter sejlet til vinden fra start. `tests/lessons-game.test.js` sejler lektionen på alle
 sejlbåde; en ny sejlbåd skrives på listen dér (en test fejler, hvis den mangler). En sejlbræt har intet
 `#sheetControl`: dens trim står på håndtaget i bjælken.
 

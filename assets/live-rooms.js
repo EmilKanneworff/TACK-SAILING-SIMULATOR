@@ -31,7 +31,9 @@ const validBoat = value => typeof value==='string' && Object.hasOwn(Sim.profiles
 const members = room => [...room.players.values()].map(p=>({
   id:p.id,name:p.name,boat:p.boat,color:p.color,who:p.who,tint:p.tint,ready:p.ready,connected:!!p.ws,host:p.id===room.hostId
 }));
-const roomInfo = room => ({ phase:room.sim.phase, settings:room.sim.settings, env:room.sim.env, players:members(room), hostId:room.hostId });
+// `harbour`: the boats taken over in the harbours so far, in turn (sleepers.js).
+// An older page leaves it be, and then its harbours keep their old boats.
+const roomInfo = room => ({ phase:room.sim.phase, settings:room.sim.settings, env:room.sim.env, players:members(room), hostId:room.hostId, harbour:room.harbour||[] });
 function roster(room) {
   emit(room,{type:'roster',...roomInfo(room)});
   if(room.run&&room.sim.phase!=='lobby')authority(room,'players',{players:authorityPlayers(room)});
@@ -264,6 +266,37 @@ function readControl(m,boat) {
   return control;
 }
 
+// One who walked ashore steps into a boat asleep in a harbour (walk.js). `at`
+// says which: the harbour, her place in its list, how many times that place was
+// taken before as the asker saw it, and where she lies. The first to ask has
+// her; one who counted wrong was too late, so two can never take the same boat.
+// An older relay does not read `at`, and then only the boat kind changes.
+function takeSleeper(ws,room,p,m) {
+  const at=m.at,sim=room.sim;
+  const own=browserAuthority?room.relayState?.boats?.[p.id]:sim.boats.get(p.id);
+  if (sim.phase!=='free'||!own||own.boatId!==p.boat) return fail(ws,'En anden båd kan kun tages under fri sejlads.');
+  if (!at||typeof at!=='object'||Array.isArray(at)||typeof at.port!=='string'||!/^[a-z0-9-]{1,48}$/.test(at.port)||
+      !Number.isSafeInteger(at.i)||at.i<0||at.i>9999||!Number.isSafeInteger(at.n)||at.n<0||
+      ![at.x,at.y,at.theta].every(Number.isFinite)||Math.abs(at.x)>1e6||Math.abs(at.y)>1e6) return fail(ws,'Ugyldig båd.');
+  const harbour=room.harbour??=[],before=harbour.filter(t=>t.port===at.port&&t.i===at.i),last=before.at(-1);
+  if (at.n!==before.length||last&&last.left.id!==m.boat) return fail(ws,'En anden nåede at tage båden.','taken');
+  // A place taken before holds the boat left there, where she was left.
+  const lies=last?last.left:at,foot=own.foot||p.foot;
+  // He must have walked there: his last step ashore lies by her side.
+  if (!(own.ashore||p.control.ashore)||!Array.isArray(foot)||!(Math.hypot(foot[0]-lies.x,foot[1]-lies.y)<Sim.profiles.get(m.boat).length/2+12))
+    return fail(ws,'Gå hen til båden først.');
+  const take={ port:at.port,i:at.i,id:m.boat,x:lies.x,y:lies.y,theta:lies.theta,by:p.id,
+    left:{ id:p.boat,x:own.x,y:own.y,theta:own.theta } };
+  harbour.push(take);
+  delete p.foot;
+  p.boat=m.boat;
+  p.control=neutral({ difficulty:p.control.difficulty });
+  if (browserAuthority) authority(room,'take',{ id:p.id,take });
+  else sim.take(p,harbour);
+  roster(room);
+  return snapshot(room);
+}
+
 function receiveAuthorityFrame(ws,room,m) {
   const state=m.state,phase=room.sim.phase;
   if (m.run!==room.run||phase==='lobby') return;
@@ -314,6 +347,7 @@ function handle(ws,m) {
     case 'boat':
       if (!['lobby','free'].includes(sim.phase)) return fail(ws,'Bådvalg er låst under løbet.');
       if (!validBoat(m.boat)) return fail(ws,'Ukendt båd.');
+      if (m.at!==undefined) return takeSleeper(ws,room,p,m);
       if (p.boat===m.boat) return;
       p.boat=m.boat;
       p.control=neutral({ difficulty:p.control.difficulty });
@@ -337,6 +371,8 @@ function handle(ws,m) {
       p.lastSeq=m.seq;
       p.inputAt=performance.now();
       p.control=control;
+      // His last step ashore, kept while he climbs into a boat (takeSleeper).
+      if(control.foot)p.foot=control.foot;else if(!control.ashore)delete p.foot;
       if(browserAuthority)authority(room,'input',{id:p.id,seq:p.lastSeq,control});
       return;
     }
@@ -366,7 +402,7 @@ function handle(ws,m) {
       room.waitingForHost=false;
       sim.phase=sim.settings.mode==='course'?'countdown':'free';
       roster(room);
-      authority(room,'start',{settings:sim.settings,env:sim.env,players:authorityPlayers(room),draft:m.draft});
+      authority(room,'start',{settings:sim.settings,env:sim.env,players:authorityPlayers(room),draft:m.draft,harbour:room.harbour||[]});
       log('start',room,p,{phase:sim.phase,authority:'browser'});
       return;
     }
