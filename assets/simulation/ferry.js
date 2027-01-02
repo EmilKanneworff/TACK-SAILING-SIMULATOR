@@ -113,7 +113,7 @@ function prepare(s,c,control,dt){
  // hull. Both 0 to 1.
  if(c.handling){
   const u=(s.vx-(s.waterX||0))*Math.cos(s.theta)+(s.vy-(s.waterY||0))*Math.sin(s.theta),turns=Math.abs(m.shaft);
-  const against=smooth(.3,1.5,-Math.sign(m.shaft)*u),bite=smooth(p.idle,.75,turns)*(m.under??1);
+  const against=smooth(.3,1.5,-Math.sign(m.shaft)*u),bite=m.key?.off?0:smooth(p.idle,.75,turns)*(m.under??1);
   m.churn=move(m.churn||0,bite*Math.max(against,.6*(1-smooth(.5,2.2,Math.abs(u)))),dt*2);
   m.shudder=move(m.shudder||0,bite*against,dt*2);
  }
@@ -176,10 +176,15 @@ function forces(s,c,a,wind,P,env,dt){
  const b=m.moored&&berths(s.boatId).find(b=>b.id===m.moored);
  if(b){
   const hold=c.berthHold||{k:9000,d:16000,limit:26000,yawK:130000,yawD:160000,yawLimit:90000};
-  const dx=b.x-s.x,dy=b.y-s.y,{k,d,limit}=hold;
+  // Lines and quay take all her own screw and bow thruster can give: full
+  // power at the quay moves her a hand's breadth, never off with the ramp down.
+  const push=1.5*(Math.abs(m.thrust||0)+Math.abs(m.bowForce||0)),dx=b.x-s.x,dy=b.y-s.y,limit=Math.max(hold.limit,push),yawLimit=Math.max(hold.yawLimit,push*c.length*.5);
+  const k=Math.max(hold.k,push/.4),d=Math.max(hold.d,2*Math.sqrt(k*c.mass));
   const fx=k*dx-d*s.vx,fy=k*dy-d*s.vy,scale=Math.min(1,limit/(Math.hypot(fx,fy)||1));
   add({x:0,y:0,z:0},(fx*a.fx+fy*a.fy)*scale,(fx*a.rx+fy*a.ry)*scale);
-  out.yaw+=clamp(-hold.yawK*wrap(s.theta-b.heading)-hold.yawD*s.omega,-hold.yawLimit,hold.yawLimit);
+  // And she does not swing at the lines either: her full rudder turns her a couple of degrees.
+  const yawK=Math.max(hold.yawK,yawLimit/.04),yawD=Math.max(hold.yawD,2*Math.sqrt(yawK*c.mass*c.length*c.length/12));
+  out.yaw+=clamp(-yawK*wrap(s.theta-b.heading)-yawD*s.omega,-yawLimit,yawLimit);
  }
  return out;
 }

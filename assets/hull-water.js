@@ -340,7 +340,7 @@ const surfShape=(wave,time,x,z)=>root.SailingWakes.surfShape(wave,time,x,z);
 // A small inflatable is too narrow for the shared water grid, so the water
 // round her is laid as short stretches of wave. Positions are metres: x forward,
 // z to the side.
-function skiffWaves(model,time,way,planing=0){
+function skiffWaves(model,time,way,planing=0,running=true){
   const run=smooth(.6,3.2,way),waves=[];
   if(run<=0)return waves;
   const L=model.length,half=model.beam/2,high=.15*run*(1-.4*planing),back=.22*L*planing;
@@ -349,7 +349,7 @@ function skiffWaves(model,time,way,planing=0){
     waves.push({x:x*L-back,z:side*(half+out),amplitude:high*share,len,width:.66,angle:side*.34});
   // No two humps of the boil behind the motor are alike, and none stands still.
   const transom=-.48*model.length;
-  for(let i=0;i<4;i++){
+  for(let i=0;running&&i<4;i++){
     const beat=Math.sin(time*(8.3+2.9*i)+1.7*i)*.6+Math.sin(time*(13.1-1.3*i)+4.2*i)*.4;
     waves.push({x:transom-.45-.6*i,z:.30*Math.sin(time*(5.3+1.9*i)+2.1*i),amplitude:run*(.03+.085*beat)*(1-.17*i),len:.62,width:.55,angle:0});
   }
@@ -1093,7 +1093,7 @@ class HullWater {
           fx.packets.push({...at,dirX:forwardX,dirY:forwardY,amplitude:-dry*.55,len:long*.9,width:beam*.8,phase:0,heap:true});
         }
       }
-      if(root.SailingBoatCards.form(model).tender&&!recovering&&wetHull>.1)for(const w of skiffWaves(model,s.time,way,planing)){
+      if(root.SailingBoatCards.form(model).tender&&!recovering&&wetHull>.1)for(const w of skiffWaves(model,s.time,way,planing,root.SailingPropWash?.running(s)!==false)){
         const c=Math.cos(w.angle),n=Math.sin(w.angle);
         fx.packets.push({x:s.x+forwardX*w.x+rx*w.z,y:s.y+forwardY*w.x+ry*w.z,dirX:forwardX*c-rx*n,dirY:forwardY*c-ry*n,
           amplitude:w.amplitude*wetHull,len:w.len,width:w.width,phase:0,heap:true,skiff:true});

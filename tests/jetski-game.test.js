@@ -35,7 +35,11 @@ test('the picker shows Jetski 320, and she has her own bar and help', async ({ p
   const card = page.locator('[data-boat="jetski"]');
   await expect(card).toContainText('Jetski 320');
   await expect(card).toHaveAttribute('aria-pressed', 'true');
-  expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
+  // The card's picture: loaded, in the card's 1.6 : 1, and sharp enough. The
+  // renders are redone now and then (806 wide since 31 Dec), so not one width.
+  const [width, height] = await card.locator('img').evaluate(img => img.decode().then(() => [img.naturalWidth, img.naturalHeight]));
+  expect(width).toBeGreaterThanOrEqual(800);
+  expect(width / height).toBeCloseTo(1.6, 1);
   await page.click('[data-close="boatPicker"]');
   await expect(page.locator('#gearDials .dial-name')).toHaveText(['Læn', 'Læn', 'Nøglen', 'Ned', 'Op', 'Helt op', 'Auto', 'Trosser', 'Brems', 'Anker', 'Fra land', 'Vandsport', 'Detaljer']);
   await expect(page.locator('#craftPanel [data-press="KeyQ"]')).toContainText('Læn dig');

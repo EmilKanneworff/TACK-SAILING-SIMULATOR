@@ -61,7 +61,11 @@ test('the picker shows the windsurfer, and she has her own dock and help', async
   await page.keyboard.press('KeyB');
   const card = page.locator('[data-boat="windsurfer"]');
   await expect(card).toContainText('Windsurfer'); await expect(card).toHaveAttribute('aria-pressed', 'true');
-  expect(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth))).toBe(960);
+  // The card's picture: loaded, in the card's 1.6 : 1, and sharp enough. The
+  // renders are redone now and then (806 wide since 31 Dec), so not one width.
+  const [width, height] = await card.locator('img').evaluate(img => img.decode().then(() => [img.naturalWidth, img.naturalHeight]));
+  expect(width).toBeGreaterThanOrEqual(800);
+  expect(width / height).toBeCloseTo(1.6, 1);
   await page.click('[data-close="boatPicker"]');
   // Her own two choices are dials, and the size of the sail opens a card.
   await expect(page.locator('#gearDials .dial-name')).toHaveText(['Læn', 'Læn', 'Slip', 'Sejl', 'Finne', 'Pump', 'Detaljer']);

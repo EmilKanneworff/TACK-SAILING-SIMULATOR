@@ -34,7 +34,7 @@ function create(ctx,groups,noise,{env,eye,winch=0}){
   v.sail??=global.TackSailAudio.create(ctx,wind.in,{noise,breeze:one.nowhere});v.sail.feel(s);v.sail.update(s,on,winch);
   if(global.TackOutboardAudio?.VOICES[s.boatId])v.craft??=global.TackOutboardAudio?.create(ctx,motor.in,engines);
   v.craft?.update(s,on);
-  if(s.boatId==='ferry')v.ferry??=global.TackFerryAudio?.create(ctx,motor.in,engines);
+  if(global.SailingFerry?.isFerry(s.boatId))v.ferry??=global.TackFerryAudio?.create(ctx,motor.in,engines);
   v.ferry?.update(s,on,false,env().waveHeight);
   // A sailing boat's small diesel. The one voice is shared, so it is read now.
   const small=global.SailingGearView?.engineVoice(s,env());

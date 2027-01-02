@@ -23,6 +23,8 @@ function worldFor(env,boat){
  const now={env,boat};
  const P=global.TackSimulation.physics,W=global.TackSimulation.terrain??global.SailingWorld,T=global.SailingTown,bounds=W?.bounds;
  let seaOf=null,seaKey=null;const sea=()=>{const e=now.env,b=now.boat;if(seaKey!==e||seaOf?.waveCurrent!==b?.seaState){seaKey=e;seaOf={...e,noWash:true,waveCurrent:b?.seaState??e.waveCurrent,waveProfile:b?.waveProfile??e.waveProfile};}return seaOf;};
+ // The land itself, and the town's quays and streets, without what stands on it.
+ const terrain=(x,y)=>{const h=W?.shownHeight?W.shownHeight(x,y):W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null;return Math.max(h??-99,town??-99);};
  const world=A.world({
   water:(x,y,t)=>P.waveHeightAt(x,y,t,sea()),
   sea:(x,y,t)=>{const w=P.waveAt(x,y,t,sea());return {height:w.height,slopeX:w.dx,slopeY:w.dy,vx:w.waterVx,vy:w.waterVy,vz:w.waterVz};},
@@ -30,14 +32,14 @@ function worldFor(env,boat){
   // on) and roofs. Below the water line nothing is ground: there it is water.
   // The land as it is drawn (shownHeight): away from the harbours the boats' own
   // terrain (heightAt) stands up to tens of metres higher, and she would land in the air.
-  ground:(x,y)=>{const h=W?.shownHeight?W.shownHeight(x,y):W?.heightAt?.(x,y),town=T?.inside?.(x,y)?T.height(x,y):null,roof=T?.roof?.(x,y);const top=Math.max(h??-99,town??-99,roof??-99);return top>.05?top:null;},
+  ground:(x,y)=>{const top=Math.max(terrain(x,y),T?.roof?.(x,y,true)??-99,houseTop(x,y,terrain));return top>.05?top:null;},
   obstacles:null,
   // The craft's own sea and wind leave out her own rotor's wash.
   wind:(x,y,t)=>{const w=P.windAt(x,y,t,sea(),10);return [w.vx,w.vy];},
   edge:bounds?(x,y)=>{const m=250,d=[[x-bounds.minX,1,0],[bounds.maxX-x,-1,0],[y-bounds.minY,0,1],[bounds.maxY-y,0,-1]].sort((a,b)=>a[0]-b[0])[0];return d[0]<m?{nx:d[1],ny:d[2],depth:m-d[0],zone:m}:null;}:null,
   ceiling:1200
  });
- world.obstacles=obstacles(world.ground);world.solid=solid(world.ground);world.now=now;
+ world.obstacles=obstacles(world.ground,terrain);world.solid=solid(world.ground,terrain);world.now=now;
  return world;
 }
 
@@ -50,18 +52,21 @@ function houses(){
  if(houseGrid)return houseGrid;houseGrid=new Map();
  const lists=[...(global.SeaChart?.ports||[]).flatMap(p=>[[p.buildings||[],p.cx||0,p.cy||0],[p.town||[],p.cx||0,p.cy||0]]),...(global.IslandTowns||[]).map(t=>[t.houses,0,0])];
  for(const [list,ox,oy] of lists)for(const h of list){if(!Array.isArray(h)||h.length<9)continue;const eaves=(+h[3]||30)/10,a=+h[4]||0,c=Math.cos(a),sn=Math.sin(a);
-  for(let k=5;k+3<h.length;k+=4){const box={x:ox+h[k],y:oy+h[k+1],l:h[k+2]/2,w:h[k+3]/2,c,s:sn,top:eaves+Math.min(h[k+2],h[k+3])*.45};
+  for(let k=5;k+3<h.length;k+=4){const box={x:ox+h[k],y:oy+h[k+1],l:h[k+2]/2,w:h[k+3]/2,c,s:sn,top:eaves+Math.min(h[k+2],h[k+3])*.45,id:h[0]};
    const r=Math.hypot(box.l,box.w);for(let i=Math.floor((box.x-r)/50);i<=Math.floor((box.x+r)/50);i++)for(let j=Math.floor((box.y-r)/50);j<=Math.floor((box.y+r)/50);j++){const key=i+':'+j;(houseGrid.get(key)||houseGrid.set(key,[]).get(key)).push(box);}}}
  return houseGrid;
 }
-function houseAt(x,y,z,ground){
+// The top of the house over (x,y), in metres over the sea, or -Infinity: as it
+// is drawn (house-tops.js), and reckoned from its eaves only until it has been.
+function houseTop(x,y,terrain){
+ const H=global.TackHouseTops;let top=H?.at(x,y)??-Infinity;
  for(const b of houses().get(Math.floor(x/50)+':'+Math.floor(y/50))||[]){const u=x-b.x,v=y-b.y;
-  if(Math.abs(u*b.c+v*b.s)<b.l&&Math.abs(v*b.c-u*b.s)<b.w&&z<(ground(b.x,b.y)??0)+b.top)return true;}
- return false;
+  if(Math.abs(u*b.c+v*b.s)<b.l&&Math.abs(v*b.c-u*b.s)<b.w&&!H?.drawn(b.id))top=Math.max(top,Math.max(0,terrain(b.x,b.y))+b.top);}
+ return top;
 }
 // What the craft hits: houses, and quays, piles, bridges and beacons from the
 // boats' own contact shapes. Tried at the middle and at the rotor tips or wing tips.
-function obstacles(ground){
+function obstacles(ground,terrain){
  const C=global.SailingContact;
  const ring=[[0,0]];for(let k=0;k<8;k++){const a=k*Math.PI/4;ring.push([Math.cos(a),Math.sin(a)],[Math.cos(a)*.5,Math.sin(a)*.5]);}
  return (x,y,z,r=0)=>{
@@ -72,7 +77,7 @@ function obstacles(ground){
   if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&q.low<z+1.6){const d=Math.hypot(q.x-x,q.y-y)-(q.r||.15);
    if((q.high>z+.4&&d<r)||(q.high>z-1.1&&d<1.3))return q.high-Math.max(0,q.low)>6?'ramte en mast':'ramte en pæl';}
   for(const [ux,uy] of ring){const px=x+ux*r,py=y+uy*r;
-   if(houseAt(px,py,z,ground))return 'ramte et hus';
+   if(z<houseTop(px,py,terrain))return 'ramte et hus';
    const hit=C?.solidAt?.(px,py,z);if(hit)return 'ramte '+(hit.id==='bridge'||hit.kind==='bridge'?'broen':'en kaj eller pæl');}
   return null;
  };
@@ -97,12 +102,12 @@ function markAt(x,y,z,ground,spare=0){
 // the moored and sleeping boats), a house, a quay or a bridge, and trees and the
 // rest of what is drawn, from the cameras' own map of heights (camera-clear.js),
 // which is filled about the craft while she flies.
-function solid(ground){
+function solid(ground,terrain){
  const C=global.SailingContact;
  // spare: room to keep from thin things, when a place to stand her is sought.
  return (x,y,z,spare=0)=>{
   if(C?.shapesNear)for(const q of C.shapesNear(x,y))if(q.form===0&&z>q.low-.1&&z<q.high+.1&&Math.hypot(q.x-x,q.y-y)<(q.r||.15)+.12+spare)return q.high-Math.max(0,q.low)>6?'en mast':'en pæl';
-  if(houseAt(x,y,z,ground))return 'et hus';
+  if(z<houseTop(x,y,terrain))return 'et hus';
   const mark=markAt(x,y,z,ground,spare);if(mark)return mark;
   const hit=C?.solidAt?.(x,y,z);if(hit)return hit.id==='bridge'||hit.kind==='bridge'?'broen':'en kaj';
   const top=mode.clear?.built(x,-y)??-Infinity;if(top>z&&top>(ground(x,y)??0)+1.5)return 'et træ eller et tag';
@@ -137,19 +142,96 @@ function airDifficulty(){
 }
 function setDifficulty(d){mode.difficulty=d;try{localStorage.setItem('tack.airDifficulty',d);}catch{}
  message(d==='hard'?'Svær: som i virkeligheden. Håndtaget bliver, hvor du sætter det. L skifter til Let.':'Let: hun holder selv højden, svæver stille og retter op. L skifter til Svær.');}
+// ---- Made ready before she is chosen ---------------------------------------
+// Switching to a craft built her model, compiled its drawing programs, drew
+// her cockpit and learnt what stands about her, all in the one picture: up to
+// 400 ms on a slow processor. The map of what stands about her is now the one
+// the boat's own camera keeps (camera-clear.js), and the models are built,
+// compiled and drawn once ahead, a slice at a time while the boat sails.
+// Nothing looks different: the model flown is the one that would have been built.
+const SLICE=12,kept={},panels={};let warming=null;
+// The map the boat's camera fills as she sails, or a new one.
+function shared(scene){return scene?.cameraClear||new global.TackCameraClear();}
+// Where she is put when chosen: a helicopter on a flat piece of land near by,
+// else in the air over the boat; the others where the boat is (their own
+// create() finds open water from there).
+function startFor(craft,world,st){
+ let at={x:st.x,y:st.y,theta:st.theta||0};
+ if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06,theta:pad.theta};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
+ return at;
+}
+// Her start found ahead, for the boat where she lies now: as she sails ahead,
+// and again as the pointer comes over her in the boat list.
+const starts={};
+function findStart(id,scene){
+ const craft=CRAFT[id],st=global.SAILING_GAME?.state;if(!craft||!scene||!st||mode.active)return null;
+ const known=starts[id];if(known&&known.scene===scene&&Math.hypot(known.bx-st.x,known.by-st.y)<3)return known.s;
+ if(global.TackCameraClear)mode.clear??=shared(scene);
+ const world=worldFor(global.SAILING_GAME.env,st),at=startFor(craft,world,st),s=craft.physics.create(world,{...at});s.time=st.time||0;
+ // Found once: the spot is already clear, and need not be sought again.
+ starts[id]={scene,bx:st.x,by:st.y,at:{...at,x:s.x,y:s.y,theta:s.theta,place:false},s,world};return s;
+}
+// Only in a page: the tests that load this file alone have no timers.
+function later(ms){if(!global.document||!global.setTimeout)return;global.clearTimeout(warming);warming=global.setTimeout(warm,ms);}
+// A model made ready for this scene, once; never one that has flown.
+function take(id,scene){const k=kept[id];if(!k?.model||k.scene!==scene)return null;delete kept[id];k.model.group.visible=true;return k.model;}
+function airborne(id){return !!CRAFT[id]?.physics?.CARD&&!!CRAFT[id].build;}
+function warm(){
+ warming=null;
+ const scene=global.SAILING_GAME?.scene,st=global.SAILING_GAME?.state;
+ if(!scene?.renderer||!scene.scene||!st){later(2000);return;}
+ // Not while she flies, nor while the game itself is loading.
+ if(mode.active||global.TackLoader?.busy||document.hidden){later(1500);return;}
+ const until=performance.now()+SLICE;
+ // The panel's number formats, whose first making loads the language's data.
+ for(const d of [0,1,2])FIGURES[d]??=new Intl.NumberFormat('da-DK',{minimumFractionDigits:d,maximumFractionDigits:d});
+ for(const id of Object.keys(CRAFT).filter(airborne)){
+  let k=kept[id];
+  if(k&&k.scene!==scene){k.model?.group.parent?.remove(k.model.group);k=null;}
+  k=kept[id]??={scene,step:0};
+  if(k.step===3)continue;
+  try{
+   if(k.step===0){k.model=CRAFT[id].build(scene);k.job={root:k.model.group};k.step=1;}
+   else if(k.step===1){
+    // Her cockpit and panel as a camera close by would first draw them, at
+    // her own place: the detail made on first sight is made now.
+    const s=findStart(id,scene),world=starts[id].world,g=k.model.group;
+    g.position.set(s.x,s.z,-s.y);g.updateMatrixWorld(true);
+    const eye=g.position.clone();eye.y+=1.5;eye.x+=3;
+    CRAFT[id].update(k.model,s,0,{scene,world,camPos:eye,camera:0,cockpit:false,keys:new Set()});
+    g.updateMatrixWorld(true);k.job={root:g};k.step=2;
+    // Her panel of gauges, laid out and painted once, kept off the page.
+    if(global.TackAirPanel&&!panels[id]){const host=document.createElement('div'),panel=global.TackAirPanel.create(host,panelSpec(CRAFT[id]));
+     panel.draw(extras(CRAFT[id].physics.hud(s,world),s,0),0,performance.now());panels[id]={panel,nodes:[...host.children]};}
+   }
+   else if(k.step===2&&global.TackShaderAhead?.ready(scene,k.job))k.step=3;
+  }catch(e){global.TackCrashLog?.record('contained',e,{part:'fly forberedes'});k.step=3;}
+  if(performance.now()>until)break;
+ }
+ // The sea with a rotor's or a propeller's wash in it, drawn only under a
+ // craft: its programs asked for ahead, one in a slice, as the boat's sea is.
+ const seas=(scene.seas||[]).filter((sea,i)=>i>=2&&sea);
+ if(seas.length&&scene.water&&global.TackShaderAhead&&performance.now()<until){
+  const done=kept.seas?.scene===scene?kept.seas.done:0;
+  if(done<seas.length){try{const T=scene.T,stand=new T.Mesh(scene.water.geometry,seas[done]);stand.frustumCulled=false;stand.layers.mask=scene.water.layers.mask;global.TackShaderAhead.compile(scene,[stand]);}catch(e){global.TackCrashLog?.record('contained',e,{part:'fly forberedes'});}
+   kept.seas={scene,done:done+1};}
+ }
+ if(Object.keys(CRAFT).filter(airborne).some(id=>kept[id]?.step!==3)||kept.seas?.scene!==scene||kept.seas.done<seas.length)later(40);
+}
+later(4000);
 function enter(id,game){
  const craft=CRAFT[id];if(!craft)return false;
  // From one craft straight to another: the first is put away and the boat given back first.
  if(mode.active)exit();
  const st=game.state,world=worldFor(game.env(),st);
- let at={x:st.x,y:st.y,theta:st.theta||0};
  // The map of what stands about her is filled first, so she is not put down in a pump or a shed.
  const scene=mode.scene||global.SAILING_GAME?.scene;
- if(scene&&global.TackCameraClear){try{mode.clear??=new global.TackCameraClear();mode.clear.learn(scene,st.x,-st.y,0,true);for(let i=0;i<600&&mode.clear.queue.length;i++)mode.clear.learn(scene,st.x,-st.y,0);}catch{}}
- if(craft.physics.CARD.type==='helicopter'){const pad=padNear(world,st.x,st.y);if(pad)at={...at,x:pad.x,y:pad.y,z:pad.h+1.06,theta:pad.theta};else at={...at,z:world.water(st.x,st.y,st.time||0)+30,flying:true};}
+ if(scene&&global.TackCameraClear){try{mode.clear??=shared(scene);mode.clear.learn(scene,st.x,-st.y,0,true);for(let i=0;i<600&&mode.clear.queue.length;i++)mode.clear.learn(scene,st.x,-st.y,0);}catch{}}
+ // Where she starts was found ahead if the boat has not moved since.
+ const known=starts[id],at=known&&known.scene===scene&&Math.hypot(known.bx-st.x,known.by-st.y)<3?known.at:startFor(craft,world,st);
  const s=craft.physics.create(world,{...at});s.time=st.time||0;
  const saved={};for(const k of ['x','y','theta','vx','vy','omega','heave','airborne'])saved[k]=st[k];
- Object.assign(mode,{active:true,id,s,camera:0,world,game,saved,camPos:null});
+ Object.assign(mode,{active:true,id,s,prev:null,camera:0,world,game,saved,camPos:null});
  document.body.classList.add('air-on');
  hud(true);
  message(craft.physics.CARD.name+': '+(craft.help||'I starter motoren.')+(airDifficulty()==='hard'?' Svær er uden hjælp, som i virkeligheden. L skifter til Let.':' Let. L skifter til Svær.'));
@@ -164,6 +246,8 @@ function exit(){
  mode.bounds=null;
  if(mode.model){mode.model.group.parent?.remove(mode.model.group);mode.model=null;}
  mode.audio?.stop?.();mode.audio=null;hud(false);
+ // The flown model may be bent or broken: a fresh one is made ready for next time.
+ later(3000);
 }
 
 // Flying keys: caught only while a craft is chosen.
@@ -222,6 +306,7 @@ function fixed(state,env,dt,game){
  mode.game=game;mode.hard=airDifficulty()==='hard';
  const craft=CRAFT[mode.id],s=mode.s,world=mode.world;world.now.env=env;world.now.boat=state;
  const input={...inputFrom(mode.keys,mode.stick),...(mode.pending||{})};mode.pending=null;wheelInput(input,s,dt,mode.hard);
+ mode.prev=poseOf(s);
  craft.physics.step(s,input,world,dt,{difficulty:airDifficulty(),waveHeight:env.waveHeight,wind:env.speed});
  const ang=A.angles(s.q);
  state.time=(state.time||0)+dt;s.time=state.time;
@@ -231,11 +316,26 @@ function fixed(state,env,dt,game){
   if(e==='havari')message('Havari: '+s.crashed+'. Tryk R for at starte igen.');if(e==='loft')message('Højdegrænse: 1.200 m.');if(e==='kant')message('Kortets kant.');if(e==='vandvarsel')message('Vand under dig: Libel kan ikke lande på vandet. Hold S for at sætte mederne i alligevel.');}
 }
 
+// The pictures come at the screen's own pace, the physics sixty times a second.
+// She is drawn between her last two steps, as the boats are (interpolate in
+// index.html); drawn at the latest step she stood still in some pictures and
+// jumped in others.
+function poseOf(s){return {x:s.x,y:s.y,z:s.z,q:[...s.q],time:s.time,rotorAngle:s.rotorAngle,tailAngle:s.tailAngle,propAngle:s.propAngle,tilt:s.tilt&&[...s.tilt]};}
+function between(s,was,time){
+ if(!was||!Number.isFinite(time)||!(s.time>was.time)||Math.hypot(s.x-was.x,s.y-was.y,s.z-was.z)>20)return s;
+ const a=Math.max(0,Math.min(1,1-(s.time-time)/(s.time-was.time)));if(a===1)return s;
+ const mix=(p,n)=>p+(n-p)*a,turned=(p,n)=>p+Math.atan2(Math.sin(n-p),Math.cos(n-p))*a,v={...s,x:mix(was.x,s.x),y:mix(was.y,s.y),z:mix(was.z,s.z),time:mix(was.time,s.time)};
+ const sign=was.q.reduce((sum,q,i)=>sum+q*s.q[i],0)<0?-1:1,q=s.q.map((n,i)=>mix(was.q[i]*sign,n)),len=Math.hypot(...q)||1;v.q=q.map(n=>n/len);
+ for(const k of ['rotorAngle','tailAngle','propAngle'])if(s[k]!=null&&was[k]!=null)v[k]=turned(was[k],s[k]);
+ if(s.tilt&&was.tilt)v.tilt=s.tilt.map((n,i)=>mix(was.tilt[i],n));
+ return v;
+}
+
 // A rotor tells the shared water and wind where it blows (rotor-wash.js), so
 // boats rock, sails and flags feel it and the water shows it.
 function wash(craft,s,world,ang){
  const R=global.TackRotorWash,c=craft.physics.CARD;if(!R||!c.rotor)return;
- if(s.crashed||!(s.rotorSpeed>0)){R.clear(mode.id);return;}
+ if(s.crashed||!s.engineOn||!(s.rotorSpeed>0)){R.clear(mode.id);return;}
  const hub=A.pointWorld(s,c.rotor.hub),g=world.ground?.(hub[0],hub[1]),w=world.water(hub[0],hub[1],s.time),water=g==null||g<w;
  R.set(mode.id,{x:hub[0],y:hub[1],agl:hub[2]-(water?w:g),thrust:s.thrust||0,collective:s.collective||0,mass:c.mass,speed:Math.hypot(s.vx,s.vy),
   heading:Math.atan2(s.vy,s.vx),radius:c.rotor.radius,time:s.time,water});
@@ -243,23 +343,24 @@ function wash(craft,s,world,ang){
 
 // Cameras: behind and above, from the cockpit, and from the side.
 const CAMERAS=[{name:'Bagfra',back:14,up:4.5},{name:'Cockpit',cockpit:true},{name:'Fra siden',side:16,up:2},{name:'Langt bagfra',back:40,up:12}];
-function draw(scene,env,dt){
+function draw(scene,env,dt,time){
  const s=mode.s,craft=CRAFT[mode.id],T=scene.T;mode.scene=scene;
- if(!mode.model){mode.model=craft.build(scene);scene.scene.add(mode.model.group);}
+ const v=between(s,mode.prev,time);
+ if(!mode.model){mode.model=take(mode.id,scene)||craft.build(scene);scene.scene.add(mode.model.group);}
  scene.boatRoot.visible=false;
  // The hidden boat must not cut her hull's shape out of the water under the craft.
  const bounds=scene.waterUniforms?.hullBounds?.value;if(bounds){if(!mode.bounds)mode.bounds=bounds.clone();bounds.set(1e6,-1e6,0,-1e6);}
- const ang=A.angles(s.q),g=mode.model.group;
+ const ang=A.angles(v.q),g=mode.model.group;
  // The map of what stands about her, for the blades (solid above).
- if(global.TackCameraClear&&mode.id==='libel'){mode.clear??=new global.TackCameraClear();mode.clear.learn(scene,g.position.x,g.position.z,dt);}
+ if(global.TackCameraClear&&mode.id==='libel'){mode.clear??=shared(scene);mode.clear.learn(scene,g.position.x,g.position.z,dt);}
  // World x east, y north, z up; three.js has y up and z south.
- g.position.set(s.x,s.z,-s.y);
- g.quaternion.set(s.q[1],s.q[3],-s.q[2],s.q[0]);
- craft.update(mode.model,s,dt,mode);
+ g.position.set(v.x,v.z,-v.y);
+ g.quaternion.set(v.q[1],v.q[3],-v.q[2],v.q[0]);
+ craft.update(mode.model,v,dt,mode);
  // The camera.
  const cam=CAMERAS[mode.camera];mode.cockpit=!!cam.cockpit;const pos=g.position,f=new T.Vector3(Math.cos(ang.theta),0,-Math.sin(ang.theta)),c=scene.camera;
- if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(s,eye),ahead=A.pointWorld(s,[eye[0]+10,eye[1],eye[2]-(craft.look??.4)]);
-  c.position.set(p[0],p[2],-p[1]);c.up.set(...(()=>{const u=A.angles(s.q).up;return [u[0],u[2],-u[1]];})());c.lookAt(ahead[0],ahead[2],-ahead[1]);c.fov=70;}
+ if(cam.cockpit){const eye=craft.eye||[.6,0,.45],p=A.pointWorld(v,eye),ahead=A.pointWorld(v,[eye[0]+10,eye[1],eye[2]-(craft.look??.4)]);
+  c.position.set(p[0],p[2],-p[1]);c.up.set(...(()=>{const u=ang.up;return [u[0],u[2],-u[1]];})());c.lookAt(ahead[0],ahead[2],-ahead[1]);c.fov=70;}
  else{
   let want;if(cam.side){const l=new T.Vector3(-f.z,0,f.x);want=pos.clone().addScaledVector(l,-cam.side).add(new T.Vector3(0,cam.up,0));}
   else want=pos.clone().addScaledVector(f,-cam.back).add(new T.Vector3(0,cam.up,0));
@@ -317,9 +418,10 @@ function gauges(dt){
  const P=global.TackAirPanel,craft=CRAFT[mode.id];if(!P||!mode.panel||mode.panelHidden)return;
  mode.panel.draw(extras(craft.physics.hud(mode.s,mode.world),mode.s,dt),dt,performance.now());
 }
+const FIGURES={};
 function hud(show){
  let el=document.getElementById('airHud');
- if(!show){if(el)el.hidden=true;mode.panel=null;mode.panelFor=null;return;}
+ if(!show){global.TackAirDock?.hide();if(el)el.hidden=true;mode.panel=null;mode.panelFor=null;return;}
  if(!el){el=document.createElement('div');el.id='airHud';el.className='air-hud';document.body.appendChild(el);
   const css=document.createElement('style');css.textContent=`.air-hud{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:10px;z-index:3;font:13px/1.35 -apple-system,system-ui,sans-serif;color:#fff;max-width:min(600px,calc(100vw - 16px));pointer-events:none}
 .air-hud .line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:rgba(10,14,16,.78);border-radius:0 0 14px 14px;padding:6px 12px 8px}
@@ -337,10 +439,12 @@ body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-o
  if(mode.panelHidden==null){try{mode.panelHidden=localStorage.getItem('tack.airPanel')==='skjult';}catch{mode.panelHidden=false;}}
  el.classList.toggle('gauges-hidden',!!mode.panelHidden||!global.TackAirPanel);el.classList.toggle('in-cockpit',!!mode.cockpit);
  // A new craft gets its own panel.
- if(mode.panelFor!==mode.id&&global.TackAirPanel){el.textContent='';mode.panel=global.TackAirPanel.create(el,panelSpec(craft));mode.panelFor=mode.id;lastSeen=null;
+ if(mode.panelFor!==mode.id&&global.TackAirPanel){el.textContent='';const ready=panels[mode.id];
+  if(ready){el.append(...ready.nodes);mode.panel=ready.panel;}else mode.panel=global.TackAirPanel.create(el,panelSpec(craft));mode.panelFor=mode.id;lastSeen=null;
   const line=document.createElement('div');line.className='line';el.appendChild(line);}
  if(!el.querySelector('.line')){const line=document.createElement('div');line.className='line';el.appendChild(line);}
- const n=(v,d=0)=>(Math.round(v*10**d)/10**d).toLocaleString('da-DK',{minimumFractionDigits:d,maximumFractionDigits:d});
+ // One Danish number format for each count of decimals, made once: making it anew for each figure cost more than the rest of the panel.
+ const n=(v,d=0)=>(FIGURES[d]??=new Intl.NumberFormat('da-DK',{minimumFractionDigits:d,maximumFractionDigits:d})).format(Math.round(v*10**d)/10**d);
  // In words only what the gauges do not show, and every warning.
  const covers=mode.panel&&!mode.panelHidden?panelSpec(craft).covers||[]:[];
  const said=(craft.readings?.(h,{hard:mode.hard})||[]).filter(([k,,cls])=>cls||!covers.includes(k));
@@ -350,6 +454,7 @@ body.air-on #sailingDock,body.air-on #coach,body.air-on #recoverPanel,body.air-o
   +`<span class="keys">${mode.help!==false?(craft.keys||''):''} · C kamera · L ${airDifficulty()==='hard'?'Svær':'Let'} · H hjælp · P panel · B bådvalg</span>`
   +`<button class="hide" type="button">${mode.panelHidden?'Vis panel':'Skjul panel'}</button>`;
  el.querySelector('.line .hide').onclick=()=>hidePanel(!mode.panelHidden);
+ global.TackAirDock?.update(mode,CRAFT[mode.id],h);
 }
 
 function message(text){const t=document.getElementById('toast');if(t){t.textContent=text;t.hidden=false;clearTimeout(mode.toast);mode.toast=setTimeout(()=>t.hidden=true,Math.max(3500,text.length*55));}}
@@ -358,12 +463,12 @@ function message(text){const t=document.getElementById('toast');if(t){t.textCont
 function picker(choose){
  const list=document.getElementById('boatPicker');if(!list||document.getElementById('airGroup'))return;
  const box=list.querySelector('.boat-list,.boat-options')||list.querySelector('.boat-option')?.parentElement||list;
- const head=document.createElement('div');head.id='airGroup';head.className='air-group';head.innerHTML='<h3 style="margin:14px 0 6px;font-size:14px;letter-spacing:.04em;opacity:.8">LUFT</h3>';
+ const head=document.createElement('div');head.id='airGroup';head.className='air-group';head.style.gridColumn='1/-1';head.innerHTML='<h3 style="margin:14px 0 6px;font-size:14px;letter-spacing:.04em;opacity:.8">LUFT</h3>';
  box.appendChild(head);
  for(const [id,craft] of Object.entries(CRAFT)){
   const b=document.createElement('button');b.className='boat-option air-option';b.dataset.air=id;b.type='button';
-  b.innerHTML=`<strong>${craft.physics.CARD.name}</strong><span>${craft.about||''}</span>`;
-  b.onclick=()=>choose(id);box.appendChild(b);
+  b.innerHTML=`<img fetchpriority="low" src="assets/model-${id}.webp" alt=""><strong>${craft.physics.CARD.name}</strong><span>${craft.about||''}</span>`;
+  b.onclick=()=>choose(id);b.onpointerenter=()=>{try{findStart(id,global.SAILING_GAME?.scene);}catch{}};box.appendChild(b);
  }
 }
 
@@ -469,6 +574,8 @@ function others(scene,fleet,dt){
  hear(scene,dt);
 }
 global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,fixed,draw,picker,worldFor,padNear,inputFrom,mode,pose,readable,others,
+ // Whether every craft is made ready ahead, for tests and for looking into.
+ get prepared(){return Object.keys(CRAFT).filter(airborne).every(id=>kept[id]?.step===3)&&!!kept.seas&&kept.seas.done>=(global.SAILING_GAME?.scene?.seas||[]).filter((sea,i)=>i>=2&&sea).length;},
  // Who of the others is heard now, for tests and for looking into.
  get heard(){return [...flown].filter(([,f])=>f.ear).map(([id,f])=>({id,craft:f.craft,level:f.ear.level,side:f.ear.side,distance:f.ear.far}));}};
 })(globalThis);

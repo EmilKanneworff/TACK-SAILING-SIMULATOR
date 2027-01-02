@@ -16,12 +16,14 @@ hvis det er småt og sikkert. Større ombygning kræver ejerens ja.
 | --- | --- |
 | Vand, hækbølge | `hull-water.js`, `fast-water.js`, `foam-map.js`, `v-wake.js`, `simulation/boat-water.js`, `simulation/wakes.js`, `simulation/prop-wash.js` |
 | Sprøjt, udstødning | `crest-spray.js`, `fast-water.js`, `exhaust-spray.js` |
+| Nat: lanterner, fyr, sømærker, kajlamper | `night-lights.js` (`lanterns` følger bådens `length`, `deckY`, `mastTop`, `kind`, `sailboard`, `oars`; nye både lyser af sig selv), fyrenes karakter i `night-lights-data.js` (`scripts/extract-night-lights.cjs`, OpenStreetMap). Vejret `night` 0–1 er fælles for alle |
 | Styring | `held-helm.js`, `simulation/physics.js`, `simulation/powerboat.js` (`rudderGrip`, `lockOf`) |
 | Lyd | `sea-audio.js`, `hull-audio.js`, `sail-audio.js`, `outboard-audio.js`, `engine-voice.js` |
 | Kapsejladsregler (vigepligt, zone, start, straf) | `race-rules.js`, beskrevet i `docs/KAPSEJLADSREGLER.md` |
 | Former til både | `craft-kit.js` (bløde kasser, loft, bøjede rør, `sweep`: bjælke der bliver smallere langs en kurve) |
 | Kollision | `simulation/contact.js` (`hullWall`, `tunnel`), `collisions.js` |
 | Bådens udstyr og kort | `simulation/boat-cards.js`, `simulation/gear.js` |
+| Kikkert med pejling (tast Ø) | `binoculars.js`: øje og nærklip kommer af bådens `length` og `deckY`; nye både får den af sig selv |
 
 `sailable(c)` (kind `dinghy`/`keelboat`) giver Styring og Sejl af sig selv; motor giver også Kraft (`TUNABLE`).
 En motorbåd får gear-ryk, røg, start- og gearlyd automatisk: tjek kun hendes tal.
@@ -111,6 +113,14 @@ højdernes vinkel kommer af sejlets `sections`, ellers af `sailLuff`, `boomY` og
 Flere spillere: en ny båd virker først dér, når ejeren har udgivet serveren på Render.
 
 Tjek til sidst: find alle steder forælderen står: `grep -rnw <forælder> assets index.html tests`.
+
+## Lektioner
+
+En lektion er data i `assets/lessons.js`: en liste af trin med tekst, hvad der peges på (`point`), og hvad der
+afslutter trinnet (`until`). Skriv aldrig et bådnavn i en lektion. Kan en båd ikke et trin, får trinnet et
+`needs`, og `lessonGame().can` svarer ud fra bådens data. `tests/lessons-game.test.js` sejler lektionen på alle
+sejlbåde; en ny sejlbåd skrives på listen dér (en test fejler, hvis den mangler). En sejlbræt har intet
+`#sheetControl`: dens trim står på håndtaget i bjælken.
 
 ## Sådan tilføjer du et kort
 
@@ -239,6 +249,8 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 **Vand og grafik**
 - Streger bag båden: V-armen (`v-wake.js`) må kun være skarp tæt på. Længere bagude skal den sno sig, brydes og dø ud, og sporets få punkter må ikke strækkes over 150 m (lige streger og knæk i sving). Test: `tests/v-wake.test.js`. Find synderen ved at tegne samme øjeblik med ét lag slået fra ad gangen.
 - Sprøjt og vand gennem skrog eller dæk: løses i den fælles vandkode med skrogets mål, ikke pr. båd.
+- Lange lige linjer eller stænger i vandet: en bølgearm er korte skrå kamme (`v-wake.js`), og et kastet vandslør holder højst cirka en bådlængde (`sheetLife` i `fast-water.js`). Stående vand ved stævnen vokser ikke over skrogets egen fart (`bulgeShare` i `boat-water.js`). Testet i `water-contact.test.js` og `wake-arms.test.js`.
+- Sejlbådes bovbølge og skum kommer alene af fart og vandlinje (`SailingBowRoller.drive`); en ny sejlbåd skal ikke have noget tal for det.
 - Effekt skjult med `visible=false` skal vises igen (hanehalen forsvandt efter første stop): test stop og i gang igen.
 - Røg og effekter følger gashåndtag og gear, ikke omdrejninger (de stiger også, når båden planer).
 - Sejlbåd for sejl har ingen motorrøg: afgør det af drivkraften, ikke af bådtypen. Andre spilleres både mangler
@@ -250,6 +262,9 @@ størrelse; der bliver veje smalle ved husene, og nogle forsvinder ind under dem
 - Egne billeder af spillet: stop rAF, og før render `cam.updateMatrixWorld`, `sc.camera.copy(cam)`, flyt himlen,
   `hullWater.publish`, `lastReflection=-Infinity`, så spejlet. Ellers falske striber. Kamera `far` 8000, ikke 6000 (blå kuppel).
 
+- Byger ligger i `wind-field.js` (`at()` og shaderen har samme regnestykke, testet mod hinanden). Bygen regnes kun af
+  fælles vejr, frø og ur, så alle i et spil får den samme uden ny protokol. Beskeden før pust og byge bor i
+  `gust-coach.js`; både med sejl får den ud fra `kind`/`sailboard`.
 - Rotorvind (`simulation/rotor-wash.js`): vind, vand og sprøjt læser samme kilde. Et fartøj med `CARD.rotor` får det hele uden egen
   kode; kun `set()`/`clear()` kaldes fra `air-mode.js`. Fartøjet selv læser vind og hav med `env.noWash`, ellers mærker det sin egen
   vind. Uden kilde koster det et opslag, og bådene sejler tal for tal som før. Test: `tests/rotor-wash.test.js`.

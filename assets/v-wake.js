@@ -6,6 +6,10 @@
 // and the short slanting crests behind it that stand at the cusp, their wave
 // direction 35.26 degrees off the track. The arms follow where the boat has
 // been. Physics does not read this; the hulls' water does that.
+// An arm is never one long ridge. It is a row of short crests, each set a
+// little further out than the one before, with smooth water between them.
+// Within a boat length it has broken up into them, and further off they widen,
+// weaken and die.
 const limit=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const t=limit((x-a)/(b-a));return t*t*(3-2*t);},mix=(a,b,t)=>a+(b-a)*t;
 // A very broad hull, a car ferry's, ploughs up a far heavier arm.
 const broad=beam=>mix(1,1.8,smooth(5,11,beam));
@@ -16,6 +20,8 @@ const AT=[0,.07,.18,.36,.62,1];
 // foam of the fast boats does (FastWater.wakeSlope). Twelve degrees is kept, so
 // a fast boat still draws a V one can see.
 const armSlope=(speed,waterline)=>Math.max(.21,root.TackFastWater?.wakeSlope(speed,waterline)??KELVIN);
+// Metres from one crest of an arm to the next, from the length of her waves.
+const apart=wave=>Math.max(1.6,1.5*wave);
 // How steep her ridge stands: nothing at a crawl, full from a brisk pace, less
 // on the plane, and as good as nothing when she flies clear of the water.
 function steepness(speed,waterline,planing,wet,heaviness){
@@ -79,7 +85,7 @@ class VWake{
       u.vwPath.value[n*POINTS].set(a.x,a.z,0,a.strength);
       u.vwPath.value[n*POINTS+1].set(cx/chord,cz/chord,chord,held);
     }else track.forEach((p,i)=>u.vwPath.value[n*POINTS+i].set(p.x,p.z,p.back,p.strength));
-    const slope=armSlope(speed,waterline),wave=limit(2*Math.PI*speed*speed/G*2/3,.6,.7+.34*length);
+    const slope=armSlope(speed,waterline),wave=limit(2*Math.PI*speed*speed/G*2/3,.6,.7+.34*length),cell=apart(wave);
     const offset=actor.isCat?Math.max(...m.hullOffsets.map(Math.abs)):0;
     const spread=back*slope+offset+2*wave;
     u.vwBox.value[n].set((left+right)/2,(low+high)/2,Math.hypot(right-left,high-low)/2+spread,straight?0:1);
@@ -90,7 +96,7 @@ class VWake{
     // much (nothing at rest) and how far behind her stem the transom stands.
     // Under engine the screw churns it too; under sail only a driven hull does.
     const churn=m.kind==='motor'?1:.6*smooth(.3,.7,froude);
-    u.vwStern.value[n].set(beam/2,churn*smooth(.6,3,speed)*smooth(.04,.6,wet),stem-(m.hullSections?.[0]?.[0]??-length*.5),0);
+    u.vwStern.value[n].set(beam/2,churn*smooth(.6,3,speed)*smooth(.04,.6,wet),stem-(m.hullSections?.[0]?.[0]??-length*.5),cell);
     return true;
   }
 }
@@ -133,9 +139,14 @@ const shader=`
       // Close behind her the arm is one crisp ridge. Further back it loosens,
       // never a ruled line: it spreads, winds, breaks into short slanting
       // crests and dies. What winds it lies in the water, not on the boat.
-      float young=max(8.,1.2*more.x),old=smoothstep(young,max(22.,3.*more.x),back),wind=0.,torn=0.;
+      float young=max(5.,.8*more.x),old=smoothstep(young,max(16.,2.4*more.x),back),wind=0.,torn=0.;
+      // Where along its own crest this place is, from 0 to 1.
+      float cell=vwStern[i].w,row=back/cell+.17*sin(back/cell*2.3+float(i)),part=fract(row);
+      float broke=smoothstep(.15*more.x,1.1*more.x,back);
+      // Each crest stands a little further out towards its after end.
+      n-=broke*(part-.5)*min(.34*cell,1.9);
       // The ridge spreads slowly, and is never drawn thinner than a pixel.
-      float thin=shape.y*sqrt(1.+back/(5.*more.x))*(1.+2.*old),w=max(thin,.9*pixel);
+      float thin=shape.y*sqrt(1.+back/(3.5*more.x))*(1.+2.*old),w=max(thin,.9*pixel);
       if(old>0.&&n<2.8*w+2.*wave){
         wind=sin(dot(p,vec2(.53,.31))+2.*sin(dot(p,vec2(-.17,.23))));
         torn=sin(dot(p,vec2(-.37,.91))+1.7*sin(dot(p,vec2(.41,.13))));
@@ -153,7 +164,7 @@ const shader=`
         float core=close*smoothstep(-.7,-.2,aft)*(1.-smoothstep(half_,half_+.5+.25*max(0.,aft),out_))*(1.-smoothstep(.12,.45,pixel));
         broken=max(broken,core);
       }
-      float S=strength*sqrt(thin/w)*pow(1.+back/(2.5*more.x),-.42)*exp(-max(0.,back-young)/max(22.,3.5*more.x))
+      float S=strength*sqrt(thin/w)*pow(1.+back/(2.5*more.x),-.42)*exp(-max(0.,back-young)/max(16.,2.6*more.x))
         *smoothstep(0.,.3*more.x,back)*(1.-smoothstep(.65*more.w,more.w,back));
       // The ridge and its hollow are only reckoned where they reach.
       float one=n/w,two=(n+1.75*w)/w,ridge=0.,hollow=0.;
@@ -166,6 +177,10 @@ const shader=`
       // The ridge is made up of the slanting crests that run off it, and far
       // back only those are left, some higher than others.
       float apart=mix(1.,(.35+.75*sin(.9*phase+2.5*wind))*(1.+.5*torn),old);
+      // One crest tapers to nothing before the next has risen, and no two are
+      // as high.
+      float crest=smoothstep(.02,.34,part)*(1.-smoothstep(.52,.88,part))*(.85+.4*fract(sin(floor(row)*12.99+float(i)*4.1)*437.5));
+      apart*=mix(1.,crest,broke);
       ridge*=apart;hollow*=apart;
       float across=S*1.17*(-2.*one*ridge+1.3*two*hollow);
       float fine=1.-smoothstep(.1,.23,pixel/wave);
@@ -197,5 +212,5 @@ const shader=`
     return sum/max(1.,length(sum)/.45);
   }
 `;
-root.TackVWake={VWake,shader,armSlope,steepness};
+root.TackVWake={VWake,shader,armSlope,steepness,apart};
 })(globalThis);

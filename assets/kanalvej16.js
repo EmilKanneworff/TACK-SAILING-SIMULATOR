@@ -7,9 +7,11 @@
  * into it, h up from the pavement. */
 (function(g){
  'use strict';
- // What the owner has yet to choose between. Set TackKanalvej16Try before this
- // file loads to see another choice; nothing sets it in the game.
- const pick={wood:'#47423f',laths:9,over:0,furniture:false,frame:false,...g.TackKanalvej16Try};
+ // The owner's choices of 1 January: dark red-brown boards, the close lath
+ // screen, the roof as it was, and a table, chairs and a parasol on the
+ // balconies. The frame by the gable end is still his to choose. Set
+ // TackKanalvej16Try before this file loads to see another; the game never does.
+ const pick={wood:'#663c31',laths:9,over:0,furniture:true,frame:false,...g.TackKanalvej16Try};
  const hash=n=>{const a=Math.sin(n*127.1+311.7)*43758.5453;return a-Math.floor(a);};
  const U=[-.722,-.692],V=[.690,-.724];
  const WOOD=pick.wood,DARK='#282422',ROOF='#3a3d40',MOSS='#454947',TRIM='#8d9497',FRAME='#c4c9c8',GLASS='#465a66',SKY='#8fa4b0',BLIND='#e6e5de',STEEL='#687073',ZINC='#9aa1a4';
@@ -75,11 +77,12 @@
     quad(extra,[at(side,a+.12,t0+.03,.07),at(side,a+.35,t0+.03,.07),at(side,b-.12,t1-.03,.07),at(side,b-.35,t1-.03,.07)],SKY,0,inside);
    };
   };
-  // An open stair of galvanised steel from the pavement to a landing, running
-  // along u, with thin wires under its handrails.
-  const stair=(top,foot,v,h)=>{
-   for(const d of [-.55,.55]){rod(out,[foot,v+d,.05],[top,v+d,h],.16,ZINC);for(const [z,w] of [[1,.06],[.75,.025],[.52,.025],[.29,.025]])rod(extra,[foot,v+d,z],[top,v+d,h+z-.05],w,ZINC);for(let k=0;k<=4;k++){const t=k/4,u=foot+(top-foot)*t,z=.05+(h-.05)*t;rod(extra,[u,v+d,z],[u,v+d,z+.95],.045,ZINC);}}
-   for(let k=1;k<15;k++){const t=k/15;box(extra,foot+(top-foot)*t,v,h*t,.3,.04,1.05,ZINC);}
+  // An open stair of galvanised steel straight out from the house, along v:
+  // from a landing at `top` down to the pavement at `foot`, with thin wires
+  // under its handrails.
+  const stair=(u,top,foot,h)=>{
+   for(const d of [-.55,.55]){rod(out,[u+d,foot,.05],[u+d,top,h],.16,ZINC);for(const [z,w] of [[1,.06],[.75,.025],[.52,.025],[.29,.025]])rod(extra,[u+d,foot,z],[u+d,top,h+z-.05],w,ZINC);for(let k=0;k<=4;k++){const t=k/4,v=foot+(top-foot)*t,z=.05+(h-.05)*t;rod(extra,[u+d,v,z],[u+d,v,z+.95],.045,ZINC);}}
+   for(let k=1;k<15;k++){const t=k/15;box(extra,u,foot+(top-foot)*t,h*t,1.05,.04,.3,ZINC);}
   };
   const skirt=(p,a,b,inside)=>sheet(out,p,a,b,-.9,.14,.02,'#6f6c66',inside,CELL.concrete);
   return {out,extra,quad,box,rod,sheet,clad,window,rail,roof,stair,skirt,CELL};
@@ -88,8 +91,9 @@
  // The balcony between the set-back wall and the posts, and the top floor's
  // behind the screen. `edge` is
  // the outer face of the house, `side` points out of it, `stairs` are where the
- // stairs arrive. Each climbs along the house towards the lawn end.
- function balconies({out,extra,quad,box,rod,rail,window,stair},u0,u1,edge,side,inside,stairs){
+ // stairs arrive. Each runs straight out into the court, as they are seen
+ // from Kanalvej, past the letter boxes. `seat` is where the table stands.
+ function balconies({out,extra,quad,box,rod,rail,window,stair},u0,u1,edge,side,inside,stairs,seat){
   const wall=edge-side*DEEP,face=(a,h,d=0)=>[a,wall+side*d,h];
   box(out,(u0+u1)/2,wall+side*DEEP/2,2.82,u1-u0,.16,DEEP,'#4a3f39');
   for(const u of [u0+.05,u1-.05])rail([u,wall],[u,edge-side*.06],2.95);
@@ -99,10 +103,10 @@
   for(const top of stairs){
    // Boarded fronts beside the place where the stair arrives.
    for(const [a,b] of [[top-2.2,top-.65],[top+.65,top+2.2]]){const l=Math.max(u0+.05,a),r=Math.min(u1-.05,b);if(r>l)box(out,(l+r)/2,edge,2.95,r-l,1,.08,LATH);}
-   box(out,top,edge+side*.55,2.82,1.3,.16,1.1,'#565b5e');stair(top,top-4.3,edge+side*.62,2.98);
+   box(out,top,edge+side*.55,2.82,1.3,.16,1.1,'#565b5e');stair(top,edge+side*1.1,edge+side*4.25,2.98);
   }
   for(let u=u0+.7;u<u1-1.6;u+=2.6){window(face,u,u+1.5,3.05,5.1,inside,{wings:2});window(face,u,u+1.5,SCREEN+.3,6.95,inside,{wings:2});window(face,u,u+1.5,.85,2.15,inside);}
-  if(pick.furniture)furnish(extra,box,rod,quad,stairs[stairs.length-1]+1.5,wall+side*1.1,side);
+  if(pick.furniture)furnish(extra,box,rod,quad,seat,wall+side*1.1,side);
  }
 
  // A table, two chairs and a parasol on a balcony.
@@ -164,7 +168,7 @@
   for(const t of [-3.4,.2,3.2]){window(ne,t,t+1.7,3.85,5.1,core);window(ne,t,t+1.7,.95,2.1,core);}
   window(ne,0,2.4,6.45,7.55,core,{wings:3});
   // The court side: two steel stairs up to the balconies under the roof.
-  balconies(P,0,L,S,1,core,[6.4,14]);
+  balconies(P,0,L,S,1,core,[5.2,13.3],15.5);
   if(pick.frame)endFrame(P,0,-1,S,1,S-N);
   const light=roof(0,L,N,S,core,11,1);
   light(-1,6.8,7.75,.02,.98);light(-1,11.8,12.85,.06,.46);light(-1,11.75,12.9,.46,.99,true);
@@ -188,7 +192,7 @@
   window(sw,-3.9,-2.4,3.05,5.25,core,{wings:1});window(sw,3.4,4.9,.95,2.1,core,{wings:1});
   for(const t of [-3.8,.8]){window(ne,t,t+1.8,.95,2.1,core);window(ne,t,t+1.8,3.85,5.05,core);window(se,t-.6,t+1.2,.95,2.1,core);window(se,t-.6,t+1.2,3.85,5.05,core);}
   // The court side, facing number 16: the same balconies and a stair.
-  balconies(P,W,E,N,-1,core,[2.4]);
+  balconies(P,W,E,N,-1,core,[-.3],3.9);
   if(pick.frame)endFrame(P,E,1,N,-1,S-N);
   const light=roof(W,E,N,S,core,37,-1);
   light(-1,-2.9,-1.9,.04,.96);light(-1,2.2,3.2,.04,.96);light(1,-2.4,-1.4,.3,.92);light(1,2,3,.3,.92);
