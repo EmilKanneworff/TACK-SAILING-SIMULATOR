@@ -1679,6 +1679,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=SailingMap;
 <script src="assets/air-mode.js"></script>
 <script src="assets/simulation/damage.js"></script>
 <script src="assets/damage-view.js"></script>
+<script src="assets/repair-prompt.js"></script>
 <script src="assets/air-dock.js"></script>
 <script src="assets/rotor-voice.js"></script>
 <script src="assets/heli-cockpit.js"></script>
@@ -7668,6 +7669,34 @@ function reset(which=mode,preparedCourse,at){
     }
   }
 }
+// "Reparér båd?" (repair-prompt.js): she is made whole where she lies, upright,
+// dry and still, or in the nearest water that floats her. The trip goes on.
+function repairBoat(){
+  const old=state,model=B.get(old.boatId),land=globalThis.SailingWorld;
+  let spot={x:old.x,y:old.y,theta:old.theta,moved:false};
+  if(!old.tow){
+    spot=globalThis.TackDamage.refloat(model,spot,{swell:env.waveHeight||0,depth:(x,y)=>-land.heightAt(x,y),free:(x,y,theta)=>globalThis.SailingContact.fits(model,x,y,theta)})
+      ||{...R.safeLocation(old,model,old.theta),theta:old.theta,moved:true};
+  }
+  cancelRecoveryWatchdog();lastNetworkCorrection=null;crewRequest=null;recoveryNotice=null;resetRigControls();clearInput();
+  globalThis.TackDamageView?.end();
+  const initial={x:spot.x,y:spot.y,theta:spot.theta,vx:0,vy:0,time:old.time,seaState:old.seaState,seaStateRate:old.seaStateRate,waveProfile:old.waveProfile,atmosphere:old.atmosphere};
+  initial.crewSide=P.windwardCrewSide(P.windForState(initial,env))||-1;
+  state=Sim.createBoat(old.boatId,initial,env);
+  state.time=old.time;state.windClimate=old.windClimate;if(old.tow)state.tow=old.tow;
+  const rig=P.configFor(state),startSheet=SailingBoatCards.CARDS[state.boatId]?.startSheet??(rig.ballastMass&&!rig.propulsion?.45:null);
+  if(!state.tow&&startSheet!=null){state.sheet=P.sheetFromTrim(startSheet,state);state.boom=Math.sign(state.boom)*Math.min(Math.abs(state.boom),P.boomLimit(state.sheet,state));}
+  if(mode==='course')course.invalidate('Båden er repareret');
+  bridge?.reset(state);heldHelm.centre();look.reset();
+  lastGood=null;lastGoodAt=-Infinity;sheetTarget=state.sheet;previous=snapshot(state);acc=0;
+  if(world){world.lastTime=-1;world.cameraReady=false;}
+  $('recoverPanel').hidden=true;
+  $('sheetControl').value=String(Math.round(P.trimFromSheet(state.sheet,state)*100));
+  syncSettings();updateUI();$('sea').focus({preventScroll:true});
+  toast(spot.moved?'Båden er repareret og sat i vandet':'Båden er repareret',3);
+  return spot;
+}
+globalThis.TackRepairBoat=repairBoat;
 function start(which=mode,preparedCourse){
   const live=globalThis.FriVindLobby,fleet=live?.fleet;
   if(fleet?.session){

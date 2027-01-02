@@ -219,7 +219,7 @@ function warm(){
  if(Object.keys(CRAFT).filter(airborne).some(id=>kept[id]?.step!==3)||kept.seas?.scene!==scene||kept.seas.done<seas.length)later(40);
 }
 later(4000);
-function enter(id,game){
+function enter(id,game,where=null){
  const craft=CRAFT[id];if(!craft)return false;
  // From one craft straight to another: the first is put away and the boat given back first.
  if(mode.active)exit();
@@ -228,7 +228,7 @@ function enter(id,game){
  const scene=mode.scene||global.SAILING_GAME?.scene;
  if(scene&&global.TackCameraClear){try{mode.clear??=shared(scene);mode.clear.learn(scene,st.x,-st.y,0,true);for(let i=0;i<600&&mode.clear.queue.length;i++)mode.clear.learn(scene,st.x,-st.y,0);}catch{}}
  // Where she starts was found ahead if the boat has not moved since.
- const known=starts[id],at=known&&known.scene===scene&&Math.hypot(known.bx-st.x,known.by-st.y)<3?known.at:startFor(craft,world,st);
+ const known=starts[id],at=where?{...where}:known&&known.scene===scene&&Math.hypot(known.bx-st.x,known.by-st.y)<3?known.at:startFor(craft,world,st);
  const s=craft.physics.create(world,{...at});s.time=st.time||0;
  const saved={};for(const k of ['x','y','theta','vx','vy','omega','heave','airborne'])saved[k]=st[k];
  Object.assign(mode,{active:true,id,s,prev:null,camera:0,world,game,saved,camPos:null});
@@ -285,6 +285,23 @@ addEventListener('wheel',e=>{
  const step=-Math.sign(e.deltaY);mode.wheel=(mode.wheel||0)+step;
 },{capture:true,passive:false});
 function restart(){const id=mode.id,game=mode.game;exit();enter(id,game);}
+// A crashed craft made whole near where she lies ("Reparér båd?").
+function repair(){
+ if(!mode.active||!mode.s.crashed)return false;
+ const id=mode.id,game=mode.game,s=mode.s,world=mode.world,at=repairSpot(CRAFT[id].physics.CARD,world,s,global.TackDamage?.refloat);
+ exit();return enter(id,game,at);
+}
+// A float plane goes to the nearest water. A helicopter stands up on the nearest
+// level, clear ground; with none near she is started as anywhere else.
+function repairSpot(card,world,s,refloat){
+ const theta=A.angles(s.q).theta,time=s.time||0;
+ const ground=(x,y)=>{const g=world.ground(x,y);return g!=null&&g>=world.water(x,y,time)-.05?g:null;};
+ if(card.type!=='helicopter')return refloat?.({length:card.length||9,beam:card.span||11,draft:.6},{x:s.x,y:s.y,theta},{depth:(x,y)=>{const g=world.ground(x,y);return g==null?60:world.water(x,y,time)-g;},free:(x,y)=>!world.solid?.(x,y,world.water(x,y,time)+1)})||null;
+ const reach=card.rotor?.radius||4;
+ const level=(x,y)=>{const h=ground(x,y);if(h==null)return false;for(let j=0;j<8;j++){const u=x+reach*Math.cos(j*Math.PI/4),v=y+reach*Math.sin(j*Math.PI/4),g=ground(u,v);if(g==null||Math.abs(g-h)>.5||world.solid?.(u,v,h+1.5))return false;}return !world.solid?.(x,y,h+1.5);};
+ for(let r=0;r<=200;r+=4)for(let j=0,n=Math.max(1,Math.round(r));j<n;j++){const x=s.x+r*Math.cos(2*Math.PI*j/n),y=s.y+r*Math.sin(2*Math.PI*j/n);if(level(x,y))return {x,y,theta};}
+ return null;
+}
 
 // The sticks from the keys. Up arrow is the stick forward: nose down.
 function inputFrom(keys,stick=null){
@@ -573,7 +590,7 @@ function others(scene,fleet,dt){
  for(const [id,f] of flown)if(!near.has(id)){forget(f);global.TackRotorWash?.clear('mp:'+id);flown.delete(id);}
  hear(scene,dt);
 }
-global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,fixed,draw,picker,worldFor,padNear,inputFrom,mode,pose,readable,others,
+global.TackAirMode={get active(){return mode.active;},get id(){return mode.id;},get state(){return mode.s;},enter,exit,repair,repairSpot,fixed,draw,picker,worldFor,padNear,inputFrom,mode,pose,readable,others,
  // Whether every craft is made ready ahead, for tests and for looking into.
  get prepared(){return Object.keys(CRAFT).filter(airborne).every(id=>kept[id]?.step===3)&&!!kept.seas&&kept.seas.done>=(global.SAILING_GAME?.scene?.seas||[]).filter((sea,i)=>i>=2&&sea).length;},
  // Who of the others is heard now, for tests and for looking into.

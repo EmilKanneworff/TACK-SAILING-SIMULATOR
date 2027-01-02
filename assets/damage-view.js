@@ -608,6 +608,8 @@ function frame(scene,s,env){
  const now=performance.now(),dt=global.SAILING_GAME?.paused?0:Math.min(.1,(now-lastTime)/1000);lastTime=now;
  const air=global.TackAirMode?.active?global.TackAirMode.mode:null;
  const key=air?air.s:global.SAILING_GAME?.state;if(!key)return;
+ // "Reparér båd?": asked also of a flying craft in a shared game.
+ global.TackRepairPrompt?.frame(dt,air,run?.key===key?run.d:null,key);
  if(!dmg.enabled()||global.FriVindLobby?.fleet?.inWorld){end();return;}
  const card=air?air.s.card:global.SailingBoats.get(key.boatId);
  if(!run||run.key!==key||run.scene!==scene||run.card.id!==card.id){if(air&&!air.model){end();return;}begin(scene,key,card,!!air);run.n=air?0:key.touch?.n||0;}

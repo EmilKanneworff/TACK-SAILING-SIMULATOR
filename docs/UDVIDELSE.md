@@ -68,6 +68,8 @@ huden `tube` (gummibåd/RIB), vægt over 15 t (stor), motorbåd, ellers sejlbåd
 mod det ramte (`TARGET`), fender/dæk (`soft`) og vægten. Grænserne står pr. klasse i `CLASSES`, og alle klasser tager skade.
 `jumpAt` er det trin, hvor folkene springer fra borde. Ild kun med motor og brændstof, i trin 3 og ikke i vand.
 Både meldes gennem `state.touch`; fly gennem deres egne `crashed` og `broken`. Skriv aldrig et fartøjs navn i de to filer.
+"Reparér båd?" (`assets/repair-prompt.js`, tasten J, kun mens spørgsmålet står) kommer 5,5 s efter, at hun er ude af spil (`jumpAt`) eller styrtet.
+`refloat` i `damage.js` finder vandet ud fra kortets `draft`, `daggerDepth`, `rudderDepth` og `foilDrop`: en ny båd får det selv.
 
 ## Sådan tilføjer du en båd
 
