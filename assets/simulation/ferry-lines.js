@@ -20,13 +20,29 @@ const ACCEL=.12;
 // Within a harbour she keeps to harbour speed.
 const HARBOUR={radius:120,knots:4};
 /* `legs[k]` runs from stops[k] to stops[k+1] (the last back to the first), as
- * points [x, y] from the one berth to the next. `knots` is her speed at sea,
- * `dwell` the minutes alongside. A round trip takes what it takes; she then
- * waits at the first harbour for the next departure on the clock, every
- * `every` minutes from midnight. */
+ * points [x, y] from the one berth to the next; the other way round she sails
+ * the same points backwards. `knots` is her speed at sea, `dwell` the least
+ * minutes alongside.
+ * `trips` is her summer timetable, as the ferry companies print it: each trip
+ * the harbours in the order she calls and the time she leaves each (Danish
+ * time), then home to the first. The chart is smaller than the sea, so she is
+ * mostly early, and lies alongside until the time printed. Night and the hours
+ * between trips she lies at the first harbour.
+ * Bjørnø: bjoernoefaergen.dk, summer 1 May-30 September, weekdays with the
+ * school-holiday trips (c) and those on request (a, b, d, *).
+ * Lyø and Avernakø: oefaergen.fmk.dk, high season 1 June-31 August 2027, a
+ * Friday (the 20.00 sails on Fridays); she calls at Avernakø first on the 8.00
+ * and 16.00. The game keeps no weekday: every day is that summer day. */
+const F='faaborg-havn',BJ='bjorno-havn',LY='lyo-havn',AV='avernako-havn';
 const LINES=[
- {id:'bjorno',boat:'ferry',name:'Bjørnø-færgen',stops:['faaborg-havn','bjorno-havn'],knots:8,dwell:4,every:20,legs:null},
- {id:'lyo',boat:'faaborg3',name:'Lyø-færgen',stops:['faaborg-havn','lyo-havn','avernako-havn'],knots:11,dwell:5,every:30,legs:null}
+ {id:'bjorno',boat:'ferry',name:'Bjørnø-færgen',stops:[F,BJ],knots:8,dwell:4,legs:null,trips:[
+  [[F,'06:05'],[BJ,'06:25']],[[F,'06:50'],[BJ,'07:25']],[[F,'08:00'],[BJ,'08:30']],[[F,'10:00'],[BJ,'10:50']],
+  [[F,'11:10'],[BJ,'11:30']],[[F,'13:10'],[BJ,'13:40']],[[F,'15:00'],[BJ,'15:30']],[[F,'16:15'],[BJ,'16:40']],
+  [[F,'17:00'],[BJ,'17:20']],[[F,'17:45'],[BJ,'18:05']]]},
+ {id:'lyo',boat:'faaborg3',name:'Lyø-færgen',stops:[F,LY,AV],knots:11,dwell:5,legs:null,trips:[
+  [[F,'05:50'],[LY,'06:30'],[AV,'07:00']],[[F,'08:00'],[AV,'08:30'],[LY,'09:00']],[[F,'10:00'],[LY,'10:40'],[AV,'11:10']],
+  [[F,'12:00'],[LY,'12:40'],[AV,'13:10']],[[F,'14:00'],[LY,'14:40'],[AV,'15:10']],[[F,'16:00'],[AV,'16:30'],[LY,'17:00']],
+  [[F,'18:00'],[LY,'18:40'],[AV,'19:10']],[[F,'20:00'],[LY,'20:40'],[AV,'21:10']]]}
 ];
 const WAYS=/*WAYS*/{
  bjorno:[
@@ -107,35 +123,68 @@ function plan(line,k,{cell=14,margin=1.2}={}){
 /* ---- The timetable -------------------------------------------------------
  * Each leg as distance run against time, from the speed she can make at each
  * point: harbour speed near a harbour, gathering and taking off way at the
- * ends. Made once per line. */
+ * ends. Made once per leg, either way round. */
+function leg(line,pts,from,to){
+ const cruise=line.knots*KNOT,harbours=[port(from),port(to)];
+ const at=[0];for(let i=1;i<pts.length;i++)at.push(at[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+ const L=at.at(-1),STEP=2,s=[],t=[];
+ const point=d=>{let i=1;while(i<at.length-1&&at[i]<d)i++;const u=(d-at[i-1])/((at[i]-at[i-1])||1);return [pts[i-1][0]+(pts[i][0]-pts[i-1][0])*u,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*u];};
+ let time=0;
+ for(let d=0;d<=L+STEP;d+=STEP){
+  const x=Math.min(d,L),[px,py]=point(x);
+  const near=Math.min(...harbours.map(p=>p?Math.hypot((p.cx??p.x)-px,(p.cy??p.y)-py):Infinity));
+  const speed=Math.max(.6,Math.min(cruise,Math.sqrt(2*ACCEL*x+.36),Math.sqrt(2*ACCEL*(L-x)+.36),near<HARBOUR.radius?HARBOUR.knots*KNOT:Infinity));
+  s.push(x);t.push(time);time+=STEP/speed;if(x>=L)break;
+ }
+ // She lies as her berths have her, and turns from that once clear of the quay.
+ const heads=[berthOf(line,from),berthOf(line,to)].map(q=>q?q.heading:null);
+ const ends=[at[1],L-at.at(-2)],way=d=>{const [ax,ay]=point(Math.max(0,d-12)),[bx,by]=point(Math.min(L,d+12));return Math.atan2(by-ay,bx-ax);};
+ // Where she is on her way at the end of the turn, and which way round she
+ // turns to get there: chosen once, so a berth that points against her way
+ // (bow in, backing out) never flips her from one side to the other.
+ const settled=[way(Math.min(L/2,ends[0]+50)),way(Math.max(L/2,L-ends[1]-50))];
+ const turns=heads.map((h,i)=>h===null?0:wrap(settled[i]-h));
+ return {from,to,pts,at,L,s,t,time:t.at(-1),point,heads,ends,settled,turns};
+}
+const minutes=hm=>{const [h,m]=hm.split(':').map(Number);return h*3600+m*60;};
+/* The day as she sails it, in seconds after midnight: every leg with the
+ * moment she casts off, in order. She leaves a harbour at the time printed, or
+ * when her least minutes alongside are up if she came late. */
 function build(line){
  if(line.built||!line.legs)return line.built||null;
- const cruise=line.knots*KNOT,ports=line.stops.map(port),c=config(line.boat);
- const legs=line.legs.map((pts,k)=>{
-  const at=[0];for(let i=1;i<pts.length;i++)at.push(at[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-  const L=at.at(-1),harbours=[ports[k],ports[(k+1)%ports.length]],STEP=2,s=[],t=[];
-  const point=d=>{let i=1;while(i<at.length-1&&at[i]<d)i++;const u=(d-at[i-1])/((at[i]-at[i-1])||1);return [pts[i-1][0]+(pts[i][0]-pts[i-1][0])*u,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*u];};
-  let time=0;
-  for(let d=0;d<=L+STEP;d+=STEP){
-   const x=Math.min(d,L),[px,py]=point(x);
-   const near=Math.min(...harbours.map(p=>Math.hypot((p.cx??p.x)-px,(p.cy??p.y)-py)));
-   const speed=Math.max(.6,Math.min(cruise,Math.sqrt(2*ACCEL*x+.36),Math.sqrt(2*ACCEL*(L-x)+.36),near<HARBOUR.radius?HARBOUR.knots*KNOT:Infinity));
-   s.push(x);t.push(time);time+=STEP/speed;if(x>=L)break;
+ const ways=new Map(),dwell=line.dwell*60;
+ line.stops.forEach((id,k)=>{const to=line.stops[(k+1)%line.stops.length],pts=line.legs[k];
+  ways.set(id+'>'+to,leg(line,pts,id,to));if(!ways.has(to+'>'+id))ways.set(to+'>'+id,leg(line,[...pts].reverse(),to,id));});
+ const legs=[],home=line.stops[0];let free=0;
+ for(const trip of line.trips){
+  const calls=[...trip,[home,null]];
+  for(let i=0;i<trip.length;i++){
+   const [from,time]=calls[i],to=calls[i+1][0],w=ways.get(from+'>'+to);
+   if(!w)throw new Error(line.id+': no way from '+from+' to '+to);
+   const go=Math.max(minutes(time),free+(legs.length?dwell:0));
+   legs.push({leg:w,go,come:go+w.time});free=go+w.time;
   }
-  // She lies as her berths have her, and turns from that once clear of the quay.
-  const heads=[berthOf(line,line.stops[k]),berthOf(line,line.stops[(k+1)%line.stops.length])].map(q=>q?q.heading:null);
-  const ends=[at[1],L-at.at(-2)],way=d=>{const [ax,ay]=point(Math.max(0,d-12)),[bx,by]=point(Math.min(L,d+12));return Math.atan2(by-ay,bx-ax);};
-  // Where she is on her way at the end of the turn, and which way round she
-  // turns to get there: chosen once, so a berth that points against her way
-  // (bow in, backing out) never flips her from one side to the other.
-  const settled=[way(Math.min(L/2,ends[0]+50)),way(Math.max(L/2,L-ends[1]-50))];
-  const turns=heads.map((h,i)=>h===null?0:wrap(settled[i]-h));
-  return {pts,at,L,s,t,time:t.at(-1),point,heads,ends,settled,turns};
- });
- // Her minutes at every harbour, the first included.
- const dwell=line.dwell*60,round=legs.reduce((a,l)=>a+l.time+dwell,0),period=Math.max(1,Math.ceil(round/(line.every*60)))*line.every*60;
- line.built={legs,dwell,round,period,length:c?.length||20};
+ }
+ line.built={legs,ways,dwell,home,length:config(line.boat)?.length||20};
  return line.built;
+}
+/* Seconds after midnight in Denmark at `clock` (seconds since 1970, UTC), and
+ * that midnight, so every window and the server agree. The offset, summer or
+ * winter time, is asked once an hour. */
+let zone={hour:NaN,offset:3600};
+function danish(clock){
+ const hour=Math.floor(clock/3600);
+ if(hour!==zone.hour){
+  let offset=3600;
+  try{
+   const f=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Copenhagen',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+   const p=Object.fromEntries(f.formatToParts(new Date(hour*3600e3)).map(x=>[x.type,x.value]));
+   offset=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute)/1000-hour*3600;
+  }catch{}
+  zone={hour,offset};
+ }
+ const local=clock+zone.offset,day=Math.floor(local/86400);
+ return {t:local-day*86400,midnight:day*86400-zone.offset,day};
 }
 
 /* Where the line's ferry is at `clock` seconds (the time of day as the page
@@ -143,21 +192,18 @@ function build(line){
  * whether she lies alongside, and where. Null for a line without a way. */
 function at(line,clock){
  const b=build(line);if(!b)return null;
- let t=((clock%b.period)+b.period)%b.period;const trip=Math.floor(clock/b.period);
- // She leaves the first harbour as the period begins, lies her minutes at each
- // of the others, and at the first again until the next departure.
- for(let k=0;k<b.legs.length;k++){
-  if(k){if(t<b.dwell)return {...alongside(line,b,k,t,b.dwell),trip};t-=b.dwell;}
-  if(t<b.legs[k].time)return {...under(line,b.legs[k],t),trip};
-  t-=b.legs[k].time;
- }
- const rest=b.period-(b.round-b.dwell);
- // Back at the first harbour after the last leg: the next trip's wait.
- return {...alongside(line,b,0,t,rest),trip:trip+1};
+ const {t,day}=danish(clock),L=b.legs;
+ let k=0;while(k<L.length&&L[k].go<=t)k++;
+ // Under way on the leg she last cast off on.
+ if(k&&t<L[k-1].come)return {...under(line,L[k-1].leg,t-L[k-1].go),trip:day*100+k-1};
+ // Alongside: where the last leg brought her (home overnight), until the next.
+ const came=k?L[k-1]:null,next=k<L.length?L[k]:{go:L[0].go+86400};
+ const where=came?came.leg.to:b.home,since=came?t-came.come:t+86400-L.at(-1).come;
+ return {...alongside(line,where,since,next.go-t),trip:day*100+k};
 }
-function alongside(line,b,k,t,wait){
- const berth=berthOf(line,line.stops[k]),pts=b.legs[k].pts,[x,y]=pts[0];
- return {line:line.id,boat:line.boat,x,y,theta:berth?berth.heading:0,speed:0,vx:0,vy:0,alongside:line.stops[k],since:t,leaves:wait-t};
+function alongside(line,id,since,leaves){
+ const b=line.built,w=[...b.ways.values()].find(w=>w.from===id),berth=berthOf(line,id),[x,y]=w.pts[0];
+ return {line:line.id,boat:line.boat,x,y,theta:berth?berth.heading:0,speed:0,vx:0,vy:0,alongside:id,since,leaves};
 }
 function under(line,leg,t){
  let lo=0,hi=leg.t.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(leg.t[m]<=t)lo=m;else hi=m;}
@@ -176,12 +222,14 @@ function all(clock,sailed=[]){return LINES.filter(l=>l.legs&&!sailed.includes(l.
 // The next departure of each line from each of its harbours after `clock`.
 function departures(line,clock){
  const b=build(line);if(!b)return [];
- const start=clock-((clock%b.period)+b.period)%b.period;let t=0;const out=[];
- for(let k=0;k<b.legs.length;k++){if(k)t+=b.dwell;out.push({from:line.stops[k],at:start+t});t+=b.legs[k].time;}
- return out.map(d=>d.at<clock?{...d,at:d.at+b.period}:d);
+ const {t,midnight}=danish(clock);
+ return line.stops.map(id=>{
+  const next=b.legs.find(l=>l.leg.from===id&&l.go>t)||b.legs.find(l=>l.leg.from===id);
+  return {from:id,at:midnight+next.go+(next.go>t?0:86400)};
+ });
 }
 // The time of day the page goes by.
 const clock=()=>Date.now()/1000;
 
-root.TackFerryLines={LINES,plan,build,at,all,departures,clock,berthOf,wet,HARBOUR};
+root.TackFerryLines={LINES,plan,build,at,all,departures,danish,clock,berthOf,wet,HARBOUR};
 });
