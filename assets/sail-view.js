@@ -359,26 +359,159 @@ class SheetRope{
   this.fill(out,rest,moved?RINGS:FLOOR+1);
  }
  fill(out,rest,rings){
-  const {position,normal,uv}=this.mesh.geometry.attributes,a=position.array,b=normal.array,w=uv.array,p=this.path;
+  const {position,normal,uv}=this.mesh.geometry.attributes,w=uv.array,p=this.path;
   const far=(o,l)=>{const x=p[o]-p[l],y=p[o+1]-p[l+1],z=p[o+2]-p[l+2];return Math.sqrt(x*x+y*y+z*z);};
   let mark=out;for(let i=1;i<=HAND;i++)mark-=far(i*3,i*3-3);
   for(let i=0,k=0;i<rings;i++){
    const o=i*3,l=Math.max(0,o-3),r=Math.min(RINGS*3-3,o+3);
    // The marks follow the rope, so each place is told in metres of rope.
    if(i&&i<=HAND)mark+=far(o,l);else if(i>HAND)mark=i<FLOOR?out+(ROPE-rest-out)*(i-HAND)/LIFT:ROPE-Math.max(0,rest-(i-FLOOR)*STEP);
-   let x=p[r]-p[l],y=p[r+1]-p[l+1],z=p[r+2]-p[l+2],q=1/(Math.sqrt(x*x+y*y+z*z)+1e-9);x*=q;y*=q;z*=q;
-   // Two directions square to the rope.
-   let ux=z,uz=-x;q=Math.sqrt(ux*ux+uz*uz);if(q<.05){ux=1;uz=0;q=1;}ux/=q;uz/=q;
-   const vx=y*uz,vy=z*ux-x*uz,vz=-y*ux;
-   for(let n=0;n<SIDES;n++,k++){
-    const co=n===0?1:n===2?-1:0,si=n===1?1:n===3?-1:0,nx=ux*co+vx*si,ny=vy*si,nz=uz*co+vz*si,m=k*3;
-    a[m]=p[o]+THICK*nx;a[m+1]=p[o+1]+THICK*ny;a[m+2]=p[o+2]+THICK*nz;b[m]=nx;b[m+1]=ny;b[m+2]=nz;
-    w[k*2]=n/SIDES;w[k*2+1]=mark/MARKS;
-   }
+   ring(position.array,normal.array,k,p,o,p[r]-p[l],p[r+1]-p[l+1],p[r+2]-p[l+2],THICK);
+   for(let n=0;n<SIDES;n++,k++){w[k*2]=n/SIDES;w[k*2+1]=mark/MARKS;}
   }
   position.needsUpdate=normal.needsUpdate=uv.needsUpdate=true;
  }
 }
+// The corners of a rope round its middle at p[o], the rope running along x, y, z.
+function ring(a,b,k,p,o,x,y,z,r){
+ let q=1/(Math.sqrt(x*x+y*y+z*z)+1e-9);x*=q;y*=q;z*=q;
+ // Two directions square to the rope.
+ let ux=z,uz=-x;q=Math.sqrt(ux*ux+uz*uz);if(q<.05){ux=1;uz=0;q=1;}ux/=q;uz/=q;
+ const vx=y*uz,vy=z*ux-x*uz,vz=-y*ux;
+ for(let n=0;n<SIDES;n++,k++){
+  const co=n===0?1:n===2?-1:0,si=n===1?1:n===3?-1:0,nx=ux*co+vx*si,ny=vy*si,nz=uz*co+vz*si,m=k*3;
+  a[m]=p[o]+r*nx;a[m+1]=p[o+1]+r*ny;a[m+2]=p[o+2]+r*nz;b[m]=nx;b[m+1]=ny;b[m+2]=nz;
+ }
+}
+// The sheets of a boat with winches as ropes with a body and a pattern: the sheet
+// from the clew, the turns on the drum, the fall into the cockpit and the tail that
+// lies on the floor. Each sheet has one length, so what is hauled in lands in the
+// tail, and the pattern runs through the blocks and round the drum with it. It is
+// all one mesh, drawn from the lines the boat has already placed. The boat's data
+// `sheetGear` tells the rope: its length, its colours and the way down to the floor.
+const DRUM=.103,PITCH=.017,AROUND=14,MOST=4,WIND=2.5,PIECE=.06,HEAP=8,CAPS=3,MAINS=6,WEAVE=.18;
+// Rings of a jib sheet: the run to the drum, the turns, the fall and the tail.
+const PART=10+2*MOST*AROUND+16+2*Math.round(HEAP/PIECE),ALL=2*PART+MAINS+4*CAPS;
+// Turns on the drum of the sheet that draws and of the one that does not, as the
+// crew has them through a tack.
+function turnsFor(phase,working,since){
+ if(phase==='klar'||phase==='drejer')return working?3.5:2;
+ if(phase==='slip'||phase==='hal')return working?(since<1.6?2:3.5):.4;
+ return working?3.5:1;
+}
+class SheetGear{
+ constructor(scene){
+  const T=scene.T,g=new T.BufferGeometry(),count=ALL*SIDES,index=[];this.scene=scene;this.spec=scene.model.sheetGear;
+  for(const [name,size] of [['position',3],['normal',3],['uv',2]])g.setAttribute(name,new T.BufferAttribute(new Float32Array(count*size),size).setUsage(T.DynamicDrawUsage));
+  // Rings come in pairs, one pair to each straight piece, so a rope does not
+  // pinch where it turns sharply.
+  for(let i=0;i<ALL;i+=2)for(let k=0;k<SIDES;k++){const a=i*SIDES+k,b=i*SIDES+(k+1)%SIDES;index.push(a,a+SIDES,b,b,a+SIDES,b+SIDES);}
+  g.setIndex(index);
+  this.mesh=scene.mesh(g,new T.MeshStandardMaterial({roughness:.82,envMapIntensity:.22}),scene.hull);
+  this.mesh.name='sheet-gear';this.mesh.frustumCulled=false;this.mesh.castShadow=true;
+  this.paint(this.spec);
+  this.jib=[0,1].map(()=>({turns:null,drum:0,used:null,tail:0,heap:null}));
+  this.time=null;this.on=false;this.eye=scene.V(0,0,0);
+ }
+ // Two ropes side by side in one picture: the jib sheets left, the mainsheet right.
+ paint({jib,main}){
+  const T=this.scene.T,canvas=document.createElement('canvas');canvas.width=16;canvas.height=64;
+  const q=canvas.getContext('2d');
+  [jib,main].forEach(([base,fleck],n)=>{
+   const x=n*8;q.fillStyle=base;q.fillRect(x,0,8,64);
+   // Flecks woven in on the slant, as in a braided cover.
+   q.fillStyle=fleck;for(let i=0;i<8;i++)q.fillRect(x+(i%4)*2,i*8,2,5);
+  });
+  const map=new T.CanvasTexture(canvas);map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  this.mesh.material.map?.dispose();this.mesh.material.map=map;this.mesh.material.needsUpdate=true;
+ }
+ // Seen from near enough that the turns can be told from a line, and on more than Low.
+ near(s){
+  const {scene}=this,profile=scene.graphicsProfile,reach=Math.min(12+2.6*scene.model.length,profile?.detailRanges?.[0]??Infinity);
+  if(profile?.compactSails||s.capsized)return false;
+  if(!scene.camera)return true;
+  scene.hull.getWorldPosition(this.eye);
+  return scene.camera.position.distanceTo(this.eye)<reach*(this.on?1.1:1);
+ }
+ // Points of a line of the boat.
+ points(line){
+  const p=line.geometry.attributes.position;
+  return Array.from({length:p.count},(_,i)=>[p.getX(i),p.getY(i),p.getZ(i)]);
+ }
+ // Straight pieces through the points. `out.mark` is how far along the rope.
+ run(out,points){
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],l=Math.sqrt(x*x+y*y+z*z);
+   out.list.push([a,x,y,z,out.mark],[b,x,y,z,out.mark+=l]);out.long+=l;
+  }
+ }
+ // Write the rings of a part from ring `from`, and close up the rest of its room.
+ write(from,room,list,column,radius){
+  const {position,normal,uv}=this.mesh.geometry.attributes,w=uv.array;
+  const shut=list.length?list[list.length-1]:[[0,0,0],1,0,0,0];
+  for(let i=0,k=from*SIDES;i<room;i++){
+   const [p,x,y,z,mark]=list[i]||shut;
+   ring(position.array,normal.array,k,p,0,x,y,z,i<list.length?radius:0);
+   for(let n=0;n<SIDES;n++,k++){w[k*2]=column+.06+n*.12;w[k*2+1]=mark/WEAVE;}
+  }
+ }
+ update(s){
+  const {scene,spec,mesh}=this,jibs=scene.jibSheets||[],lines=[scene.mainSheet,...jibs].filter(Boolean);
+  this.on=this.near(s);mesh.visible=this.on;
+  for(const line of lines)line.userData.dressed=this.on;
+  if(!this.on){this.time=null;return;}
+  const time=s.time??0,dt=this.time===null||time<this.time||time-this.time>.5?0:time-this.time;this.time=time;
+  const tack=global.TackPhase.read(this.tack||={},s),floor=scene.model.cockpit.floorY+.004;
+  const main={list:[],mark:0,long:0};
+  if(scene.mainSheet?.visible)this.run(main,this.points(scene.mainSheet));
+  this.write(2*PART,MAINS,main.list,.5,.010);
+  const shown=jibs.length===2&&jibs[0].visible;
+  // The clew tells which sheet draws; after the wind has crossed, the boom does.
+  const clew=shown?this.points(jibs[0])[0]:null,acting=tack.phase==='slip'||tack.phase==='hal',lee=(acting?tack.lee:Math.sign(clew?.[2]||0))||1;
+  for(let n=0;n<2;n++){
+   const side=n?1:-1,part=this.jib[n],winch=global.SailingBoats.jibWinch(scene.model,side),capFrom=2*PART+MAINS+n*2*CAPS;
+   const drum=scene.winches?.find(w=>w.x===winch.x&&Math.sign(w.z)===side)?.drum;
+   if(!shown||!drum){this.write(n*PART,PART,[],0,0);this.write(capFrom,2*CAPS,[],.5,0);part.used=null;continue;}
+   const want=turnsFor(tack.phase,side===lee,tack.since);
+   part.turns=dt&&part.turns!==null?part.turns+clamp(want-part.turns,-WIND*dt,WIND*dt):want;
+   // From the clew to the drum, the turns up it and off again towards the cockpit.
+   const line=this.points(jibs[n]);line.pop();
+   const last=line[line.length-1],start=Math.atan2(last[2]-winch.z,last[0]-winch.x);
+   const at=(angle,y)=>[winch.x+DRUM*Math.cos(angle),y,winch.z+DRUM*Math.sin(angle)];
+   const out={list:[],mark:0,long:0},steps=Math.max(1,Math.round(part.turns*AROUND)),turn=part.turns*2*Math.PI*side;
+   const helix=Array.from({length:steps+1},(_,i)=>at(start+turn*i/steps,drum.y+PITCH*part.turns*i/steps));
+   this.run(out,[...line,helix[0]]);this.run(out,helix);
+   // Over the jaws at the top, over the coaming and down.
+   const way=[helix[steps],[winch.x,drum.y+PITCH*part.turns+.025,winch.z-side*DRUM],...spec.fall.map(([z,y],i)=>[winch.x+.04*(i+1),y,side*z])];
+   // Straight down the front of the bench to the floor.
+   const edge=way[way.length-1],end=[edge[0],floor+THICK*2,edge[2]-side*.03];way.push(end);
+   this.run(out,way);
+   // What is left of the sheet lies on the floor.
+   const left=clamp(spec.length-out.long,.5,HEAP);
+   // The drum only turns when the sheet is hauled.
+   if(part.used!==null&&dt&&side===lee)part.drum+=Math.max(0,part.used-out.long)/DRUM;
+   part.used=out.long;part.tail=dt?part.tail+(left-part.tail)*Math.min(1,dt*6):left;
+   const z=[side*.08,side*.54].sort((a,b)=>a-b);
+   part.heap||=global.SailingDeckLife.heap(23+n,[winch.x-.05,winch.x+.85,...z],HEAP,floor,THICK*2);
+   const lie=l=>{const q=clamp(l/.045,0,part.heap.length-1.001),i=Math.floor(q),f=q-i,a=part.heap[i],b=part.heap[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];};
+   // The tail, from where it is picked up to its free end.
+   const tail=[end,lie(part.tail)];
+   for(let l=part.tail-PIECE;l>0;l-=PIECE)tail.push(lie(l));
+   this.run(out,tail);
+   this.write(n*PART,PART,out.list,0,.009);
+   // Marks on the top of the drum that go round with it.
+   const caps=[];
+   for(let i=0;i<CAPS;i++){
+    const a=side*part.drum+i*2*Math.PI/CAPS,r=q=>[winch.x+q*Math.cos(a),drum.top,winch.z+q*Math.sin(a)],p=r(.035),q=r(.072);
+    caps.push([p,q[0]-p[0],0,q[2]-p[2],0],[q,q[0]-p[0],0,q[2]-p[2],.05]);
+   }
+   this.write(capFrom,2*CAPS,caps,.5,.006);
+  }
+  const {position,normal,uv}=mesh.geometry.attributes;position.needsUpdate=normal.needsUpdate=uv.needsUpdate=true;
+ }
+}
+SheetGear.turnsFor=turnsFor;
+SailView.SheetGear=SheetGear;
 SailView.SheetRope=SheetRope;
 global.SailView=SailView;
 })(globalThis);
