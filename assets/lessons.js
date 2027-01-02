@@ -7,6 +7,14 @@
   // until: tells (the close-up is open), word ('haul', 'ease', 'good': what the
   // sheet's word says), trim (how far in the sheet is, 0 to 1, from and to), turned (degrees from the course the step began on), and
   // hold (seconds of sailing it must be so). A step without until has "Videre".
+  // speed (knots through the tack lesson), tacked (she has put her bow through
+  // the wind), kept (knots she never fell under while near head to wind), puff
+  // (in a puff or out of it), eased and hauled (the sheet moved since the step
+  // began), ride (a puff eased out and hauled in again), gave (kept clear of
+  // the practice boat).
+  // meet: a practice boat is sent: `angle` is the player's course off the wind
+  // and `other` hers, degrees, the sign says the tack; `pace` is her share of
+  // the player's speed where she is to be overtaken.
   // needs: what the boat must be able to do, or the step is left out.
   const LESSONS=[
     {id:'telltails',title:'Tell tails',about:'Trådene, der viser om sejlet står rigtigt',
@@ -19,10 +27,35 @@
         {text:'Find midten. Slæk og hal, til der står GODT over storsejlet.',point:['#tellView'],until:{word:'good',hold:2}},
         {title:'Prøv selv',text:'Drej båden med A eller D. Trim så til, til trådene strømmer igen, og hold det i 3 sekunder.',point:['#tellView'],until:{turned:25,word:'good',hold:3}}
       ]},
-    {id:'tacking',title:'Stagvend uden at gå i stå',about:'Fart først, så roret, så skødet'},
+    {id:'tacking',title:'Stagvend uden at gå i stå',about:'Fart først, så roret, så skødet',needs:'tack',
+      without:'Et råsejl kan ikke stagvende. Vælg en anden sejlbåd under Vælg båd.',
+      sea:{speed:5,direction:200,x:0,y:-9500,angle:60,trimmed:true,balanced:true},
+      steps:[
+        {text:'At stagvende er at dreje stævnen gennem vinden. Uden fart går båden i stå.'},
+        {text:'Fart først: sejl på skrå op mod vinden, og trim med W og S, til farten er god.',point:['.helm-keys','#bridgeThrottle'],until:{speed:2,hold:3}},
+        {text:'Vend: hold A, og drej op gennem vinden. Når sejlet fylder på den anden side, så tryk 0 (ret roret).',point:['.helm-keys'],until:{tacked:true}},
+        {text:'Fald lidt af med D, hvis båden står stille. Hal ind, og få farten igen.',point:['.helm-keys','#bridgeThrottle'],until:{speed:2,hold:3}},
+        {title:'Prøv selv',text:'Vend tilbage: få fart, hold D helt gennem vinden, og tryk 0. Farten må ikke dø undervejs.',until:{tacked:true,speed:2,kept:.5,hold:1}}
+      ]},
     {id:'reef',title:'Reb sejlet',about:'Mindre sejl, når det blæser'},
-    {id:'gusts',title:'Vindpust',about:'Se pustet komme, og vær klar'},
-    {id:'rules',title:'Hvem skal vige?',about:'De vigtigste vigeregler'}
+    {id:'gusts',title:'Vindpust',about:'Se pustet komme, og vær klar',
+      sea:{speed:6,direction:200,x:0,y:-9500,angle:70,gusts:.8,trimmed:true,balanced:true},
+      steps:[
+        {text:'Vinden kommer i pust. Et pust ses som mørkt vand til luv, før det rammer.'},
+        {text:'Sejl videre, og hold øje med vandet til luv. Vent på det næste pust.',until:{puff:true}},
+        {text:'Nu er pustet her. Slæk lidt ud: tryk S.',point:['.helm-keys','#bridgeThrottle'],until:{eased:.08}},
+        {text:'Vent, til pustet er væk. Hal så ind igen med W.',point:['.helm-keys','#bridgeThrottle'],until:{puff:false,hauled:.05}},
+        {title:'Prøv selv',text:'Næste pust: slæk, når det rammer, og hal ind, når det er forbi.',until:{ride:.06}}
+      ]},
+    {id:'rules',title:'Hvem skal vige?',about:'De vigtigste vigeregler',
+      sea:{speed:5,direction:200,x:0,y:-9500,angle:50,trimmed:true,balanced:true},
+      steps:[
+        {text:'Når to både mødes, skal den ene vige. Pilen og teksten øverst siger, når det er dig.'},
+        {text:'Modsatte halse: har du vinden fra bagbord, viger du. Fald af med D, og gå bag om.',point:['.helm-keys'],meet:{angle:50,other:-50},until:{gave:true}},
+        {text:'Samme halse, og du er til luv: så viger du. Luf op med A, væk fra den anden.',point:['.helm-keys'],meet:{angle:80,other:62},until:{gave:true}},
+        {text:'Indhenter du en båd bagfra, viger du. Styr uden om med A eller D.',point:['.helm-keys'],meet:{angle:80,other:80,pace:.45},until:{gave:true}},
+        {title:'Prøv selv',text:'Der kommer en båd. Se, hvor vinden kommer fra, og vig i god tid.',meet:{angle:65,other:-45},until:{gave:true}}
+      ]}
   ];
   const SLIP=2.5; // seconds a word may slip before the count starts over
   const WORDS={haul:1,ease:-1,good:0};
@@ -33,7 +66,26 @@
     if(!until)return false;
     memo.from??=facts.heading;
     if(until.turned&&!memo.turned)memo.turned=turn(facts.heading,memo.from)>=until.turned;
-    const ok=(!until.tells||facts.tells)&&(!until.trim||facts.trim>=until.trim[0]&&facts.trim<=until.trim[1])&&(until.word==null||facts.word===WORDS[until.word])&&(!until.turned||memo.turned);
+    const tacked=!until.tacked||crossed(until,facts,memo);
+    // A puff that is already on is not waited for: the next one is.
+    if(facts.puff===false)memo.lull=true;
+    // The sheet, from where it was when the step began or the puff did.
+    const moved=facts.trim-(memo.trim??=facts.trim);
+    if(until.eased&&-moved>=until.eased)memo.eased=true;
+    if(until.hauled){
+      if(facts.puff!==false||moved<0)memo.trim=Math.min(memo.trim,facts.trim);
+      if(facts.trim-memo.trim>=until.hauled)memo.hauled=true;
+    }
+    if(until.ride){
+      if(!memo.out){
+        if(!facts.puff)memo.trim=facts.trim;
+        else if(memo.trim-facts.trim>=until.ride)memo.out={low:facts.trim};
+      }else{
+        memo.out.low=Math.min(memo.out.low,facts.trim);
+        if(!facts.puff&&facts.trim-memo.out.low>=until.ride)memo.rode=true;
+      }
+    }
+    const ok=tacked&&(!until.speed||facts.speed>=until.speed)&&(until.puff==null||(until.puff?facts.puff&&memo.lull:!facts.puff||memo.hauled))&&(!until.eased||memo.eased)&&(!until.hauled||memo.hauled)&&(!until.ride||memo.rode)&&(!until.gave||!!facts.meet?.gave)&&(!until.tells||facts.tells)&&(!until.trim||facts.trim>=until.trim[0]&&facts.trim<=until.trim[1])&&(until.word==null||facts.word===WORDS[until.word])&&(!until.turned||memo.turned);
     // A boat gathering way moves her own wind, and the word slips for a moment:
     // the seconds got so far are kept unless it stays wrong.
     if(!ok){
@@ -44,6 +96,18 @@
     memo.got=(memo.got||0)+(memo.last==null?0:facts.time-memo.last);
     memo.bad=null;memo.last=facts.time;
     return memo.got>=(until.hold||0)-1e-9;
+  }
+  // Has she gone through the wind since the step began? A gybe only moves the
+  // mark. With `kept`, a tack she stalled in does not count: sail on and go again.
+  function crossed(until,facts,memo){
+    const side=Math.sign(facts.twa)||0,off=Math.abs(facts.twa);
+    memo.side||=side;
+    if(until.kept){
+      if(off<35&&facts.speed<until.kept)memo.stalled=true;
+      if(memo.stalled&&off>=40&&facts.speed>=(until.speed||0)){memo.stalled=false;memo.side=side;}
+    }
+    if(side&&side!==memo.side&&off>100)memo.side=side;
+    return !memo.stalled&&!!side&&side!==memo.side&&off>=35;
   }
   class Runner{
     constructor(api){
@@ -78,7 +142,7 @@
     start(id){
       const lesson=LESSONS.find(l=>l.id===id);if(!lesson?.steps)return;
       this.stop();
-      const why=this.api.refuses();if(why){this.api.toast(why,5);return;}
+      const why=this.api.refuses()||(lesson.needs&&!this.api.can(lesson.needs)?lesson.without:'');if(why){this.api.toast(why,5);return;}
       this.api.sail(lesson.sea);
       this.run={lesson,steps:lesson.steps.filter(s=>!s.needs||this.api.can(s.needs)),step:-1,state:this.api.state(),memo:{},began:this.api.state().time};
       this.card.hidden=false;this.advance();
@@ -91,6 +155,8 @@
     advance(){
       const run=this.run;if(!run||run.step>=run.steps.length)return;
       run.step++;run.memo={};
+      const met=run.steps[run.step]?.meet;
+      if(met){this.api.meet(run.lesson.sea,met);run.state=this.api.state();}
       const total=run.steps.length,step=run.steps[run.step],over=!step;
       this.count.textContent=over?run.lesson.title:run.lesson.title+' · '+(run.step+1)+' af '+total;
       this.head.textContent=over?'Godt klaret':step.title||'';this.head.hidden=!this.head.textContent;
@@ -123,8 +189,16 @@
       this.card.classList.toggle('covered',this.api.covered());
       for(const m of this.marks)m.box.classList.toggle('covered',this.api.covered());
       this.place();
-      const step=run.steps[run.step];
-      if(step&&check(step.until,this.api.facts(),run.memo))this.advance();
+      const step=run.steps[run.step];if(!step)return;
+      const facts=this.api.facts();
+      // The boats touched, or passed without her giving way: once more.
+      if(step.meet&&facts.meet?.failed){
+        run.retry??={at:facts.time+2.5,why:facts.meet.failed};
+        this.text.textContent=run.retry.why==='hit'?'I stødte sammen. Vi prøver igen.':'Du vigede ikke. Vi prøver igen.';
+        if(facts.time>=run.retry.at){run.retry=null;run.memo={};this.api.meet(run.lesson.sea,step.meet);run.state=this.api.state();this.text.textContent=step.text;}
+        return;
+      }
+      if(check(step.until,facts,run.memo))this.advance();
     }
   }
   const api={LESSONS,check,Runner};

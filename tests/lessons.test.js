@@ -43,3 +43,29 @@ test('a step about the sheet waits for the sheet to be there', () => {
   check(step.until, { word: 1, trim: 0, heading: 0, time: 6 }, memo);
   assert.equal(check(step.until, { word: 1, trim: 0, heading: 0, time: 8 }, memo), true);
 });
+
+const run = (until, rows) => { const memo = {}; return rows.map((row, time) => check(until, { heading: 0, time, ...row }, memo)).indexOf(true); };
+
+test('a tack is through the wind, not a gybe', () => {
+  const at = twa => ({ twa, speed: 3 });
+  assert.equal(run({ tacked: true }, [at(-50), at(-20), at(10), at(45)]), 3);
+  assert.equal(run({ tacked: true }, [at(-150), at(-178), at(175), at(150)]), -1);
+});
+
+test('a tack she stalled in does not count; she sails on and goes again', () => {
+  const at = (twa, speed) => ({ twa, speed });
+  const until = { tacked: true, speed: 2, kept: .5 };
+  assert.equal(run(until, [at(-60, 3), at(-10, .2), at(50, .3), at(50, 2.5)]), -1);
+  assert.equal(run(until, [at(-60, 3), at(-10, .2), at(50, 2.5), at(0, 1), at(-50, 2.2)]), 4);
+});
+
+test('a puff is the next one, and it is eased out and hauled in again', () => {
+  const at = (puff, trim) => ({ puff, trim });
+  assert.equal(run({ puff: true }, [at(true, .5), at(false, .5), at(true, .5)]), 2);
+  assert.equal(run({ ride: .06 }, [at(false, .5), at(true, .5), at(true, .4), at(false, .4), at(false, .47)]), 4);
+  assert.equal(run({ ride: .06 }, [at(false, .5), at(false, .4), at(false, .5)]), -1);
+});
+
+test('giving way is what the practice boat says', () => {
+  assert.equal(run({ gave: true }, [{}, { meet: {} }, { meet: { failed: 'hit' } }, { meet: { gave: true } }]), 3);
+});

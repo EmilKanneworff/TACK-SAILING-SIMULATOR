@@ -116,7 +116,10 @@ Tjek til sidst: find alle steder forælderen står: `grep -rnw <forælder> asset
 
 En lektion er data i `assets/lessons.js`: en liste af trin med tekst, hvad der peges på (`point`), og hvad der
 afslutter trinnet (`until`). Skriv aldrig et bådnavn i en lektion. Kan en båd ikke et trin, får trinnet et
-`needs`, og `lessonGame().can` svarer ud fra bådens data. `tests/lessons-game.test.js` sejler lektionen på alle
+`needs`, og `lessonGame().can` svarer ud fra bådens data. Kan den ikke hele lektionen, får lektionen `needs`
+og `without` (beskeden). Et trin med `meet` sender en øvebåd på kollisionskurs (`TackRivalView.meet`): `angle` er
+spillerens kurs mod vinden, `other` øvebådens, og `pace` hendes andel af spillerens fart. `sea.balanced` lader
+mandskabet flytte sig selv, og `sea.trimmed` sætter sejlet til vinden fra start. `tests/lessons-game.test.js` sejler lektionen på alle
 sejlbåde; en ny sejlbåd skrives på listen dér (en test fejler, hvis den mangler). En sejlbræt har intet
 `#sheetControl`: dens trim står på håndtaget i bjælken.
 

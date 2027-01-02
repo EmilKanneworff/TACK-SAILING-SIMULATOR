@@ -1,6 +1,7 @@
 'use strict';
 // In the game: the menu lists the five lessons, and the tell tale lesson can be
 // sailed to the end on every sailing boat with the sheet and the helm alone.
+// So can the lessons on tacking (not with a square sail), gusts and giving way.
 const { test, expect } = require('@playwright/test');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
@@ -18,10 +19,10 @@ async function open(page, boat, difficulty = 'hard') {
   await page.waitForFunction(() => SAILING_GAME.state.time > .15);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 }
-const lesson = async page => {
+const lesson = async (page, id = 'telltails') => {
   await page.locator('#preferencesButton').click();
   await page.locator('#lessonsButton').click();
-  await page.locator('[data-lesson="telltails"]').click();
+  await page.locator('[data-lesson="' + id + '"]').click();
   await expect(page.locator('#lessonCard')).toBeVisible();
 };
 const step = page => page.locator('#lessonCard small').textContent();
@@ -102,7 +103,7 @@ test('a motor boat is told to choose a sailing boat', async ({ page }) => {
   await page.locator('#preferencesButton').click(); await page.locator('#lessonsButton').click();
   if (shots) await shot(page, '0-liste');
   await expect(page.locator('#lessonList button')).toHaveCount(5);
-  await expect(page.locator('#lessonList button:disabled')).toHaveCount(4);
+  await expect(page.locator('#lessonList button:disabled')).toHaveCount(1);
   await page.locator('[data-lesson="telltails"]').click();
   await expect(page.locator('#lessonCard')).toBeHidden();
   await expect(page.locator('#toast')).toContainText('sejlbåd');
@@ -135,5 +136,140 @@ for (const boat of ['laser', 'windsurfer']) {
     if (boat === 'windsurfer') await expect(page.locator('#lessonCard small')).toContainText('4 af 5');
     else await sheetUntil(page, 'w');
     expect(await trimUntil(page, await step(page)), JSON.stringify(await facts(page))).toBe(true);
+  });
+}
+
+// The other three, sailed to the end with the keys a player has.
+const title = page => page.locator('#lessonCard h3').textContent();
+async function waitStep(page, from, ms = 60000, each) {
+  for (let t = 0; t < ms; t += 500) {
+    if (await step(page) !== from) return;
+    if (each) await each(await facts(page));
+    await page.clock.runFor(500);
+  }
+  expect(await step(page), JSON.stringify(await facts(page))).not.toBe(from);
+}
+const film = (page, boat, name) => boat === 'laser' ? shot(page, name) : null;
+const clean = async page => {
+  await expect(page.locator('#lessonCard h3')).toHaveText('Godt klaret');
+  expect(await page.evaluate(() => TackCrashLog?.entries?.().filter(e => /lesson|practice|rival/i.test(JSON.stringify(e))) ?? [])).toEqual([]);
+  await expect(page.locator('body')).not.toContainText('Spillet måtte stoppe');
+  await page.locator('#lessonClose').click();
+  expect(await page.evaluate(() => [TackRivalView.fleet, TackRivalView.met])).toEqual([null, undefined]);
+  await expect(page.locator('.lesson-mark')).toHaveCount(0);
+  expect(page.errors).toEqual([]);
+};
+// Hold a helm key until she is through the wind, then let the helm be straight.
+async function tack(page, key) {
+  const from = Math.sign((await facts(page)).twa);
+  await page.locator('#sea').focus(); await page.keyboard.down(key);
+  for (let i = 0; i < 160; i++) {
+    await page.clock.runFor(250);
+    const { twa } = await facts(page);
+    if (Math.sign(twa) !== from && Math.abs(twa) > 45) break;
+  }
+  await page.keyboard.up(key); await page.keyboard.press('Digit0');
+}
+for (const boat of SAILING.filter(b => b !== 'longship')) {
+  test(`${boat}: the tacking lesson can be sailed to the end`, async ({ page }) => {
+    test.setTimeout(300000);
+    await open(page, boat);
+    const balance = await page.evaluate(() => SAILING_GAME.env.difficulty);
+    await lesson(page, 'tacking'); await page.clock.runFor(1000); await film(page, boat, 'tacking-1');
+    await page.locator('#lessonNext').click(); await page.clock.runFor(800); await film(page, boat, 'tacking-2');
+    await waitStep(page, await step(page));
+    await page.clock.runFor(3000); await film(page, boat, 'tacking-3');
+    let from = await step(page); await tack(page, 'a'); await waitStep(page, from);
+    await film(page, boat, 'tacking-4');
+    await waitStep(page, await step(page));
+    expect(await title(page)).toBe('Prøv selv');
+    await page.clock.runFor(2000); await film(page, boat, 'tacking-5');
+    from = await step(page); await tack(page, 'd'); await waitStep(page, from);
+    await film(page, boat, 'tacking-6');
+    await clean(page);
+    expect(await page.evaluate(() => SAILING_GAME.env.difficulty)).toBe(balance);
+  });
+}
+test('a square sail is not asked to tack', async ({ page }) => {
+  await open(page, 'longship');
+  await page.locator('#preferencesButton').click(); await page.locator('#lessonsButton').click();
+  await page.locator('[data-lesson="tacking"]').click();
+  await expect(page.locator('#lessonCard')).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('Råsejl'.slice(1));
+});
+
+// Turn some 30 degrees and straighten the helm.
+async function turn(page, key, by = .5) {
+  const from = await page.evaluate(() => SAILING_GAME.state.theta);
+  await page.locator('#sea').focus(); await page.keyboard.down(key);
+  for (let i = 0; i < 60; i++) {
+    await page.clock.runFor(200);
+    if (await page.evaluate(from => Math.abs(Math.atan2(Math.sin(SAILING_GAME.state.theta - from), Math.cos(SAILING_GAME.state.theta - from))), from) > by) break;
+  }
+  await page.keyboard.up(key); await page.keyboard.press('Digit0');
+}
+for (const boat of SAILING) {
+  test(`${boat}: the lesson on giving way can be sailed to the end`, async ({ page }) => {
+    test.setTimeout(300000);
+    await open(page, boat);
+    await lesson(page, 'rules'); await page.clock.runFor(1000); await film(page, boat, 'rules-1');
+    await page.locator('#lessonNext').click();
+    let n = 2;
+    for (const key of ['d', 'a', 'd', 'd']) {
+      const from = await step(page);
+      // The game's own help says that she is the one to keep clear.
+      if (n < 4) for (let i = 0; i < 20 && !await page.locator('#giveWay').isVisible(); i++) await page.clock.runFor(500);
+      if (n < 4) await expect(page.locator('#giveWay')).toBeVisible();
+      else await page.clock.runFor(2500);
+      await film(page, boat, 'rules-' + n++);
+      await turn(page, key);
+      await waitStep(page, from);
+    }
+    await film(page, boat, 'rules-6');
+    await clean(page);
+  });
+}
+test('holding on into the other boat starts the step over', async ({ page }) => {
+  await open(page, 'laser');
+  await lesson(page, 'rules');
+  await page.locator('#lessonNext').click();
+  const from = await step(page);
+  let told = '';
+  for (let i = 0; i < 120 && !told; i++) {
+    await page.clock.runFor(500);
+    const text = await page.locator('#lessonText').textContent();
+    if (/Vi prøver igen/.test(text)) told = text;
+  }
+  expect(told).toContain('stødte sammen');
+  await shot(page, 'rules-igen');
+  await page.clock.runFor(4000);
+  expect(await step(page)).toBe(from);
+  await expect(page.locator('#lessonText')).toContainText('Modsatte halse');
+  expect(page.errors).toEqual([]);
+});
+
+for (const boat of SAILING) {
+  test(`${boat}: the gust lesson can be sailed to the end`, async ({ page }) => {
+    test.setTimeout(400000);
+    await open(page, boat);
+    // The game's own warning of a puff (gust-coach.js) is heard on the way.
+    await page.evaluate(() => { window.told = []; new MutationObserver(() => told.push(document.querySelector('#toast').textContent))
+      .observe(document.querySelector('#toast'), { childList: true, subtree: true, characterData: true }); });
+    await lesson(page, 'gusts'); await page.clock.runFor(1000); await film(page, boat, 'gusts-1');
+    await page.locator('#lessonNext').click(); await page.clock.runFor(500); await film(page, boat, 'gusts-2');
+    await waitStep(page, await step(page), 120000);
+    await film(page, boat, 'gusts-3');
+    let from = await step(page); await press(page, 's', 300); await waitStep(page, from);
+    await film(page, boat, 'gusts-4');
+    await waitStep(page, await step(page), 120000, async f => { if (!f.puff) await press(page, 'w', 300); });
+    expect(await title(page)).toBe('Prøv selv');
+    await film(page, boat, 'gusts-5');
+    let eased = false;
+    await waitStep(page, await step(page), 200000, async f => {
+      if (f.puff && !eased) { await press(page, 's', 300); eased = true; } else if (!f.puff && eased) await press(page, 'w', 300);
+    });
+    await film(page, boat, 'gusts-6');
+    expect(await page.evaluate(() => told.join())).toContain('Pust på vej');
+    await clean(page);
   });
 }
