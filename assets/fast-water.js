@@ -381,10 +381,20 @@
           for(const [i,e] of list.entries())if(e.way>0)strip(q=>e.z*(1-(this.look.meet??.62)*smooth(0,.45,q.age)),q=>core(q)?.half??.15+.09*q.drive+(.46*Math.pow(q.age,.55)+.5*turn(q))*(.45+.55*plane)+q.load*(.10+.16*Math.sqrt(q.age)),q=>{
             const p=q.wet*smooth(.06,.62,q.drive)*smooth(1.2,4.5,q.V)*(.90+.10*beat(q,i));// It holds its white longer the faster she goes and the harder she turns.
             const last=(core(q)?.last??.75+.05*q.V+3*Math.abs(q.pull)+turn(q))*this.grow(q.V)+1.1*q.load;return [this.look.white*p*Math.exp(-q.age/last),(.26+.72*fast+.5*q.load)*this.look.old*p,.95*this.look.swell*p*Math.exp(-q.age/2.4),0];},this.look.torn);
-          // Hard against the transom the water boils white over its whole breadth,
-          // before it parts into the streams further astern.
-          if(this.look!==BOARD)strip(()=>0,q=>w(stern)*(.80+.9*q.age),q=>{
-            const p=q.wet*smooth(.08,.5,q.drive)*smooth(2.5,7,q.V)*Math.exp(-q.age/.14)*beat(q,7);return [.9*p,.2*p,.8*p,0];},2);
+          // Hard against the transom the water boils white, before it parts into
+          // the streams further astern. Behind more than one propeller each boils
+          // on its own, with dark water between, so that every propeller's foam
+          // can be seen (owner, 2 January). One propeller boils the whole breadth.
+          if(this.look!==BOARD){
+            const going=list.filter(e=>e.way>0),whole=q=>w(stern)*(.80+.9*q.age);
+            const boil=(centre,half,k)=>strip(centre,half,q=>{
+              const p=q.wet*smooth(.08,.5,q.drive)*smooth(2.5,7,q.V)*Math.exp(-q.age/.14)*beat(q,k);return [.9*p,.2*p,.8*p,0];},2);
+            if(going.length<2)boil(()=>0,whole,7);
+            else for(const [i,e] of going.entries()){
+              const apart=Math.min(...going.filter(o=>o!==e).map(o=>Math.abs(o.z-e.z)));
+              boil(()=>e.z,q=>Math.min(whole(q)/going.length,.35*apart),7+i);
+            }
+          }
           // Where the hollow behind the transom closes, two crests run out from
           // the middle and break as they go. They leave little: what lies between
           // them and the band is dark water.

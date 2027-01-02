@@ -318,9 +318,9 @@
       if(this.spec.strut)this.strut=this.stick(scene,this.spec.strut,'#c3ccce');
     }
     buildHandles(scene){
-      // A handle sits in the winch on each side that serves the mainsheet.
-      const deck=scene.model.deckY;
-      this.handles=scene.winches.filter((_,i)=>i%2===0).map(winch=>{
+      // A handle sits in the winch on each side that the jib sheet is taken to.
+      const deck=scene.model.deckY,jib=global.SailingBoats.jibWinch(scene.model).x;
+      this.handles=scene.winches.filter(winch=>winch.x===jib).map(winch=>{
         const kit=new Kit(this.T);
         kit.rod([0,0,0],[.25,.012,0],.012,STEEL,6);kit.rod([.25,0,0],[.25,.12,0],.020,BLACK,8);kit.drum(0,.0,0,.035,.04,STEEL);
         const mesh=kit.build(this.metal);mesh.name='winch-handle';mesh.position.set(winch.x,winch.y??deck+.285,winch.z);scene.hull.add(mesh);

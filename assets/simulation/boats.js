@@ -239,7 +239,10 @@
    // Three sit shoulder to shoulder where she is widest, the helmsman by the
    // tiller. On a run they all move onto the quarter. The steps to each end
    // average the range. Photographs of Melges 32s, upwind and down.
-   crewOffsets:[0,1.34,1.92,2.50],crewForeAftRange:1,crewStepsAft:[.43,1.21,1.23,1.13],crewStepsFore:[.35,1.20,1.20,1.25],planingTrim:[4,6.5],winchX:[-2.50,-.36],
+   crewOffsets:[0,1.34,1.92,2.50],crewForeAftRange:1,crewStepsAft:[.43,1.21,1.23,1.13],crewStepsFore:[.35,1.20,1.20,1.25],planingTrim:[4,6.5],
+   // The sheet winches on each side, aft first, and which of them the jib sheet,
+   // the handle and the man at it share.
+   winchX:[-2.50,-.36],jibWinch:0,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.027,rigDragLinear:17,rigDragQuadratic:11,rigRollDamping:1700,rigPitchDamping:3300,rigYawDamping:1400,capsizeAngle:100*D,
    ironsSpeed:.8,ironsYawAcceleration:.045,ironsMaxYawRate:7*D,flotationVolume:15,color:'#163e66'}),
   yacht:make('yacht','Turbåd 43','Nem og stabil turbåd på 13,1 meter.',{
@@ -274,6 +277,7 @@
    // Bow, middle and stern, and how much higher than amidships the deck is there.
    cleats:[{x:5.35,rise:.14},{x:.95,rise:0},{x:-4.62,rise:0}],
    cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,
+   winchX:[-3.40,-1.60],jibWinch:0,
    // The helmsman stays by the wheel, so the four move less than each of the others.
    crewOffsets:[0,.72,1.36,2.42],crewForeAftRange:.35,crewStepsAft:[0,.20,.32,.88],crewStepsFore:[0,.45,.55,.40],crewFloatVolume:.288,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.055,rigDragLinear:45,rigDragQuadratic:32,
@@ -545,6 +549,8 @@ CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
  // The boat without the one at the helm, who is walking about on land: never
  // quite nothing is left, so that sums over the crew still work.
  const lightened=new WeakMap();
+ // The winch the jib sheet of one side is taken to.
+ function jibWinch(model,side=1){const m=get(model);return {x:m.winchX?.[m.jibWinch],z:side*(m.cockpit.halfWidth+.16)};}
  function ashore(c){
   if(c.ashore)return c;
   let v=lightened.get(c);
@@ -1061,6 +1067,6 @@ function headsailRule(jib,hoist,ordered){
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45,folkboat:42,'12metre':40}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={ballasted,engined,engineSize,engineWeight,outboardKg,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,hullSection,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia,ashore,headsailRule};
+ root.SailingBoats={ballasted,engined,engineSize,engineWeight,outboardKg,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,hullSection,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia,ashore,headsailRule,jibWinch};
 
 });

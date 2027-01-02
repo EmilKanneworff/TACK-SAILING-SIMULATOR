@@ -49,6 +49,12 @@ en holdt tast lægger roret over). Mål med en halv omgang som i `tests/motor-tu
 Enkelt fast skrue: `propulsion.walkAstern` (prop walk i bak; over nul til bagbord, under til styrbord, som i `gear.js`).
 Båd med tanke: `ballast.hold` gør hende træg i svinget, når de er fulde (`powerboat.js`).
 
+## Havneøvelser
+
+Øvelserne er data i `assets/harbour-drills.js` (`DRILLS`: start, mål, stjerner) ved en kajstrækning (`QUAY`).
+En båd er med, når den har udstyret `berth` og enten er motorbåd eller har `engine` (`eligible`): en ny båd
+kommer med af sig selv, og `tests/harbour-drills-game.test.js` prøver alle.
+
 ## Skader og havari
 
 Reglerne står i `assets/simulation/damage.js`, det man ser og hører i `assets/damage-view.js`.
@@ -113,6 +119,12 @@ højdernes vinkel kommer af sejlets `sections`, ellers af `sailLuff`, `boomY` og
 Flere spillere: en ny båd virker først dér, når ejeren har udgivet serveren på Render.
 
 Tjek til sidst: find alle steder forælderen står: `grep -rnw <forælder> assets index.html tests`.
+
+## Vending
+
+- Faserne (`klar`, `drejer`, `slip`, `hal`, `saet`) læses ét sted, `assets/simulation/tack-phase.js`, ud fra ror, kurs og vind. Den styrer intet. Besætning, tekst, lyd og dug spørger den.
+- Spil er bådens data: `winchX` (agterste først) og `jibWinch` (det spil, forsejlsskødet, håndtaget og manden deler). Brug `SailingBoats.jibWinch(model,side)`.
+- Det slappe skøde i en vending gælder tegnet dug (`drawnCloth`) med `winchX`. Dug, der skubber båden (`cloth`), må ikke røres for udseendets skyld.
 
 ## Lektioner
 
