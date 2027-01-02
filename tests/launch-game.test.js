@@ -381,8 +381,9 @@ for (const boat of ['rib', 'jetski']) test(`between the car and the helm: in the
   await page.keyboard.press('KeyB'); await aboard(false); await page.keyboard.press('KeyB'); await aboard(true);
   await expect.poll(async () => (await tow(page)).off, { timeout: 90000 }).toBe(true);
   await both();
-  // Out from the harbour, as far as a walk reaches.
-  await page.keyboard.press('KeyB'); await aboard(true);
+  // Out from the harbour, as far as a walk reaches. He may be at the helm already.
+  if (!(await tow(page)).aboard) await page.keyboard.press('KeyB');
+  await aboard(true);
   const move = u => page.evaluate(u => { const s = SAILING_GAME.state, p = SailingSlipway.world(u, 0); Object.assign(s, { x: p.x, y: p.y, vx: 0, vy: 0, omega: 0 }); }, u);
   await move(110); await page.keyboard.press('KeyB'); await aboard(false); await page.keyboard.press('KeyB'); await aboard(true);
   await button(/Til bilen/).click(); await aboard(false); await button(/Til båden|Gå om bord/).click(); await aboard(true);

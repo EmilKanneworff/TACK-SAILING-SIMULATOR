@@ -24,7 +24,8 @@
   const spot=(m,x)=>{
     const B=global.SailingBoats,w=Math.max(.012,B.halfBeamAt(m,x)),deck=B.deckAt(m,x,0),edge=B.deckAt(m,x,w);
     // Height of the hull at r, from the middle (0) to the gunwale (1).
-    return {w,deck,edge,y:r=>B.hullBottom(m,x,r*w)};
+    const bottom=B.hullSection(m,x);
+    return {w,deck,edge,y:r=>bottom(r*w)};
   };
   // The girth of the section at x as a list of [r, share of the girth from the top].
   function girth(m,x){
@@ -59,9 +60,22 @@
     const out=soup(),bow=m.hullSections.at(-1)[0];
     const stations=range(0,1,44).map(t=>.5*t+.5*(1-(1-t)**2));
     // Where the planks end aft: on the transom, at their own height.
+    // The same place on the hull is asked for by both sides and by neighbouring
+    // planks, and the same section by many places. Each is worked out once: done
+    // anew every time, the boat stood the picture still for most of a second.
+    const sections=new Map(),places=new Map();
+    const section=x=>{let g=sections.get(x);if(!g)sections.set(x,g=girth(m,x));return g;};
+    const place=(t,share)=>{
+      const key=t+' '+share;let found=places.get(key);
+      if(!found){
+        let x=mix(-3.6,bow,t),p;
+        for(let k=0;k<5;k++){p=at(section(x),share);x=mix(transom(p.y),bow,t);}
+        places.set(key,found={x,p});
+      }
+      return found;
+    };
     const sample=(t,share,side,push)=>{
-      let x=mix(-3.6,bow,t),p;
-      for(let k=0;k<5;k++){const g=girth(m,x);p=at(g,share);const from=transom(p.y);x=mix(from,bow,t);}
+      const {x,p}=place(t,share);
       // Outward from the middle and a little down, so a plank laps over the next.
       const fade=Math.min(1,(bow-x)/.5);
       return [x,p.y-push*.35*fade,side*(p.z+push*fade)];

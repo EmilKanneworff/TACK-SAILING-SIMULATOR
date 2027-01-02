@@ -2539,6 +2539,12 @@ class SailingScene {
           rough=max(rough,.20*laid.z);
         }
         small*=1.-.42*laid.w*(1.-laid.z);small*=1.-.55*glassy;small+=heave;
+        // Where a hull has been, the finest ripples are gone for a long while. In a
+        // light air that slick is all that shows of her way: a smooth stripe that
+        // mirrors the sky where the water round it is ruffled. A fresh wind
+        // ruffles it again at once. Low goes without.
+        float slick=waterDetail>.8?laid.w*(1.-laid.z)*(1.-smoothstep(3.5,8.,air.z))*smoothstep(.8,2.,air.z):0.;
+        small*=1.-.85*slick;rough*=1.-.8*slick;
         // The water closing behind a small motor boat is broken, not a mirror.
         if(sternChurnSize.z>0.&&distanceToEye<90.){
           vec2 from=vWorld.xz-sternChurn.xy;
@@ -2664,7 +2670,9 @@ class SailingScene {
             reflection=mix(reflection,boat.rgb/max(.05,boat.a),clamp(boat.a*.96*reach,0.,.96));
           }
         }
-        float finest=finestSlope(air.z),reflectance=roughFresnel(dot(eye,optical),rough);
+        // The small waves of the sea itself lie flatter there too.
+        optical=normalize(mix(optical,vec3(0.,1.,0.),.6*slick));
+        float finest=finestSlope(air.z*(1.-.55*slick)),reflectance=roughFresnel(dot(eye,optical),rough)+.028*slick;
         // Light that has passed through the water: brighter where a face turns
         // to the sun, and green where a crest is thin and lit from behind.
         float light=clamp(1.+2.1*(dot(normalize(mix(surfaceNormal,optical,.5)),sunDir)-sunDir.y),.52,1.55);
@@ -2727,8 +2735,20 @@ class SailingScene {
           float apart=sqrt(length(dFdx(vWorld.xz))*length(dFdy(vWorld.xz)));
           glint*=mix(1.,.55+.6*sparks(vWorld.xz,apart),.4*broken);
         }
+        // The wind ruffles the sea in patches drawn out along it, and they move:
+        // the sun's path lies in clumps and streaks that brighten and die, not as
+        // evenly strewn dots. The mean light is kept. Low goes without.
+        if(waterDetail>.8&&toSun>.55){
+          vec2 q=vec2(dot(vWorld.xz,vec2(-detailAxis.y,detailAxis.x)),dot(vWorld.xz,detailAxis));
+          float streak=texture2D(rippleNormals,vec2(q.x/47.,(q.y-1.3*time)/190.)).w;
+          // Turned a little, so the two pictures never line up in rows.
+          vec2 turned=mat2(.83,.56,-.56,.83)*vec2(q.x+.4*time,q.y-2.1*time);
+          float knot=texture2D(rippleNormals,turned.yx/vec2(43.,27.)+.37).w;
+          float clump=smoothstep(-.31,.09,streak+knot-1.);
+          glint*=mix(1.,.04+2.1*clump*clump*(3.-2.*clump),(1.-stillAir)*(1.-.6*broken));
+        }
         // Facets below the horizon see other water, not sky.
-        vec3 color=seen(body,reflection,reflectance,finest)*gustShade*cloudDim+glint;
+        vec3 color=seen(body,reflection,reflectance,finest)*gustShade*cloudDim*(1.+.3*slick)+glint;
         // The wall of a surf wave is lit from within: dark at the foot, clear
         // green where it grows thin. It mirrors little of the sky.
         color=mix(color,mix(vec3(.015,.055,.034),vec3(.150,.320,.180),surf.w*surf.w)*(.35+.65*sunStrength)*cloudDim+.12*reflectance*reflection.rgb+glint,.92*surf.x);
@@ -3872,7 +3892,7 @@ class SailingScene {
     this.scene.remove(root);
     this.hullWater.forget(this);
     if(this.isRemoteActor){this.tubeView?.dispose();this.tubeView=null;}
-    this.boatRoot=null;this.winches=this.winchHandles=null;
+    this.boatRoot=null;this.winches=this.winchHandles=this.sheetRope=this.sheetGear=null;
     if(retainPrograms)this.retiredBoat=root;
     else this.releaseBoatResources(root);
   }
@@ -7016,6 +7036,7 @@ let state,previous,world,course,raceMap,previewMap,startLocationMap,startLocatio
 // Auto begins where it ended the last time.
 const autoLevel=new TackPerformance.AutoLevel(personal.autoLevel??{tier:autoStartQuality,detail:0},!!personal.autoLevel),pace=new TackPerformance.Pace(),meter=new TackPerformance.Meter();
 let effectiveQuality=quality==='auto'?autoLevel.tier:quality;
+let askedWind={};
 let acc=0,lastFrame=0,lastUi=0,fps=60,toastTime=0,coursePauseAt=null;
 let speedReadout=null,slimDock=null,keyLine=null,keyGroups=null,awayHud=null;
 // One place for every message: just over whatever stands at the bottom of the
@@ -7346,38 +7367,57 @@ function lessonGame(){
       :globalThis.TackAirMode?.active||!globalThis.TackTellTales.sailing(P.configFor(state))?'Lektionen er for sejlbåde. Vælg en sejlbåd under Vælg båd.':'',
     // Open water and a steady wind across the boat. Only in memory: the
     // player's own weather is what is saved, and it comes back afterwards.
-    sail:sea=>{
+    sail(sea){
       drills?.stop();
       if(!started)startView('free');
-      lessonHold={helmHold:env.helmHold};
-      Object.assign(env,{speed:sea.speed,direction:sea.direction,gusts:0,waveHeight:0,chop:0,current:0,shelter:false,helmHold:true});
+      lessonHold??={helmHold:env.helmHold,difficulty:env.difficulty};
+      Object.assign(env,{speed:sea.speed,direction:sea.direction,gusts:sea.gusts||0,waveHeight:0,chop:0,current:0,shelter:false,helmHold:true});
+      // Where the lesson is not about her weight, the crew moves over by
+      // itself, as on Let, and she is not capsized by a tack, unless the
+      // player chose to take it on Svær.
+      if(sea.balanced)env.difficulty=lessons?.level==='hard'?'hard':'easy';
       const theta=(90-sea.direction-sea.angle)*P.DEG,spot=R.safeLocation(sea,B.get(env.boatId),theta);
       // A fresh boat at that spot, not at a quay or on a trailer.
       reset('free',null,{x:spot.x,y:spot.y,theta});
       const initial={x:spot.x,y:spot.y,theta,vx:2*Math.cos(theta),vy:2*Math.sin(theta),sheet:.5};
       initial.crewSide=P.windwardCrewSide(P.windForState({...initial,time:0},env))||-1;
-      state=Sim.createBoat(env.boatId,initial,env);
-      state.windClimate={speed:sea.speed,direction:sea.direction,gusts:0};
+      // Where a step asks for way on at once, the sail is set to the wind.
+      const start=sea.trimmed?trimAtLaunch(initial,B.get(env.boatId),{...P.windAt(spot.x,spot.y,0,{...env,gusts:0}),speed:sea.speed}):initial;
+      state=Sim.createBoat(env.boatId,start,env);
+      state.windClimate={speed:sea.speed,direction:sea.direction,gusts:sea.gusts||0};
       bridge?.reset(state);heldHelm.centre();
       sheetTarget=state.sheet;previous=snapshot(state);acc=0;track=[];lastTrack=-1;
       if(world){world.lastTime=-1;world.cameraReady=false;}
       $('sheetControl').value=String(Math.round(P.trimFromSheet(state.sheet,state)*100));
       syncSettings();updateUI();$('sea').focus({preventScroll:true});
     },
+    // A practice boat on the course the step gives, set to meet her.
+    meet(sea,spec){
+      this.sail({...sea,angle:spec.angle});
+      globalThis.TackRivalView.meet({scene:()=>world,env:()=>liveEnv(),state:()=>state,lee:sails=>{env.lee=sails;},limit:()=>personal.fpsLimit},
+        {theta:(90-sea.direction-spec.other)*P.DEG,pace:spec.pace});
+    },
+    // Let or Svær for this lesson only: the player's own comes back after.
+    level:value=>{if(!lessonHold)return;env.difficulty=value;crewRequest=null;syncSettings();updateUI();},
     calm:()=>{
+      globalThis.TackRivalView?.part();
       if(!lessonHold)return;
       Object.assign(env,localWeather,lessonHold);lessonHold=null;
       if(state?.windClimate)state.windClimate={speed:env.speed,direction:env.direction,gusts:env.gusts};
       syncWeatherFields();updateWeatherWind();syncSettings();
     },
-    // On Let a sailboard's sailor never hauls past his best angle.
-    can:what=>what!=='overhaul'||!(P.configFor(state).sailboard&&env.difficulty==='easy'),
+    // On Let a sailboard's sailor never hauls past his best angle. A square
+    // sail cannot be put through the wind.
+    can:what=>what==='tack'?!P.configFor(state).squareSail:what!=='overhaul'||!(P.configFor(state).sailboard&&env.difficulty==='easy'),
     away:()=>!started||!!globalThis.TackAirMode?.active||!!globalThis.FriVindLobby?.fleet?.session,
     covered:()=>gamePanels.some(id=>!$(id).hidden),
     facts:()=>({tells:!!tellView?.open,
       // A sailboard has no word at the sheet: her close-up's own is taken.
       word:helmView?.heard(state)??(tellView?.open?globalThis.TackTellTales.say(helmView?.seen,'main'):null),
       
+      speed:Math.hypot(state.vx,state.vy)*1.943844,twa:(P.windForState(state,liveEnv()).twa??0)/P.DEG,windward:P.windwardCrewSide(P.windForState(state,liveEnv()))||0,
+      puff:(w=>w.gust>.3&&w.tws>w.meanSpeed*1.1)(P.windForState(state,liveEnv())),
+      meet:globalThis.TackRivalView?.met,
       // A sailboard's boom is on the lever of her own controls, not the sheet.
       trim:P.configFor(state).sailboard?bridge.order.throttle:$('sheetControl').value/100,heading:state.theta,time:state.time})
   };
@@ -8826,6 +8866,14 @@ function frame(now){
     globalThis.SailingCloth.show(render,state,active?clamp(acc/Sim.fixedDt,0,1):1);
     if(multiplayer){render.x+=networkView.x;render.y+=networkView.y;render.theta+=networkView.theta;}
     const weather=liveEnv();
+    // The wind map of the bearing asked for is made in slices once it has stood still,
+    // so that a fresh start soon after a change does not make it in one picture.
+    if(env.direction!==askedWind.direction)askedWind={direction:env.direction,at:now,ready:false};
+    else if(!askedWind.ready&&now-askedWind.at>800&&env.shelter!==false&&globalThis.SailingWind.prepare(env.direction)){
+      // Then what the land shelters her from in the new sea, a few rows at a time.
+      const sea=P.waveProfileFor(env),lee=globalThis.SailingShelter;
+      askedWind.ready=[sea.angle,sea.windAngle].map(a=>lee.prepare(lee.waveDirection(a))).every(Boolean);
+    }
     const auto=quality==='auto'&&active,renderStart=auto?performance.now():0;
     world.setSharp(quality!=='auto'||autoLevel.sharp);world.setScale(quality==='auto'?autoLevel.scale:1);
     // The old level is drawn until the next one's programs are built.
@@ -8940,7 +8988,7 @@ function updateLiveControls(numbers=true){
     if(slider.value!==value)slider.value=value;
   }
   // Put away, the picture takes no time. On a phone its keys are still there.
-  if(touchLayout.matches||dockShown||tellView?.open)helmView?.update(state,env,{line:selected,trim:appliedPercent/100,reason,hands:up||down,fresh:!sheetTouched,
+  if(touchLayout.matches||dockShown||tellView?.open)helmView?.update(state,liveEnv(),{line:selected,trim:appliedPercent/100,reason,hands:up||down,fresh:!sheetTouched,
     shaft:isFerry()?state.motor?.shaft||0:engine?state.gear?.engine?.shaft||0:null,bow:isFerry()?state.motor?.bow||0:engine?state.gear?.engine?.bow||0:0,board:bridge?.sail(state)});
 }
 function activeTrimSail(selected){

@@ -33,6 +33,8 @@ også ses (`head`, `leg`, `badge`, `propeller`).
 Kølvandet regnes ud af bådens mål (`SailingBoatCards.water` i `simulation/boat-cards.js`, #248): vandlinje, bredde, `draft`, vægt og skrogform.
 Ingen båd har håndsatte kølvandstal; `tests/water-by-numbers.test.js` fejler, hvis et kort får `wake` eller mangler `draft`.
 Vil en båd noget særligt med vandet, bruges felter som `wakeBallast`, `sternTrim` og `surfSide` (surfbølge: højde i `boat-cards.js`, højden i `wakes.js`, grøn flade og hvid kam i `hull-water.js`).
+De hvide arme ved planende fart og sprøjtet langs dem styres af `rails` i udseenderne i `fast-water.js` (`trace`, `lace`, `core`, `crests`, `spread`, `wide`, `spray`; `rails:null` slår dem fra). Nye planende både får dem af sig selv.
+Sejlbådes glatte stribe lægges af `slickAstern` i `foam-map.js` og vises i vandshaderen (`slick`), kun i svag vind og ikke på Lav.
 Andre både mærker hækbølgen af sig selv: spillerens båd i vandnettet (`boat-water.js`), både uden net (computerbåde, gæster hos værten) gennem `wakes.js`. Den, der stepper flere både, kalder `wakes.record(både, tid)` og giver `wakes` til `stepFleetBoat`.
 
 Figurer, alle både kan bruge, ligger i `craft-kit.js`: `soft`, `plank`, `cap`, `frame`, `loft`, `pipe`, `dRing`, `valve`
@@ -125,12 +127,16 @@ Tjek til sidst: find alle steder forælderen står: `grep -rnw <forælder> asset
 - Faserne (`klar`, `drejer`, `slip`, `hal`, `saet`) læses ét sted, `assets/simulation/tack-phase.js`, ud fra ror, kurs og vind. Den styrer intet. Besætning, tekst, lyd og dug spørger den.
 - Spil er bådens data: `winchX` (agterste først) og `jibWinch` (det spil, forsejlsskødet, håndtaget og manden deler). Brug `SailingBoats.jibWinch(model,side)`.
 - Det slappe skøde i en vending gælder tegnet dug (`drawnCloth`) med `winchX`. Dug, der skubber båden (`cloth`), må ikke røres for udseendets skyld.
+- Synligt tov på spil: bådens data `sheetGear` (`length` = skødets længde i m, `fall` = vejen fra spillet over karmen til dørken som `[ud fra midten, højde]`, `jib`/`main` = `[bund, plet]`). `SheetGear` i `sail-view.js` tegner omgange, fald og ende ud fra bådens egne liner; tromlens højde står på spillet (`scene.winches[i].drum = {y, top}`). Skjult på Lav og langt væk, hvor de glatte liner tegnes. Båden må have `scene.jibSheets`, `scene.mainSheet` og et hul i cockpittet (`cockpit.floorY`).
 
 ## Lektioner
 
 En lektion er data i `assets/lessons.js`: en liste af trin med tekst, hvad der peges på (`point`), og hvad der
 afslutter trinnet (`until`). Skriv aldrig et bådnavn i en lektion. Kan en båd ikke et trin, får trinnet et
-`needs`, og `lessonGame().can` svarer ud fra bådens data. `tests/lessons-game.test.js` sejler lektionen på alle
+`needs`, og `lessonGame().can` svarer ud fra bådens data. Kan den ikke hele lektionen, får lektionen `needs`
+og `without` (beskeden). Et trin med `meet` sender en øvebåd på kollisionskurs (`TackRivalView.meet`): `angle` er
+spillerens kurs mod vinden, `other` øvebådens, og `pace` hendes andel af spillerens fart. `sea.balanced` lader
+mandskabet flytte sig selv, og `sea.trimmed` sætter sejlet til vinden fra start. `tests/lessons-game.test.js` sejler lektionen på alle
 sejlbåde; en ny sejlbåd skrives på listen dér (en test fejler, hvis den mangler). En sejlbræt har intet
 `#sheetControl`: dens trim står på håndtaget i bjælken.
 

@@ -278,6 +278,10 @@
    cleats:[{x:5.35,rise:.14},{x:.95,rise:0},{x:-4.62,rise:0}],
    cockpitMinX:-4.85,cockpitMaxX:-1.25,cockpitHalfWidth:1.02,cockpitFloorY:.69,cockpitRadius:.20,crewX:-4.15,
    winchX:[-3.40,-1.60],jibWinch:0,
+   // The sheets as seen: length of each jib sheet, the way from the winch over the
+   // coaming to the floor as [out from the middle, height], and the rope covers as
+   // [ground, fleck].
+   sheetGear:{length:15,fall:[[1.085,1.235],[.60,1.066]],jib:['#c8342c','#f4f2ea'],main:['#e6e3d8','#2f66b0']},
    // The helmsman stays by the wheel, so the four move less than each of the others.
    crewOffsets:[0,.72,1.36,2.42],crewForeAftRange:.35,crewStepsAft:[0,.20,.32,.88],crewStepsFore:[0,.45,.55,.40],crewFloatVolume:.288,
    hydroNx:14,hydroNz:8,hydroNy:5,mastFloatVolume:.055,rigDragLinear:45,rigDragQuadratic:32,
@@ -569,6 +573,11 @@ CONFIGS.rib.tubes=CONFIGS.gummi.tubes='#2b2f33';
   if(p.lines){const keel=lineAt(p,x,3),rise=lineAt(p,x,5);return keel+(lineAt(p,x,2)-keel)*((1-rise)*Math.pow(r,lineAt(p,x,4))+rise*r);}
   const u=x/(p.length*.52),depth=(p.hullDepth-p.rocker*u*u)*(.58+.42*Math.min(1,w/((p.hullBeam||p.beam)*.25)));// hullLift raises the underside to where she floats on her painted waterline.
   return Math.min(p.deckY,p.deckY-depth*(1-Math.pow(r,p.chinePower))+(p.hullLift||0));}
+ // One section of the hull: hullBottom at x for as many z as are asked for, with
+ // what only depends on x worked out once. For models that walk round a section.
+ function hullSection(model,x){const p=get(model),w=halfBeamAt(p,x);if(w<=0||!p.lines||p.vee)return z=>hullBottom(p,x,z);
+  const keel=lineAt(p,x,3),rise=lineAt(p,x,5),high=lineAt(p,x,2),power=lineAt(p,x,4);
+  return z=>{const r=clamp(Math.abs(z)/w,0,1);return keel+(high-keel)*((1-rise)*Math.pow(r,power)+rise*r);};}
  // Top of the deck. A moulded deck has a sheer and is crowned to one radius;
  // the other decks are flat. Without z it is the edge outside the gunwale.
  function deckAt(model,x,z){
@@ -1062,6 +1071,6 @@ function headsailRule(jib,hoist,ordered){
  // Course over ground from the wind that gives the best way to windward,
  // measured in this model at 4-10 m/s. Used for the chart's laylines.
  for(const [id,angle] of Object.entries({laser:42,dinghy:41,yacht:43,ac75:61,ac72:64,skiff:43,'29er':43,optimist:45,folkboat:42,'12metre':40}))CONFIGS[id].upwindCourse=angle;
- root.SailingBoats={ballasted,engined,engineSize,engineWeight,outboardKg,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia,ashore,headsailRule,jibWinch};
+ root.SailingBoats={ballasted,engined,engineSize,engineWeight,outboardKg,CONFIGS,cruiserSails,extraSailProfile,polarAt,extraSailInducedCD,cruiserSailPoint,cruiserSailSwing,cruiserSailSheet,fairLine,LIST:Object.values(CONFIGS).filter(c=>c.kind!=='motor'),ALL:Object.values(CONFIGS),get,halfBeamAt,sideBeamAt,hullBottom,hullSection,deckAt,cockpitFloorAt,cockpitHalfAt,rudderPoint,laserRudderOutline,insideCockpit,crewPose,crewPoseAt,goOverboard,boomDistance,foilerCrewPositions,softSailReefScale,headsailScale,sailSpread,foilerSailScale,jointBetween,addPointInertia,ashore,headsailRule,jibWinch};
 
 });

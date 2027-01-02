@@ -104,14 +104,14 @@
   function draw(world, state, env, { now = performance.now() / 1000, course = null } = {}) {
     const Sim = globalThis.TackSimulation, fleet = fleetNow();
     const profile = state && Sim?.profiles.get(state.boatId);
-    if (!world || !fleet || !profile || profile.kind === 'motor' || state.ashore || state.capsized || globalThis.TackAirMode?.active) { hide(); return null; }
+    if (!world || !fleet || !profile || profile.kind === 'motor' && !profile.sailboard || state.ashore || state.capsized || globalThis.TackAirMode?.active) { hide(); return null; }
     if (now >= next) {
       next = now + .25;
       const wind = Sim.physics.windForState(state, env), windFrom = Math.atan2(-wind.vy, -wind.vx);
       const others = [];
       for (const [id, s] of fleet.boats) {
         const p = Sim.profiles.get(s.boatId);
-        if (!p || p.kind === 'motor') continue;
+        if (!p || p.kind === 'motor' && !p.sailboard) continue;
         others.push({ id, state: s, length: p.length, name: fleet.players?.find(q => q.id === id)?.name });
       }
       // Only the mark she is sailing for now can give mark-room.
