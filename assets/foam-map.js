@@ -388,6 +388,18 @@ class FoamMap{
       if(rows.length>1)this.band(rows,1);
     });
   }
+  // Even a hull that only ghosts along leaves the water smooth astern: a stripe
+  // about as wide as she is, that the picture holds for long. Only the newest
+  // stretch is laid.
+  slickAstern(actor,s){
+    const m=actor.model,a=this.scene.P.axes(s.theta),D=this.drift,trail=this.trail.get(actor)||{};this.trail.set(actor,trail);
+    const V=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,power=smooth(.25,1,V)*smooth(.9,.4,Math.abs(s.heel||0));
+    const x=m.hullSections[0][0]+.2,now={x:s.x+x*a.fx-D.x,z:-(s.y+x*a.fy)-D.z,rx:a.rx,rz:-a.ry},from=trail.slick;
+    trail.slick=power>.02?now:null;
+    if(!from||!trail.slick||Math.hypot(now.x-from.x,now.z-from.z)>3)return;
+    const half=.55*(m.hullBeam??m.beam)+.35,offsets=actor.isCat?m.hullOffsets:[0];
+    for(const o of offsets)this.band([from,now].map(c=>({a:{x:c.x+c.rx*(o-half),z:c.z+c.rz*(o-half)},b:{x:c.x+c.rx*(o+half),z:c.z+c.rz*(o+half)},amount:[0,0,0,.92*power]})),.9,0);
+  }
   // A sailing hull that goes fast shows it: white water rolls from her stem out
   // along both sides, and a broad trail of foam lies behind her transom. Only
   // her speed and her hull's own measures decide how much.
@@ -428,7 +440,7 @@ class FoamMap{
     // A craft that planes lays its own track.
     if(actor.craft?.effects?.lay){const laid=actor.craft.effects.lay(this,actor,s,fx,dt);this.turnWater(actor,s,fx);return laid;}
     if(actor.model.oars&&actor.longship)this.puddles(actor.longship);
-    if(!actor.isMotor){if(this.trails(actor)){this.hullTrail(actor,s);this.rush(actor,s);}if(actor.bowRoller)this.bowArms(actor,s);return;}
+    if(!actor.isMotor){if(this.trails(actor)){this.hullTrail(actor,s);this.rush(actor,s);this.slickAstern(actor,s);}if(actor.bowRoller)this.bowArms(actor,s);return;}
     const m=actor.model,P=this.scene.P,a=P.axes(s.theta),D=this.drift;
     const at=(x,z)=>({x:s.x+x*a.fx+z*a.rx-D.x,z:-(s.y+x*a.fy+z*a.ry)-D.z});
     const ahead=(s.vx-(s.waterX||0))*a.fx+(s.vy-(s.waterY||0))*a.fy,V=Math.max(0,ahead);
